@@ -6,11 +6,13 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
+import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../auth/presentation/bloc/auth_session_bloc.dart';
 import '../../domain/entities/home_dashboard.dart';
 import '../bloc/home_bloc.dart';
+import '../../../water_tracker/presentation/bloc/water_bloc.dart';
 
 part '../widgets/home_widgets.dart';
 
@@ -94,17 +96,23 @@ class _HomeScreenState extends State<HomeScreen>
                   header: _HomeHeader(dashboard: dashboard, userName: userName),
                   body: _HomeBody(
                     dashboard: dashboard,
-                    onScanMeal: () => _showComingSoon(context, 'Meal scan'),
+                    onScanMeal: () => context.pushNamed('meal-scan'),
                     selectedTab: state.selectedTab,
                     onTabSelected: (index) {
-                      if (index == 4) {
+                      if (index == 1) {
+                        context.read<HomeBloc>().add(const HomeTabSelected(0));
+                        context.pushNamed('meal-plan');
+                      } else if (index == 2) {
+                        context.read<HomeBloc>().add(const HomeTabSelected(0));
+                        context.pushNamed('discover');
+                      } else if (index == 3) {
+                        context.read<HomeBloc>().add(const HomeTabSelected(0));
+                        context.pushNamed('progress');
+                      } else if (index == 4) {
                         context.read<HomeBloc>().add(const HomeTabSelected(0));
                         context.pushNamed('profile');
                       } else {
                         context.read<HomeBloc>().add(HomeTabSelected(index));
-                      }
-                      if (index != 0 && index != 4) {
-                        _showComingSoon(context, _navigationItems[index].label);
                       }
                     },
                   ),
@@ -127,13 +135,4 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
   }
-}
-
-void _showComingSoon(BuildContext context, String feature) {
-  AppToast.show(
-    context,
-    message: '$feature will be connected soon.',
-    type: AppToastType.info,
-    duration: const Duration(milliseconds: 2000),
-  );
 }
