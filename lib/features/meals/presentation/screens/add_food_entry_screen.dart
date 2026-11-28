@@ -7,7 +7,6 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
-import '../../../../core/widgets/app_action_button.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../nutrition/data/repositories/in_memory_nutrition_repository.dart';
@@ -361,9 +360,10 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
               .toList();
 
     final topInset = MediaQuery.paddingOf(context).top;
+    const headerBaseHeight = 148.0;
     final headerHeight = AppOverlayScaffold.contentTop(
       context,
-      AppResponsive.standardHeaderHeight,
+      headerBaseHeight,
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -371,19 +371,12 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
       child: AppOverlayScaffold(
         header: Container(
           width: double.infinity,
-          constraints: BoxConstraints(
-            minHeight:
-                topInset +
-                AppResponsive.value(
-                  context,
-                  AppResponsive.standardHeaderHeight,
-                ),
-          ),
+          height: topInset + AppResponsive.value(context, headerBaseHeight),
           padding: EdgeInsets.fromLTRB(
             AppResponsive.value(context, 20),
-            topInset + AppResponsive.value(context, 10),
+            topInset + AppResponsive.value(context, 8),
             AppResponsive.value(context, 20),
-            AppResponsive.value(context, 18),
+            AppResponsive.value(context, 16),
           ),
           decoration: BoxDecoration(
             color: AppColors.green,
@@ -410,13 +403,13 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(
-                        Icons.arrow_back_ios_new_rounded,
+                        Icons.arrow_back_rounded,
                         color: Colors.white,
-                        size: 16,
+                        size: 18,
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Back',
+                        widget.mode == 'draft' ? 'Back' : 'Home',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: AppResponsive.font(context, 13),
@@ -427,29 +420,26 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
                   ),
                 ),
               ),
-              SizedBox(height: AppResponsive.value(context, 10)),
-              Center(
-                child: Text(
-                  widget.mode == 'draft'
-                      ? 'Add food to meal'
-                      : 'Add food entry',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: AppResponsive.font(context, 26),
-                    fontWeight: FontWeight.w800,
-                  ),
+              SizedBox(height: AppResponsive.value(context, 8)),
+              Text(
+                widget.mode == 'draft' ? 'Add food to meal' : 'Your food entry',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: AppResponsive.font(context, 26),
+                  fontWeight: FontWeight.w800,
+                  height: 1.15,
                 ),
               ),
               SizedBox(height: AppResponsive.value(context, 4)),
-              Center(
-                child: Text(
-                  'Search ingredients, adjust portions, and check allergens.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.softGreen,
-                    fontSize: AppResponsive.font(context, 12.5),
-                  ),
+              Text(
+                'Add or edit food · Not saved yet',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColors.softGreen,
+                  fontSize: AppResponsive.font(context, 12.5),
                 ),
               ),
             ],
@@ -459,7 +449,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
           physics: const BouncingScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
             AppResponsive.value(context, 20),
-            headerHeight + AppResponsive.value(context, 14),
+            headerHeight + AppResponsive.value(context, 16),
             AppResponsive.value(context, 20),
             AppResponsive.value(context, 32),
           ),
@@ -467,7 +457,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Find food',
+                'Find your food',
                 style: TextStyle(
                   color: AppColors.darkGreen,
                   fontSize: AppResponsive.font(context, 17),
@@ -494,31 +484,39 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
                   filled: true,
                   fillColor: Colors.white,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(18),
-                    borderSide: const BorderSide(color: AppColors.softGreen),
+                    borderRadius: BorderRadius.circular(100),
+                    borderSide: const BorderSide(color: AppColors.borderGreen),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(100),
+                    borderSide: BorderSide(
+                      color: AppColors.borderGreen.withValues(alpha: 0.7),
+                    ),
                   ),
                 ),
               ),
               SizedBox(height: AppResponsive.value(context, 10)),
-              // Food DB / Favorites segmented switcher
+              // Meals / Favorites pill switcher matching Figma
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   color: AppColors.softGreen,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(100),
                 ),
                 child: Row(
                   children: [
                     Expanded(
                       child: _SourceTab(
-                        label: 'Food DB',
+                        label: 'Meals',
                         selected: !_showFavoritesOnly,
                         onTap: () => setState(() => _showFavoritesOnly = false),
                       ),
                     ),
                     Expanded(
                       child: _SourceTab(
-                        label: 'Favorites (${_favoriteIds.length})',
+                        label: _favoriteIds.isNotEmpty
+                            ? 'Favorites (${_favoriteIds.length})'
+                            : 'Favorites',
                         selected: _showFavoritesOnly,
                         onTap: () => setState(() => _showFavoritesOnly = true),
                       ),
@@ -526,7 +524,15 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
                   ],
                 ),
               ),
-              SizedBox(height: AppResponsive.value(context, 12)),
+              SizedBox(height: AppResponsive.value(context, 8)),
+              Text(
+                'Food database · Estimates per 100 g',
+                style: TextStyle(
+                  color: AppColors.mutedGreen,
+                  fontSize: AppResponsive.font(context, 11.5),
+                ),
+              ),
+              SizedBox(height: AppResponsive.value(context, 10)),
               // Results list
               if (displayed.isEmpty)
                 Container(
@@ -635,13 +641,29 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
                                 ),
                                 onPressed: () => _toggleFavorite(item.id),
                               ),
-                              Icon(
-                                isSelected
-                                    ? Icons.check_circle_rounded
-                                    : Icons.radio_button_unchecked_rounded,
-                                color: isSelected
-                                    ? AppColors.darkGreen
-                                    : AppColors.borderGreen,
+                              Container(
+                                width: 26,
+                                height: 26,
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? AppColors.green
+                                      : Colors.transparent,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppColors.green
+                                        : AppColors.borderGreen,
+                                  ),
+                                ),
+                                child: Icon(
+                                  isSelected
+                                      ? Icons.check_rounded
+                                      : Icons.add_rounded,
+                                  size: 16,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : AppColors.mutedGreen,
+                                ),
                               ),
                             ],
                           ),
@@ -813,10 +835,10 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
               if (widget.mode != 'draft') ...[
                 SizedBox(height: AppResponsive.value(context, 14)),
                 Text(
-                  'Entry context',
+                  DateFormat('EEEE, MMM d').format(_selectedDateTime),
                   style: TextStyle(
                     color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 14.5),
+                    fontSize: AppResponsive.font(context, 14),
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -854,7 +876,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
                         borderRadius: BorderRadius.circular(14),
                         child: InputDecorator(
                           decoration: InputDecoration(
-                            labelText: 'Time',
+                            labelText: 'Time eaten',
                             filled: true,
                             fillColor: Colors.white,
                             border: OutlineInputBorder(
@@ -870,7 +892,10 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              const Icon(Icons.schedule_rounded, size: 16),
+                              const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 18,
+                              ),
                             ],
                           ),
                         ),
@@ -880,18 +905,56 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
                 ),
               ],
               SizedBox(height: AppResponsive.value(context, 20)),
-              AppActionButton(
-                label: widget.mode == 'draft'
-                    ? 'Add to meal review'
-                    : 'Save entry to diary',
-                onPressed: _saveEntry,
+              SizedBox(
+                width: double.infinity,
+                height: AppResponsive.value(context, 52),
+                child: ElevatedButton(
+                  onPressed: _saveEntry,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.green,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppResponsive.value(context, 18),
+                    ),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.mode == 'draft'
+                              ? 'Add to meal review'
+                              : 'Save entry to diary',
+                          style: TextStyle(
+                            fontSize: AppResponsive.font(context, 15),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: AppResponsive.value(context, 32),
+                        height: AppResponsive.value(context, 32),
+                        decoration: const BoxDecoration(
+                          color: AppColors.lime,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.north_east_rounded,
+                          color: AppColors.darkGreen,
+                          size: 18,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
               SizedBox(height: AppResponsive.value(context, 8)),
               Center(
                 child: Text(
                   widget.mode == 'draft'
                       ? 'Macros recalculate automatically inside your meal review.'
-                      : 'Updates Home, Food Diary & Progress immediately.',
+                      : 'Saved entries update Diary, Home and Progress.',
                   style: TextStyle(
                     color: AppColors.mutedGreen,
                     fontSize: AppResponsive.font(context, 11.5),
@@ -924,14 +987,14 @@ class _SourceTab extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          color: selected ? AppColors.green : Colors.transparent,
+          borderRadius: BorderRadius.circular(100),
         ),
         alignment: Alignment.center,
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? AppColors.darkGreen : AppColors.mutedGreen,
+            color: selected ? Colors.white : AppColors.darkGreen,
             fontSize: AppResponsive.font(context, 12.5),
             fontWeight: FontWeight.w700,
           ),

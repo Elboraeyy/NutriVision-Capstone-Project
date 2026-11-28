@@ -22,7 +22,7 @@ class MealDetailsScreen extends StatefulWidget {
   final String? mealId;
   final String? mode;
 
-  static const double _headerHeight = AppResponsive.standardHeaderHeight;
+  static const double _headerHeight = 148;
 
   @override
   State<MealDetailsScreen> createState() => _MealDetailsScreenState();
@@ -207,8 +207,8 @@ class _MealDetailsScreenState extends State<MealDetailsScreen> {
                   ? 'AI scan review · Not yet in diary'
                   : null,
               nutritionSubtitle: _isScanReview
-                  ? 'Calculated from detected items'
-                  : 'Calculated from logged items',
+                  ? 'For the whole meal'
+                  : 'For the whole meal',
               onConfirmSave: _isScanReview
                   ? () => context.read<MealsBloc>().add(
                       const MealDraftConfirmed(),
