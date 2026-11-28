@@ -140,7 +140,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       SliverPadding(
                         padding: EdgeInsets.only(
                           top:
-                              AppOverlayScaffold.contentTop(context, 175) +
+                              AppOverlayScaffold.contentTop(
+                                context,
+                                AppResponsive.standardHeaderHeight,
+                              ) +
                               AppResponsive.value(context, 18),
                         ),
                         sliver: SliverFillRemaining(

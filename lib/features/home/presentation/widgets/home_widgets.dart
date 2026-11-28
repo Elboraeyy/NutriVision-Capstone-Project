@@ -15,7 +15,10 @@ class _HomeBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final headerHeight = AppOverlayScaffold.contentTop(context, 165);
+    final headerHeight = AppOverlayScaffold.contentTop(
+      context,
+      AppResponsive.standardHeaderHeight,
+    );
     final nutritionHeight = AppResponsive.value(context, 212);
     final overlap = AppResponsive.value(context, 40);
     return Stack(
@@ -31,7 +34,7 @@ class _HomeBody extends StatelessWidget {
         Positioned(
           left: AppResponsive.value(context, 14),
           right: AppResponsive.value(context, 14),
-          bottom: AppResponsive.value(context, 8),
+          bottom: AppFloatingNavigationBar.bottomOffset(context),
           child: _HomeNavigation(
             selectedIndex: selectedTab,
             onSelected: onTabSelected,
@@ -53,7 +56,8 @@ class _HomeHeader extends StatelessWidget {
     final topInset = MediaQuery.paddingOf(context).top;
     return Container(
       height:
-          MediaQuery.paddingOf(context).top + AppResponsive.value(context, 165),
+          MediaQuery.paddingOf(context).top +
+          AppResponsive.value(context, AppResponsive.standardHeaderHeight),
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
         AppResponsive.value(context, 22),
@@ -82,18 +86,22 @@ class _HomeHeader extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              Container(
-                width: AppResponsive.value(context, 40),
-                height: AppResponsive.value(context, 40),
-                decoration: BoxDecoration(
-                  color: AppColors.peach,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
-                ),
-                child: Icon(
-                  Icons.person,
-                  color: AppColors.green,
-                  size: AppResponsive.value(context, 22),
+              InkWell(
+                onTap: () => context.go('/profile'),
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: AppResponsive.value(context, 40),
+                  height: AppResponsive.value(context, 40),
+                  decoration: BoxDecoration(
+                    color: AppColors.peach,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  child: Icon(
+                    Icons.person,
+                    color: AppColors.green,
+                    size: AppResponsive.value(context, 22),
+                  ),
                 ),
               ),
             ],
@@ -115,11 +123,11 @@ class _HomeHeader extends StatelessWidget {
                         height: 1.1,
                       ),
                       children: [
-                        const TextSpan(text: 'Good afternoon, '),
+                        TextSpan(text: dashboard.greetingLabel),
                         TextSpan(
                           text: userName?.trim().isNotEmpty == true
                               ? userName!.trim()
-                              : 'Mohamed',
+                              : 'there',
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ],
@@ -157,6 +165,9 @@ class _HomeContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final recentMeal = dashboard.recentMeal;
+    final suggestion = dashboard.suggestion;
+
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
@@ -172,27 +183,95 @@ class _HomeContent extends StatelessWidget {
               _ScanMealButton(onPressed: onScanMeal),
               SizedBox(height: AppResponsive.value(context, 9)),
               _ManualLogButton(
-                onPressed: () => context.pushNamed('meal-review'),
+                onPressed: () {
+                  context.pushNamed(
+                    'food-entry',
+                    queryParameters: {'mode': 'log'},
+                  );
+                },
               ),
               SizedBox(height: AppResponsive.value(context, 12)),
               const _WaterCard(),
               SizedBox(height: AppResponsive.value(context, 16)),
-              const _SectionHeading(title: 'Recently logged', action: 'Diary'),
+              _SectionHeading(
+                title: 'Recently logged',
+                action: 'Diary',
+                onActionTap: () => context.pushNamed('food-diary'),
+              ),
               SizedBox(height: AppResponsive.value(context, 8)),
-              _RecentMealCard(
-                meal: dashboard.recentMeal,
-                onTap: () => context.pushNamed('meal-details'),
-              ),
-              SizedBox(height: AppResponsive.value(context, 14)),
-              _AiSuggestionCard(
-                suggestion: dashboard.suggestion,
-                onTap: () => context.pushNamed('recipe-details'),
-              ),
+              if (recentMeal != null)
+                _RecentMealCard(
+                  meal: recentMeal,
+                  onTap: () {
+                    context.read<MealsBloc>().add(MealSelected(recentMeal.id));
+                    context.pushNamed(
+                      'meal-details',
+                      queryParameters: {'id': recentMeal.id},
+                    );
+                  },
+                )
+              else
+                _EmptyRecentMealCard(onTap: onScanMeal),
+              if (suggestion != null) ...[
+                SizedBox(height: AppResponsive.value(context, 14)),
+                _AiSuggestionCard(
+                  suggestion: suggestion,
+                  onTap: () {
+                    if (suggestion.recipeId.isNotEmpty) {
+                      context.read<RecommendationsBloc>().add(
+                        RecipeDetailsRequested(suggestion.recipeId),
+                      );
+                    }
+                    context.pushNamed(
+                      'recipe-details',
+                      queryParameters: suggestion.recipeId.isNotEmpty
+                          ? {'id': suggestion.recipeId}
+                          : const <String, String>{},
+                    );
+                  },
+                  onAddToDiary: () => _logSuggestion(context, suggestion),
+                ),
+              ],
             ]),
           ),
         ),
       ],
     );
+  }
+
+  void _logSuggestion(BuildContext context, MealSuggestion suggestion) {
+    final now = DateTime.now();
+    final category = MealDraft.inferCategoryForTime(now);
+    final meal = LoggedMeal(
+      id: 'meal-${now.microsecondsSinceEpoch}',
+      name: suggestion.title,
+      category: category,
+      timeLabel: 'Today',
+      servingLabel: '1 serving · Added from AI suggestion',
+      imageUrl: suggestion.imageUrl,
+      nutrition: MealNutrition.fromTotals(
+        calories: suggestion.calories,
+        proteinGrams: suggestion.proteinGrams,
+        carbsGrams: suggestion.carbsGrams,
+        fatGrams: suggestion.fatGrams,
+      ),
+      foods: [
+        MealFoodItem(
+          name: suggestion.title,
+          amount: '1',
+          unit: 'serving',
+          caloriesPer100g: suggestion.calories.toDouble(),
+          proteinPer100g: suggestion.proteinGrams.toDouble(),
+          carbsPer100g: suggestion.carbsGrams.toDouble(),
+          fatPer100g: suggestion.fatGrams.toDouble(),
+          gramsPerServing: 100,
+        ),
+      ],
+      loggedAt: now,
+      recipeId: suggestion.recipeId.isEmpty ? null : suggestion.recipeId,
+    );
+    context.read<MealsBloc>().add(MealSaveRequested(meal));
+    showMealSavedConfirmation(context, savedMeal: meal);
   }
 }
 
@@ -203,6 +282,7 @@ class _NutritionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final over = summary.overCalories;
     return Container(
       padding: EdgeInsets.all(AppResponsive.value(context, 16)),
       decoration: BoxDecoration(
@@ -249,6 +329,7 @@ class _NutritionCard extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: _CaloriesRing(
                       consumedCalories: summary.consumedCalories,
+                      progress: summary.caloriesProgress,
                     ),
                   ),
                 ),
@@ -256,13 +337,15 @@ class _NutritionCard extends StatelessWidget {
                   flex: 3,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Flexible(
                         child: _NutritionNumber(
-                          value: '${summary.remainingCalories}',
+                          value: over > 0
+                              ? '$over'
+                              : '${summary.remainingCalories}',
                           unit: 'kcal',
-                          label: 'remaining',
+                          label: over > 0 ? 'over goal' : 'remaining',
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -315,9 +398,10 @@ class _NutritionCard extends StatelessWidget {
 }
 
 class _CaloriesRing extends StatelessWidget {
-  const _CaloriesRing({required this.consumedCalories});
+  const _CaloriesRing({required this.consumedCalories, required this.progress});
 
   final int consumedCalories;
+  final double progress;
 
   @override
   Widget build(BuildContext context) {
@@ -330,10 +414,10 @@ class _CaloriesRing extends StatelessWidget {
             width: AppResponsive.value(context, 90),
             height: AppResponsive.value(context, 90),
             child: CircularProgressIndicator(
-              value: .62,
-              strokeWidth: AppResponsive.value(context, 2.5),
-              backgroundColor: AppColors.borderGreen.withValues(alpha: .5),
-              color: AppColors.borderGreen,
+              value: progress,
+              strokeWidth: AppResponsive.value(context, 4.5),
+              backgroundColor: AppColors.borderGreen.withValues(alpha: .35),
+              color: AppColors.green,
             ),
           ),
           Column(
@@ -376,6 +460,7 @@ class _NutritionNumber extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FittedBox(
@@ -579,7 +664,7 @@ class _WaterCard extends StatelessWidget {
       builder: (context, state) {
         final consumedMl = state.water.consumedMl;
         final goalMl = state.water.goalMl;
-        final progress = state.water.progress;
+        final filledSegments = (state.water.progress * 8).round();
 
         return Material(
           color: Colors.transparent,
@@ -639,7 +724,7 @@ class _WaterCard extends StatelessWidget {
                                       : AppResponsive.value(context, 3),
                                 ),
                                 decoration: BoxDecoration(
-                                  color: index < (progress * 8)
+                                  color: index < filledSegments
                                       ? AppColors.green
                                       : AppColors.borderGreen,
                                   borderRadius: BorderRadius.circular(4),
@@ -696,10 +781,15 @@ class _WaterCard extends StatelessWidget {
 }
 
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({required this.title, required this.action});
+  const _SectionHeading({
+    required this.title,
+    required this.action,
+    required this.onActionTap,
+  });
 
   final String title;
   final String action;
+  final VoidCallback onActionTap;
 
   @override
   Widget build(BuildContext context) {
@@ -714,24 +804,31 @@ class _SectionHeading extends StatelessWidget {
             fontWeight: FontWeight.w800,
           ),
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              action,
-              style: TextStyle(
-                color: AppColors.darkGreen,
-                fontSize: AppResponsive.font(context, 10),
-                fontWeight: FontWeight.w700,
-              ),
+        InkWell(
+          onTap: onActionTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  action,
+                  style: TextStyle(
+                    color: AppColors.darkGreen,
+                    fontSize: AppResponsive.font(context, 10),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(width: AppResponsive.value(context, 2)),
+                Icon(
+                  Icons.open_in_new_rounded,
+                  color: AppColors.darkGreen,
+                  size: AppResponsive.value(context, 10),
+                ),
+              ],
             ),
-            SizedBox(width: AppResponsive.value(context, 2)),
-            Icon(
-              Icons.open_in_new_rounded,
-              color: AppColors.darkGreen,
-              size: AppResponsive.value(context, 10),
-            ),
-          ],
+          ),
         ),
       ],
     );
@@ -810,11 +907,84 @@ class _RecentMealCard extends StatelessWidget {
   }
 }
 
+class _EmptyRecentMealCard extends StatelessWidget {
+  const _EmptyRecentMealCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(
+      AppResponsive.value(context, 21),
+    );
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: borderRadius,
+        child: Ink(
+          padding: EdgeInsets.all(AppResponsive.value(context, 15)),
+          decoration: BoxDecoration(
+            color: AppColors.yellow.withValues(alpha: 0.7),
+            borderRadius: borderRadius,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: AppResponsive.value(context, 54),
+                height: AppResponsive.value(context, 54),
+                decoration: BoxDecoration(
+                  color: AppColors.peach,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.add_a_photo_outlined,
+                  color: AppColors.green,
+                ),
+              ),
+              SizedBox(width: AppResponsive.value(context, 10)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'No meals logged yet today',
+                      style: TextStyle(
+                        color: AppColors.darkGreen,
+                        fontSize: AppResponsive.font(context, 13),
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: AppResponsive.value(context, 2)),
+                    Text(
+                      'Scan a meal or log food manually to track calories & macros.',
+                      style: TextStyle(
+                        color: AppColors.mutedGreen,
+                        fontSize: AppResponsive.font(context, 10.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.green),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AiSuggestionCard extends StatelessWidget {
-  const _AiSuggestionCard({required this.suggestion, required this.onTap});
+  const _AiSuggestionCard({
+    required this.suggestion,
+    required this.onTap,
+    required this.onAddToDiary,
+  });
 
   final MealSuggestion suggestion;
   final VoidCallback onTap;
+  final VoidCallback onAddToDiary;
 
   @override
   Widget build(BuildContext context) {
@@ -901,12 +1071,7 @@ class _AiSuggestionCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
-                    onPressed: () => AppToast.show(
-                      context,
-                      message:
-                          'Adding meals to your diary will be available soon.',
-                      type: AppToastType.info,
-                    ),
+                    onPressed: onAddToDiary,
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.lime,
                       foregroundColor: AppColors.green,

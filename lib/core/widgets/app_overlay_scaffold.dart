@@ -29,17 +29,14 @@ class AppOverlayScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.cream,
       extendBody: true,
-      body: SafeArea(
-        top: false,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(child: body),
-            Positioned(top: 0, left: 0, right: 0, child: header),
-            ...?foregrounds,
-            if (foregrounds == null && foreground != null) foreground!,
-          ],
-        ),
+      body: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(child: body),
+          Positioned(top: 0, left: 0, right: 0, child: header),
+          ...?foregrounds,
+          if (foregrounds == null && foreground != null) foreground!,
+        ],
       ),
     );
   }

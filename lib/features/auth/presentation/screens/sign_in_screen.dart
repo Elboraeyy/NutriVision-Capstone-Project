@@ -74,6 +74,14 @@ class _SignInScreenState extends State<SignInScreen> {
                 message: state.message ?? 'Unable to sign in.',
                 type: AppToastType.error,
               );
+            } else if (state.status == AuthSessionStatus.signedOut &&
+                state.message != null &&
+                state.message!.isNotEmpty) {
+              AppToast.show(
+                context,
+                message: state.message!,
+                type: AppToastType.success,
+              );
             }
           },
           child: AppOverlayScaffold(
@@ -103,7 +111,10 @@ class _SignInScreenState extends State<SignInScreen> {
                   SliverPadding(
                     padding: EdgeInsets.only(
                       top:
-                          AppOverlayScaffold.contentTop(context, 175) +
+                          AppOverlayScaffold.contentTop(
+                            context,
+                            AppResponsive.standardHeaderHeight,
+                          ) +
                           AppResponsive.value(context, 22),
                     ),
                     sliver: SliverFillRemaining(
@@ -140,21 +151,127 @@ class _SignInScreenState extends State<SignInScreen> {
                             alignment: Alignment.centerRight,
                             child: TextButton(
                               onPressed: () {
-                                if (!AuthValidation.isValidEmail(
-                                  _emailController.text,
-                                )) {
-                                  AppToast.show(
-                                    context,
-                                    message: 'Enter your email first.',
-                                    type: AppToastType.warning,
-                                  );
-                                  return;
-                                }
-                                AppToast.show(
-                                  context,
-                                  message:
-                                      'Password reset will be available soon.',
-                                  type: AppToastType.info,
+                                final emailCtrl = TextEditingController(
+                                  text: _emailController.text.trim(),
+                                );
+                                final newPassCtrl = TextEditingController();
+                                final confirmPassCtrl = TextEditingController();
+
+                                showDialog<void>(
+                                  context: context,
+                                  builder: (dialogContext) => AlertDialog(
+                                    backgroundColor: AppColors.cream,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(24),
+                                    ),
+                                    title: const Text(
+                                      'Reset password',
+                                      style: TextStyle(
+                                        color: AppColors.darkGreen,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    content: SingleChildScrollView(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          AppTextField(
+                                            label: 'Registered email',
+                                            hintText: 'you@example.com',
+                                            controller: emailCtrl,
+                                            keyboardType:
+                                                TextInputType.emailAddress,
+                                          ),
+                                          SizedBox(
+                                            height: AppResponsive.value(
+                                              dialogContext,
+                                              10,
+                                            ),
+                                          ),
+                                          AppTextField(
+                                            label: 'New password',
+                                            hintText: 'At least 8 characters',
+                                            controller: newPassCtrl,
+                                            obscureText: true,
+                                          ),
+                                          SizedBox(
+                                            height: AppResponsive.value(
+                                              dialogContext,
+                                              10,
+                                            ),
+                                          ),
+                                          AppTextField(
+                                            label: 'Confirm password',
+                                            hintText: 'Repeat password',
+                                            controller: confirmPassCtrl,
+                                            obscureText: true,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(dialogContext).pop(),
+                                        child: const Text(
+                                          'Cancel',
+                                          style: TextStyle(
+                                            color: AppColors.mutedGreen,
+                                          ),
+                                        ),
+                                      ),
+                                      FilledButton(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: AppColors.green,
+                                        ),
+                                        onPressed: () {
+                                          final email = emailCtrl.text.trim();
+                                          final p1 = newPassCtrl.text;
+                                          final p2 = confirmPassCtrl.text;
+                                          if (!AuthValidation.isValidEmail(
+                                            email,
+                                          )) {
+                                            AppToast.show(
+                                              dialogContext,
+                                              message:
+                                                  'Enter a valid registered email.',
+                                              type: AppToastType.warning,
+                                            );
+                                            return;
+                                          }
+                                          if (!AuthValidation.isValidPassword(
+                                            p1,
+                                          )) {
+                                            AppToast.show(
+                                              dialogContext,
+                                              message:
+                                                  'Password must be at least 8 characters with letters and digits.',
+                                              type: AppToastType.warning,
+                                            );
+                                            return;
+                                          }
+                                          if (p1 != p2) {
+                                            AppToast.show(
+                                              dialogContext,
+                                              message:
+                                                  'Passwords do not match.',
+                                              type: AppToastType.warning,
+                                            );
+                                            return;
+                                          }
+                                          _emailController.text = email;
+                                          Navigator.of(dialogContext).pop();
+                                          context.read<AuthSessionBloc>().add(
+                                            PasswordResetRequested(
+                                              email: email,
+                                              newPassword: p1,
+                                            ),
+                                          );
+                                        },
+                                        child: const Text('Update'),
+                                      ),
+                                    ],
+                                  ),
                                 );
                               },
                               style: TextButton.styleFrom(

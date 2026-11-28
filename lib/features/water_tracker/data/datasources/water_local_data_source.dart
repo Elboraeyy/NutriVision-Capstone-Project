@@ -11,18 +11,62 @@ abstract interface class WaterLocalDataSource {
 }
 
 class SharedPreferencesWaterLocalDataSource implements WaterLocalDataSource {
-  SharedPreferencesWaterLocalDataSource([SharedPreferences? preferences])
-    : _preferences = preferences;
+  SharedPreferencesWaterLocalDataSource([
+    SharedPreferences? preferences,
+    String Function()? keyPrefixResolver,
+  ]) : _preferences = preferences,
+       _keyPrefixResolver = keyPrefixResolver;
 
   SharedPreferences? _preferences;
+  final String Function()? _keyPrefixResolver;
+  final Map<String, Object> _memoryFallback = {};
 
-  static const _keyConsumedMl = 'water_tracker_consumed_ml';
-  static const _keyGoalMl = 'water_tracker_goal_ml';
-  static const _keyDate = 'water_tracker_date';
+  static const _baseConsumedMl = 'water_tracker_consumed_ml';
+  static const _baseGoalMl = 'water_tracker_goal_ml';
+  static const _baseDate = 'water_tracker_date';
   static const int defaultGoalMl = 2000;
 
-  Future<SharedPreferences> _getPrefs() async {
-    return _preferences ??= await SharedPreferences.getInstance();
+  String _key(String base) {
+    final prefix = _keyPrefixResolver?.call() ?? '';
+    return prefix.isEmpty ? base : '$prefix$base';
+  }
+
+  Future<SharedPreferences?> _getPrefs() async {
+    if (_preferences != null) return _preferences;
+    try {
+      _preferences = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 2),
+      );
+      return _preferences;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> _getString(String key) async {
+    final prefs = await _getPrefs();
+    if (prefs != null) return prefs.getString(key);
+    final v = _memoryFallback[key];
+    return v is String ? v : null;
+  }
+
+  Future<int?> _getInt(String key) async {
+    final prefs = await _getPrefs();
+    if (prefs != null) return prefs.getInt(key);
+    final v = _memoryFallback[key];
+    return v is int ? v : null;
+  }
+
+  Future<void> _setString(String key, String value) async {
+    _memoryFallback[key] = value;
+    final prefs = await _getPrefs();
+    await prefs?.setString(key, value);
+  }
+
+  Future<void> _setInt(String key, int value) async {
+    _memoryFallback[key] = value;
+    final prefs = await _getPrefs();
+    await prefs?.setInt(key, value);
   }
 
   String _getTodayDate() {
@@ -31,18 +75,21 @@ class SharedPreferencesWaterLocalDataSource implements WaterLocalDataSource {
 
   @override
   Future<WaterIntakeModel> getTodayWater() async {
-    final prefs = await _getPrefs();
     final today = _getTodayDate();
-    final savedDate = prefs.getString(_keyDate);
-    final goalMl = prefs.getInt(_keyGoalMl) ?? defaultGoalMl;
+    final dateKey = _key(_baseDate);
+    final consumedKey = _key(_baseConsumedMl);
+    final goalKey = _key(_baseGoalMl);
+
+    final savedDate = await _getString(dateKey);
+    final goalMl = await _getInt(goalKey) ?? defaultGoalMl;
 
     if (savedDate == null || savedDate != today) {
-      await prefs.setString(_keyDate, today);
-      await prefs.setInt(_keyConsumedMl, 0);
+      await _setString(dateKey, today);
+      await _setInt(consumedKey, 0);
       return WaterIntakeModel(consumedMl: 0, goalMl: goalMl, date: today);
     }
 
-    final consumedMl = prefs.getInt(_keyConsumedMl) ?? 0;
+    final consumedMl = await _getInt(consumedKey) ?? 0;
     return WaterIntakeModel(
       consumedMl: consumedMl,
       goalMl: goalMl,
@@ -57,9 +104,8 @@ class SharedPreferencesWaterLocalDataSource implements WaterLocalDataSource {
       return current;
     }
 
-    final prefs = await _getPrefs();
     final newConsumed = current.consumedMl + amountMl;
-    await prefs.setInt(_keyConsumedMl, newConsumed);
+    await _setInt(_key(_baseConsumedMl), newConsumed);
 
     return current.copyWith(consumedMl: newConsumed);
   }
@@ -69,19 +115,17 @@ class SharedPreferencesWaterLocalDataSource implements WaterLocalDataSource {
     if (goalMl <= 0) {
       return getTodayWater();
     }
-    final prefs = await _getPrefs();
-    await prefs.setInt(_keyGoalMl, goalMl);
+    await _setInt(_key(_baseGoalMl), goalMl);
     final current = await getTodayWater();
     return current.copyWith(goalMl: goalMl);
   }
 
   @override
   Future<WaterIntakeModel> resetTodayWater() async {
-    final prefs = await _getPrefs();
     final today = _getTodayDate();
-    await prefs.setInt(_keyConsumedMl, 0);
-    await prefs.setString(_keyDate, today);
-    final goalMl = prefs.getInt(_keyGoalMl) ?? defaultGoalMl;
+    await _setInt(_key(_baseConsumedMl), 0);
+    await _setString(_key(_baseDate), today);
+    final goalMl = await _getInt(_key(_baseGoalMl)) ?? defaultGoalMl;
     return WaterIntakeModel(consumedMl: 0, goalMl: goalMl, date: today);
   }
 }

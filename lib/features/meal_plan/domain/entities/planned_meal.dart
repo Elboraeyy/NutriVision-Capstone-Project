@@ -13,6 +13,7 @@ class PlannedMeal {
     required this.allergens,
     required this.tileColorHex,
     this.recipeId,
+    this.isLogged = false,
   });
 
   final String id;
@@ -27,6 +28,16 @@ class PlannedMeal {
   final String allergens;
   final int tileColorHex;
   final String? recipeId;
+  final bool isLogged;
+
+  int get proteinGrams => _parseGrams(protein);
+  int get carbsGrams => _parseGrams(carbs);
+  int get fatGrams => _parseGrams(fat);
+
+  static int _parseGrams(String value) {
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(digits) ?? 0;
+  }
 
   PlannedMeal copyWith({
     String? id,
@@ -41,6 +52,7 @@ class PlannedMeal {
     String? allergens,
     int? tileColorHex,
     String? recipeId,
+    bool? isLogged,
   }) {
     return PlannedMeal(
       id: id ?? this.id,
@@ -55,6 +67,41 @@ class PlannedMeal {
       allergens: allergens ?? this.allergens,
       tileColorHex: tileColorHex ?? this.tileColorHex,
       recipeId: recipeId ?? this.recipeId,
+      isLogged: isLogged ?? this.isLogged,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'type': type,
+    'time': time,
+    'title': title,
+    'calories': calories,
+    'protein': protein,
+    'carbs': carbs,
+    'fat': fat,
+    'imageUrl': imageUrl,
+    'allergens': allergens,
+    'tileColorHex': tileColorHex,
+    'recipeId': recipeId,
+    'isLogged': isLogged,
+  };
+
+  factory PlannedMeal.fromJson(Map<String, dynamic> json) {
+    return PlannedMeal(
+      id: json['id'] as String? ?? '',
+      type: json['type'] as String? ?? 'Meal',
+      time: json['time'] as String? ?? '12:30 PM',
+      title: json['title'] as String? ?? 'Planned meal',
+      calories: (json['calories'] as num?)?.toInt() ?? 0,
+      protein: json['protein'] as String? ?? '0g',
+      carbs: json['carbs'] as String? ?? '0g',
+      fat: json['fat'] as String? ?? '0g',
+      imageUrl: json['imageUrl'] as String? ?? '',
+      allergens: json['allergens'] as String? ?? 'None',
+      tileColorHex: (json['tileColorHex'] as num?)?.toInt() ?? 0xFFE9F0CE,
+      recipeId: json['recipeId'] as String?,
+      isLogged: json['isLogged'] as bool? ?? false,
     );
   }
 }

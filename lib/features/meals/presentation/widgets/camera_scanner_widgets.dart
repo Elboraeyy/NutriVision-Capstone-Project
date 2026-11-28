@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import '../../../../core/widgets/app_toast.dart';
 
 class CameraScannerHeader extends StatelessWidget {
   const CameraScannerHeader({
@@ -139,8 +138,16 @@ class CameraScannerHeader extends StatelessWidget {
   }
 }
 
-class ScannerViewfinder extends StatelessWidget {
+class ScannerViewfinder extends StatefulWidget {
   const ScannerViewfinder({super.key});
+
+  @override
+  State<ScannerViewfinder> createState() => _ScannerViewfinderState();
+}
+
+class _ScannerViewfinderState extends State<ScannerViewfinder> {
+  bool _flashOn = false;
+  bool _zoom2x = false;
 
   @override
   Widget build(BuildContext context) {
@@ -160,42 +167,46 @@ class ScannerViewfinder extends StatelessWidget {
         child: Stack(
           alignment: Alignment.bottomCenter,
           children: [
-            Image.network(
-              'https://images.unsplash.com/photo-1547592180-85f173990554'
-              '?auto=format&fit=crop&w=900&q=85',
-              height: AppResponsive.value(context, 320),
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) {
-                return Container(
-                  height: AppResponsive.value(context, 320),
-                  color: AppColors.softGreen,
-                  alignment: Alignment.center,
-                  child: Icon(
-                    Icons.restaurant_rounded,
-                    size: AppResponsive.value(context, 54),
-                    color: AppColors.green,
-                  ),
-                );
-              },
+            AnimatedScale(
+              scale: _zoom2x ? 1.18 : 1.0,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: Image.network(
+                'https://images.unsplash.com/photo-1547592180-85f173990554'
+                '?auto=format&fit=crop&w=900&q=85',
+                height: AppResponsive.value(context, 320),
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) {
+                  return Container(
+                    height: AppResponsive.value(context, 320),
+                    color: AppColors.softGreen,
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.restaurant_rounded,
+                      size: AppResponsive.value(context, 54),
+                      color: AppColors.green,
+                    ),
+                  );
+                },
+              ),
             ),
             Positioned(
               top: AppResponsive.value(context, 12),
               right: AppResponsive.value(context, 12),
               child: Container(
                 decoration: BoxDecoration(
-                  color: AppColors.darkGreen.withValues(alpha: 0.8),
+                  color: _flashOn
+                      ? AppColors.lime
+                      : AppColors.darkGreen.withValues(alpha: 0.8),
                   shape: BoxShape.circle,
                 ),
                 child: IconButton(
-                  onPressed: () => AppToast.show(
-                    context,
-                    message: 'Language selection will be available soon.',
-                    type: AppToastType.info,
-                  ),
+                  tooltip: _flashOn ? 'Turn flash off' : 'Turn flash on',
+                  onPressed: () => setState(() => _flashOn = !_flashOn),
                   icon: Icon(
-                    Icons.translate_rounded,
-                    color: Colors.white,
+                    _flashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                    color: _flashOn ? AppColors.darkGreen : Colors.white,
                     size: AppResponsive.value(context, 18),
                   ),
                 ),
@@ -203,21 +214,28 @@ class ScannerViewfinder extends StatelessWidget {
             ),
             Positioned(
               bottom: AppResponsive.value(context, 14),
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 14),
-                  vertical: AppResponsive.value(context, 8),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.darkGreen.withValues(alpha: 0.85),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => setState(() => _zoom2x = !_zoom2x),
                   borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '1× zoom · AI ready',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: AppResponsive.font(context, 11),
-                    fontWeight: FontWeight.w700,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppResponsive.value(context, 14),
+                      vertical: AppResponsive.value(context, 8),
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.darkGreen.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '${_zoom2x ? '2×' : '1×'} zoom · AI ready',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: AppResponsive.font(context, 11),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
               ),
