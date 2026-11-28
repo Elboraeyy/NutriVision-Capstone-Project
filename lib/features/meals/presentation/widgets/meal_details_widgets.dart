@@ -12,12 +12,12 @@ class MealDetailsHeader extends StatelessWidget {
     super.key,
     required this.headerHeight,
     required this.subtitle,
-    this.badgeLabel = 'LOGGED MEAL',
+    this.badgeLabel,
   });
 
   final double headerHeight;
   final String subtitle;
-  final String badgeLabel;
+  final String? badgeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -27,9 +27,9 @@ class MealDetailsHeader extends StatelessWidget {
       height: topInset + AppResponsive.value(context, headerHeight),
       padding: EdgeInsets.fromLTRB(
         AppResponsive.value(context, 20),
-        topInset + AppResponsive.value(context, 10),
+        topInset + AppResponsive.value(context, 8),
         AppResponsive.value(context, 20),
-        AppResponsive.value(context, 18),
+        AppResponsive.value(context, 16),
       ),
       decoration: BoxDecoration(
         color: AppColors.green,
@@ -41,103 +41,58 @@ class MealDetailsHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => Navigator.maybePop(context),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppResponsive.value(context, 4),
-                      vertical: AppResponsive.value(context, 4),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white,
-                          size: AppResponsive.value(context, 15),
-                        ),
-                        SizedBox(width: AppResponsive.value(context, 6)),
-                        Text(
-                          'Back',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: AppResponsive.font(context, 13),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Container(
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => Navigator.maybePop(context),
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 10),
+                  horizontal: AppResponsive.value(context, 2),
                   vertical: AppResponsive.value(context, 4),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.softGreen.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.restaurant_menu_rounded,
-                      color: AppColors.lime,
-                      size: AppResponsive.value(context, 13),
+                      Icons.arrow_back_rounded,
+                      color: Colors.white,
+                      size: AppResponsive.value(context, 18),
                     ),
-                    SizedBox(width: AppResponsive.value(context, 4)),
+                    SizedBox(width: AppResponsive.value(context, 6)),
                     Text(
-                      badgeLabel,
+                      'Back',
                       style: TextStyle(
-                        color: AppColors.lime,
-                        fontSize: AppResponsive.font(context, 10),
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
+                        color: Colors.white,
+                        fontSize: AppResponsive.font(context, 13),
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
+            ),
           ),
-          SizedBox(height: AppResponsive.value(context, 10)),
-          Center(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Meal details',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: AppResponsive.font(context, 26),
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
-                    ),
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 4)),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.softGreen,
-                    fontSize: AppResponsive.font(context, 13),
-                  ),
-                ),
-              ],
+          SizedBox(height: AppResponsive.value(context, 8)),
+          Text(
+            'Meal details',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: AppResponsive.font(context, 26),
+              fontWeight: FontWeight.w800,
+              height: 1.15,
+            ),
+          ),
+          SizedBox(height: AppResponsive.value(context, 4)),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppColors.softGreen,
+              fontSize: AppResponsive.font(context, 12.5),
             ),
           ),
         ],
@@ -153,7 +108,7 @@ class MealHeroImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final height = AppResponsive.value(context, 210);
+    final height = AppResponsive.value(context, 200);
     Widget fallback() => Container(
       width: double.infinity,
       height: height,
@@ -214,78 +169,31 @@ class MealTitleSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(AppResponsive.value(context, 16)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 22)),
-        border: Border.all(color: AppColors.softGreen, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          meal.name,
+          style: TextStyle(
+            fontSize: AppResponsive.font(context, 24),
+            fontWeight: FontWeight.w800,
+            color: AppColors.darkGreen,
+            height: 1.15,
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: AppResponsive.value(context, 10),
-              vertical: AppResponsive.value(context, 5),
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.softGreen,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.check_circle_rounded,
-                  size: AppResponsive.value(context, 14),
-                  color: AppColors.darkGreen,
-                ),
-                SizedBox(width: AppResponsive.value(context, 6)),
-                Flexible(
-                  child: Text(
-                    statusLabel ??
-                        (meal.isEaten
-                            ? 'Eaten · Included in daily totals'
-                            : 'Planned · Not yet logged'),
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.darkGreen,
-                      fontSize: AppResponsive.font(context, 11),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        ),
+        SizedBox(height: AppResponsive.value(context, 4)),
+        Text(
+          statusLabel ??
+              (meal.servingLabel.isNotEmpty
+                  ? meal.servingLabel
+                  : meal.timeLabel),
+          style: TextStyle(
+            fontSize: AppResponsive.font(context, 12.5),
+            color: AppColors.mutedGreen,
+            fontWeight: FontWeight.w500,
           ),
-          SizedBox(height: AppResponsive.value(context, 10)),
-          Text(
-            meal.name,
-            style: TextStyle(
-              fontSize: AppResponsive.font(context, 22),
-              fontWeight: FontWeight.w800,
-              color: AppColors.darkGreen,
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 4)),
-          Text(
-            meal.servingLabel,
-            style: TextStyle(
-              fontSize: AppResponsive.font(context, 13),
-              color: AppColors.mutedGreen,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -294,7 +202,7 @@ class MealNutritionBreakdownCard extends StatelessWidget {
   const MealNutritionBreakdownCard({
     super.key,
     required this.nutrition,
-    this.subtitle = 'Calculated from logged items',
+    this.subtitle = 'For the whole meal',
   });
 
   final MealNutrition nutrition;
@@ -331,7 +239,7 @@ class MealNutritionBreakdownCard extends StatelessWidget {
                     Text(
                       subtitle,
                       style: TextStyle(
-                        fontSize: AppResponsive.font(context, 11),
+                        fontSize: AppResponsive.font(context, 11.5),
                         color: AppColors.mutedGreen,
                       ),
                     ),
@@ -364,7 +272,7 @@ class MealNutritionBreakdownCard extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: AppResponsive.value(context, 12)),
+          SizedBox(height: AppResponsive.value(context, 14)),
           Row(
             children: [
               Expanded(
@@ -414,33 +322,33 @@ class _MacroPill extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(
         vertical: AppResponsive.value(context, 10),
-        horizontal: AppResponsive.value(context, 8),
+        horizontal: AppResponsive.value(context, 10),
       ),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(AppResponsive.value(context, 14)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: AppResponsive.font(context, 10.5),
+              fontWeight: FontWeight.w600,
+              color: AppColors.mutedGreen,
+            ),
+          ),
+          SizedBox(height: AppResponsive.value(context, 4)),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
               value,
               style: TextStyle(
-                fontSize: AppResponsive.font(context, 15),
+                fontSize: AppResponsive.font(context, 15.5),
                 fontWeight: FontWeight.w800,
                 color: AppColors.darkGreen,
               ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 3)),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: AppResponsive.font(context, 10),
-              fontWeight: FontWeight.w600,
-              color: AppColors.darkGreen,
             ),
           ),
         ],
@@ -459,170 +367,88 @@ class MealIngredientsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Text(
-                'What’s in your meal',
-                style: TextStyle(
-                  fontSize: AppResponsive.font(context, 18),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.darkGreen,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppResponsive.value(context, 9),
-                vertical: AppResponsive.value(context, 4),
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.softGreen,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Text(
-                '${foods.length} ${foods.length == 1 ? 'item' : 'items'}',
-                style: TextStyle(
-                  fontSize: AppResponsive.font(context, 11),
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.darkGreen,
-                ),
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: AppResponsive.value(context, 4)),
         Text(
-          'Calculated from listed portions',
+          "What's in your bowl",
+          style: TextStyle(
+            fontSize: AppResponsive.font(context, 18),
+            fontWeight: FontWeight.w800,
+            color: AppColors.darkGreen,
+          ),
+        ),
+        SizedBox(height: AppResponsive.value(context, 3)),
+        Text(
+          'Estimated portions · ${foods.length} ${foods.length == 1 ? 'item' : 'items'}',
           style: TextStyle(
             fontSize: AppResponsive.font(context, 12),
             color: AppColors.mutedGreen,
           ),
         ),
         SizedBox(height: AppResponsive.value(context, 10)),
-        Container(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(
-            horizontal: AppResponsive.value(context, 16),
-            vertical: AppResponsive.value(context, 6),
-          ),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(
-              AppResponsive.value(context, 22),
+        ...List.generate(foods.length, (index) {
+          final item = foods[index];
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: index == foods.length - 1
+                  ? 0
+                  : AppResponsive.value(context, 10),
             ),
-            border: Border.all(color: AppColors.softGreen, width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.darkGreen.withValues(alpha: 0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
+            child: Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(
+                horizontal: AppResponsive.value(context, 16),
+                vertical: AppResponsive.value(context, 14),
               ),
-            ],
-          ),
-          child: Column(
-            children: List.generate(foods.length, (index) {
-              final item = foods[index];
-              final isLast = index == foods.length - 1;
-              return _IngredientRowItem(
-                title: item.name,
-                subtitle:
-                    '${item.calculatedCalories} kcal · '
-                    '${item.calculatedProtein.round()}g P · '
-                    '${item.calculatedCarbs.round()}g C · '
-                    '${item.calculatedFat.round()}g F',
-                amount: '${item.amount} ${item.unit}',
-                isLast: isLast,
-              );
-            }),
-          ),
-        ),
+              decoration: BoxDecoration(
+                color: index.isEven
+                    ? const Color(0xFFF3E7BE)
+                    : AppColors.softGreen.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(
+                  AppResponsive.value(context, 18),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          style: TextStyle(
+                            fontSize: AppResponsive.font(context, 14),
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.darkGreen,
+                          ),
+                        ),
+                        SizedBox(height: AppResponsive.value(context, 2)),
+                        Text(
+                          '${item.calculatedCalories} kcal · '
+                          '${item.calculatedProtein.round()}g P · '
+                          '${item.calculatedCarbs.round()}g C · '
+                          '${item.calculatedFat.round()}g F',
+                          style: TextStyle(
+                            fontSize: AppResponsive.font(context, 11),
+                            color: AppColors.mutedGreen,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '${item.amount} ${item.unit}',
+                    style: TextStyle(
+                      fontSize: AppResponsive.font(context, 13.5),
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.darkGreen,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
       ],
-    );
-  }
-}
-
-class _IngredientRowItem extends StatelessWidget {
-  const _IngredientRowItem({
-    required this.title,
-    required this.subtitle,
-    required this.amount,
-    required this.isLast,
-  });
-
-  final String title;
-  final String subtitle;
-  final String amount;
-  final bool isLast;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(vertical: AppResponsive.value(context, 11)),
-      decoration: BoxDecoration(
-        border: isLast
-            ? null
-            : const Border(
-                bottom: BorderSide(color: AppColors.cream, width: 1.5),
-              ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: AppResponsive.value(context, 8),
-            height: AppResponsive.value(context, 8),
-            decoration: const BoxDecoration(
-              color: AppColors.lime,
-              shape: BoxShape.circle,
-            ),
-          ),
-          SizedBox(width: AppResponsive.value(context, 10)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkGreen,
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 2)),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: AppResponsive.font(context, 11),
-                    color: AppColors.mutedGreen,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: AppResponsive.value(context, 8),
-              vertical: AppResponsive.value(context, 3),
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.cream,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              amount,
-              style: TextStyle(
-                fontSize: AppResponsive.font(context, 11),
-                fontWeight: FontWeight.w700,
-                color: AppColors.darkGreen,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -643,124 +469,104 @@ class MealActionButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isScanReview) {
-      return Column(
-        children: [
-          SizedBox(
-            width: double.infinity,
-            height: AppResponsive.value(context, 48),
-            child: ElevatedButton.icon(
-              onPressed: onConfirmSave,
-              icon: Icon(
-                Icons.check_circle_outline_rounded,
-                size: AppResponsive.value(context, 20),
-              ),
-              label: Text(
-                'Add to diary',
-                style: TextStyle(
-                  fontSize: AppResponsive.font(context, 14),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.green,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: const StadiumBorder(),
-              ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 12)),
-          SizedBox(
-            width: double.infinity,
-            height: AppResponsive.value(context, 46),
-            child: OutlinedButton.icon(
-              onPressed: onEdit,
-              icon: Icon(
-                Icons.edit_note_rounded,
-                size: AppResponsive.value(context, 19),
-              ),
-              label: Text(
-                'Edit meal',
-                style: TextStyle(
-                  fontSize: AppResponsive.font(context, 13),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.darkGreen,
-                side: const BorderSide(color: AppColors.softGreen, width: 1.5),
-                shape: const StadiumBorder(),
-              ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 10)),
-          Text(
-            'Review detected items and macros before saving, or edit portions first.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: AppResponsive.font(context, 11),
-              height: 1.4,
-              color: AppColors.mutedGreen,
-            ),
-          ),
-        ],
-      );
-    }
+    final primaryLabel = isScanReview ? 'Add to diary' : 'Edit entry';
+    final primaryOnPressed = isScanReview ? onConfirmSave : onEdit;
 
     return Column(
       children: [
         SizedBox(
           width: double.infinity,
-          height: AppResponsive.value(context, 48),
-          child: ElevatedButton.icon(
-            onPressed: onEdit,
-            icon: Icon(
-              Icons.edit_note_rounded,
-              size: AppResponsive.value(context, 20),
-            ),
-            label: Text(
-              'Edit entry',
-              style: TextStyle(
-                fontSize: AppResponsive.font(context, 14),
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+          height: AppResponsive.value(context, 52),
+          child: ElevatedButton(
+            onPressed: primaryOnPressed,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.green,
               foregroundColor: Colors.white,
               elevation: 0,
+              padding: EdgeInsets.symmetric(
+                horizontal: AppResponsive.value(context, 18),
+              ),
               shape: const StadiumBorder(),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    primaryLabel,
+                    style: TextStyle(
+                      fontSize: AppResponsive.font(context, 15),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Container(
+                  width: AppResponsive.value(context, 32),
+                  height: AppResponsive.value(context, 32),
+                  decoration: const BoxDecoration(
+                    color: AppColors.lime,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.check_rounded,
+                    color: AppColors.darkGreen,
+                    size: AppResponsive.value(context, 19),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
         SizedBox(height: AppResponsive.value(context, 12)),
         SizedBox(
           width: double.infinity,
-          height: AppResponsive.value(context, 46),
-          child: OutlinedButton.icon(
-            onPressed: () => _confirmDelete(context),
-            icon: Icon(
-              Icons.delete_outline_rounded,
-              size: AppResponsive.value(context, 18),
-            ),
-            label: Text(
-              'Delete meal',
-              style: TextStyle(
-                fontSize: AppResponsive.font(context, 13),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF9A4A37),
-              side: const BorderSide(color: Color(0xFFD6B9A9)),
-              shape: const StadiumBorder(),
-            ),
-          ),
+          height: AppResponsive.value(context, 48),
+          child: isScanReview
+              ? OutlinedButton.icon(
+                  onPressed: onEdit,
+                  icon: Icon(
+                    Icons.edit_note_rounded,
+                    size: AppResponsive.value(context, 19),
+                  ),
+                  label: Text(
+                    'Edit meal',
+                    style: TextStyle(
+                      fontSize: AppResponsive.font(context, 13.5),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.cream,
+                    foregroundColor: AppColors.darkGreen,
+                    side: const BorderSide(color: AppColors.borderGreen),
+                    shape: const StadiumBorder(),
+                  ),
+                )
+              : OutlinedButton.icon(
+                  onPressed: () => _confirmDelete(context),
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    size: AppResponsive.value(context, 18),
+                  ),
+                  label: Text(
+                    'Delete meal',
+                    style: TextStyle(
+                      fontSize: AppResponsive.font(context, 13.5),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.cream,
+                    foregroundColor: AppColors.errorRed,
+                    side: const BorderSide(color: Color(0xFFD6B9A9)),
+                    shape: const StadiumBorder(),
+                  ),
+                ),
         ),
         SizedBox(height: AppResponsive.value(context, 10)),
         Text(
-          'Deleting removes this meal from your diary, Home, and Progress totals.',
+          isScanReview
+              ? 'Review detected items and macros before saving, or edit portions first.'
+              : 'Deleting removes this meal from your diary, Home, and Progress totals.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: AppResponsive.font(context, 11),
@@ -795,7 +601,7 @@ class MealActionButtons extends StatelessWidget {
             },
             child: const Text(
               'Delete',
-              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -805,8 +611,11 @@ class MealActionButtons extends StatelessWidget {
 }
 
 String formatMealHeaderSubtitle(LoggedMeal meal) {
-  final dt = meal.effectiveLoggedAt;
-  final dateLabel = DateFormat('EEEE, MMM d').format(dt);
-  final timeLabel = DateFormat('h:mm a').format(dt);
-  return '$dateLabel · ${meal.category} at $timeLabel';
+  final dayStr = DateFormat(
+    'EEEE, MMM d',
+  ).format(meal.loggedAt ?? DateTime.now());
+  final timeStr = meal.timeLabel.contains('·')
+      ? meal.timeLabel.split('·').last.trim()
+      : meal.timeLabel;
+  return '$dayStr · ${meal.category} at $timeStr';
 }

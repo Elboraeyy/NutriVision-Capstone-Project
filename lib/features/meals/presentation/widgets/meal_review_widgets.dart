@@ -20,11 +20,6 @@ class MealReviewHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
-    final badgeLabel = isEditing
-        ? 'EDIT MEAL'
-        : isScan
-        ? 'AI REVIEW'
-        : 'MANUAL LOG';
     final title = isEditing ? 'Update your meal' : 'Make it your meal';
     final subtitle = isEditing
         ? 'Changes update Diary, Home & Progress'
@@ -37,9 +32,9 @@ class MealReviewHeader extends StatelessWidget {
       height: topInset + AppResponsive.value(context, headerHeight),
       padding: EdgeInsets.fromLTRB(
         AppResponsive.value(context, 20),
-        topInset + AppResponsive.value(context, 10),
+        topInset + AppResponsive.value(context, 8),
         AppResponsive.value(context, 20),
-        AppResponsive.value(context, 18),
+        AppResponsive.value(context, 16),
       ),
       decoration: BoxDecoration(
         color: AppColors.green,
@@ -51,103 +46,59 @@ class MealReviewHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => Navigator.maybePop(context),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppResponsive.value(context, 4),
-                      vertical: AppResponsive.value(context, 4),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white,
-                          size: AppResponsive.value(context, 15),
-                        ),
-                        SizedBox(width: AppResponsive.value(context, 6)),
-                        Text(
-                          'Back',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: AppResponsive.font(context, 13),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Container(
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => Navigator.maybePop(context),
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 10),
+                  horizontal: AppResponsive.value(context, 2),
                   vertical: AppResponsive.value(context, 4),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.softGreen.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      isScan
-                          ? Icons.auto_awesome_rounded
-                          : Icons.edit_note_rounded,
-                      color: AppColors.lime,
-                      size: AppResponsive.value(context, 13),
+                      Icons.arrow_back_rounded,
+                      color: Colors.white,
+                      size: AppResponsive.value(context, 18),
                     ),
-                    SizedBox(width: AppResponsive.value(context, 4)),
+                    SizedBox(width: AppResponsive.value(context, 6)),
                     Text(
-                      badgeLabel,
+                      'Back',
                       style: TextStyle(
-                        color: AppColors.lime,
-                        fontSize: AppResponsive.font(context, 10),
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
+                        color: Colors.white,
+                        fontSize: AppResponsive.font(context, 13),
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
+            ),
           ),
-          SizedBox(height: AppResponsive.value(context, 10)),
-          Center(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: AppResponsive.font(context, 26),
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      height: 1.15,
-                    ),
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 4)),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: AppResponsive.font(context, 13),
-                    color: AppColors.softGreen,
-                  ),
-                ),
-              ],
+          SizedBox(height: AppResponsive.value(context, 8)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: AppResponsive.font(context, 26),
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+                height: 1.15,
+              ),
+            ),
+          ),
+          SizedBox(height: AppResponsive.value(context, 4)),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: AppResponsive.font(context, 12.5),
+              color: AppColors.softGreen,
             ),
           ),
         ],
@@ -177,35 +128,26 @@ class MealInfoCard extends StatelessWidget {
   final VoidCallback? onSelectTime;
 
   Widget _buildThumbnail(BuildContext context) {
-    final size = AppResponsive.value(context, 68);
-    if (imageUrl.isEmpty) {
-      return Container(
-        width: size,
-        height: size,
-        color: AppColors.softGreen,
-        child: Icon(
-          Icons.restaurant_rounded,
-          size: AppResponsive.value(context, 30),
-          color: AppColors.green,
-        ),
-      );
-    }
+    final size = AppResponsive.value(context, 60);
+    Widget fallback() => Container(
+      width: size,
+      height: size,
+      color: AppColors.softGreen,
+      child: Icon(
+        Icons.restaurant_rounded,
+        size: AppResponsive.value(context, 26),
+        color: AppColors.green,
+      ),
+    );
+
+    if (imageUrl.isEmpty) return fallback();
     if (imageUrl.startsWith('http')) {
       return Image.network(
         imageUrl,
         width: size,
         height: size,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => Container(
-          width: size,
-          height: size,
-          color: AppColors.softGreen,
-          child: Icon(
-            Icons.restaurant_rounded,
-            size: AppResponsive.value(context, 30),
-            color: AppColors.green,
-          ),
-        ),
+        errorBuilder: (_, _, _) => fallback(),
       );
     }
     return Image.asset(
@@ -213,194 +155,158 @@ class MealInfoCard extends StatelessWidget {
       width: size,
       height: size,
       fit: BoxFit.cover,
-      errorBuilder: (_, _, _) => Container(
-        width: size,
-        height: size,
-        color: AppColors.softGreen,
-        child: Icon(
-          Icons.restaurant_rounded,
-          size: AppResponsive.value(context, 30),
-          color: AppColors.green,
-        ),
-      ),
+      errorBuilder: (_, _, _) => fallback(),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(AppResponsive.value(context, 16)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 22)),
-        border: Border.all(color: AppColors.softGreen, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(
-                  AppResponsive.value(context, 18),
-                ),
-                child: _buildThumbnail(context),
-              ),
-              SizedBox(width: AppResponsive.value(context, 14)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Meal name',
-                      style: TextStyle(
-                        fontSize: AppResponsive.font(context, 11),
-                        color: AppColors.mutedGreen,
-                      ),
+    return Column(
+      children: [
+        Row(
+          children: [
+            ClipOval(child: _buildThumbnail(context)),
+            SizedBox(width: AppResponsive.value(context, 12)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Meal name',
+                    style: TextStyle(
+                      fontSize: AppResponsive.font(context, 11),
+                      color: AppColors.mutedGreen,
                     ),
-                    SizedBox(height: AppResponsive.value(context, 4)),
-                    InkWell(
-                      onTap: onEditName,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: AppResponsive.value(context, 10),
-                          vertical: AppResponsive.value(context, 8),
+                  ),
+                  SizedBox(height: AppResponsive.value(context, 4)),
+                  InkWell(
+                    onTap: onEditName,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: AppResponsive.value(context, 12),
+                        vertical: AppResponsive.value(context, 10),
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.borderGreen.withValues(alpha: 0.7),
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.cream,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.borderGreen),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                mealName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: AppResponsive.font(context, 14),
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.darkGreen,
-                                ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              mealName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: AppResponsive.font(context, 14),
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.darkGreen,
                               ),
                             ),
-                            Icon(
-                              Icons.edit_outlined,
-                              size: AppResponsive.value(context, 16),
-                              color: AppColors.darkGreen,
-                            ),
-                          ],
-                        ),
+                          ),
+                          Icon(
+                            Icons.edit_outlined,
+                            size: AppResponsive.value(context, 16),
+                            color: AppColors.darkGreen,
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 12)),
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: onSelectCategory,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppResponsive.value(context, 10),
-                      vertical: AppResponsive.value(context, 8),
+            ),
+          ],
+        ),
+        SizedBox(height: AppResponsive.value(context, 12)),
+        Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: onSelectCategory,
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: AppResponsive.value(context, 12),
+                    vertical: AppResponsive.value(context, 10),
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.8),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppColors.borderGreen.withValues(alpha: 0.7),
                     ),
-                    decoration: BoxDecoration(
-                      color: AppColors.cream,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.borderGreen),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.lunch_dining_rounded,
-                          size: AppResponsive.value(context, 15),
-                          color: AppColors.darkGreen,
-                        ),
-                        SizedBox(width: AppResponsive.value(context, 6)),
-                        Expanded(
-                          child: Text(
-                            category,
-                            style: TextStyle(
-                              color: AppColors.darkGreen,
-                              fontSize: AppResponsive.font(context, 13),
-                              fontWeight: FontWeight.w600,
-                            ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          category,
+                          style: TextStyle(
+                            color: AppColors.darkGreen,
+                            fontSize: AppResponsive.font(context, 13),
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        Icon(
-                          Icons.keyboard_arrow_down,
-                          size: AppResponsive.value(context, 18),
-                          color: AppColors.darkGreen,
-                        ),
-                      ],
-                    ),
+                      ),
+                      Icon(
+                        Icons.keyboard_arrow_down,
+                        size: AppResponsive.value(context, 18),
+                        color: AppColors.darkGreen,
+                      ),
+                    ],
                   ),
                 ),
               ),
-              SizedBox(width: AppResponsive.value(context, 8)),
-              Expanded(
-                child: InkWell(
-                  onTap: onSelectTime,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppResponsive.value(context, 10),
-                      vertical: AppResponsive.value(context, 8),
+            ),
+            SizedBox(width: AppResponsive.value(context, 8)),
+            Expanded(
+              child: InkWell(
+                onTap: onSelectTime,
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: AppResponsive.value(context, 12),
+                    vertical: AppResponsive.value(context, 10),
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.8),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppColors.borderGreen.withValues(alpha: 0.7),
                     ),
-                    decoration: BoxDecoration(
-                      color: AppColors.cream,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.borderGreen),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.schedule_rounded,
-                          size: AppResponsive.value(context, 15),
-                          color: AppColors.darkGreen,
-                        ),
-                        SizedBox(width: AppResponsive.value(context, 6)),
-                        Expanded(
-                          child: Text(
-                            timeLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppColors.darkGreen,
-                              fontSize: AppResponsive.font(context, 12),
-                              fontWeight: FontWeight.w600,
-                            ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          timeLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppColors.darkGreen,
+                            fontSize: AppResponsive.font(context, 12.5),
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        Icon(
-                          Icons.edit_outlined,
-                          size: AppResponsive.value(context, 15),
-                          color: AppColors.darkGreen,
-                        ),
-                      ],
-                    ),
+                      ),
+                      Icon(
+                        Icons.edit_outlined,
+                        size: AppResponsive.value(context, 15),
+                        color: AppColors.darkGreen,
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -427,95 +333,97 @@ class FoodItemCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(AppResponsive.value(context, 12)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Colors.white.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(AppResponsive.value(context, 18)),
         border: Border.all(
-          color: warning ? AppColors.yellow : AppColors.softGreen,
-          width: 1.2,
+          color: warning
+              ? AppColors.yellow
+              : AppColors.borderGreen.withValues(alpha: 0.55),
+          width: 1.1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Column(
         children: [
           Row(
             children: [
-              Container(
-                width: AppResponsive.value(context, 8),
-                height: AppResponsive.value(context, 8),
-                decoration: BoxDecoration(
-                  color: warning ? AppColors.yellow : AppColors.lime,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              SizedBox(width: AppResponsive.value(context, 8)),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: AppResponsive.font(context, 14),
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.darkGreen,
+                child: InkWell(
+                  onTap: onEditFood,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppResponsive.value(context, 10),
+                      vertical: AppResponsive.value(context, 8),
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.cream,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.borderGreen.withValues(alpha: 0.45),
                       ),
                     ),
-                    Text(
-                      '${item.calculatedCalories} kcal · '
-                      '${item.calculatedProtein.round()}g P · '
-                      '${item.calculatedCarbs.round()}g C · '
-                      '${item.calculatedFat.round()}g F',
-                      style: TextStyle(
-                        fontSize: AppResponsive.font(context, 10.5),
-                        color: AppColors.mutedGreen,
-                      ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: AppResponsive.font(context, 13.5),
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.darkGreen,
+                                ),
+                              ),
+                              Text(
+                                '${item.calculatedCalories} kcal · '
+                                '${item.calculatedProtein.round()}g P · '
+                                '${item.calculatedCarbs.round()}g C · '
+                                '${item.calculatedFat.round()}g F',
+                                style: TextStyle(
+                                  fontSize: AppResponsive.font(context, 10),
+                                  color: AppColors.mutedGreen,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.edit_outlined,
+                          color: AppColors.mutedGreen,
+                          size: AppResponsive.value(context, 16),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              InkWell(
-                onTap: onEditFood,
-                borderRadius: BorderRadius.circular(20),
-                child: Padding(
-                  padding: EdgeInsets.all(AppResponsive.value(context, 4)),
-                  child: Icon(
-                    Icons.edit_outlined,
-                    color: AppColors.mutedGreen,
-                    size: AppResponsive.value(context, 16),
                   ),
                 ),
               ),
-              SizedBox(width: AppResponsive.value(context, 4)),
+              SizedBox(width: AppResponsive.value(context, 6)),
               InkWell(
                 onTap: onDelete,
                 borderRadius: BorderRadius.circular(20),
                 child: Padding(
-                  padding: EdgeInsets.all(AppResponsive.value(context, 4)),
+                  padding: EdgeInsets.all(AppResponsive.value(context, 6)),
                   child: Icon(
                     Icons.delete_outline_rounded,
-                    color: Colors.red.shade300,
-                    size: AppResponsive.value(context, 18),
+                    color: AppColors.mutedGreen,
+                    size: AppResponsive.value(context, 19),
                   ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: AppResponsive.value(context, 8)),
+          SizedBox(height: AppResponsive.value(context, 10)),
           Row(
             children: [
               Expanded(
                 child: Text(
-                  warning ? 'Est. portion · check' : 'Est. portion',
+                  warning ? 'Est. portion · check' : 'Est. portion for grams',
                   style: TextStyle(
-                    fontSize: AppResponsive.font(context, 11),
+                    fontSize: AppResponsive.font(context, 11.5),
                     color: warning
                         ? const Color(0xFF946200)
                         : AppColors.mutedGreen,
@@ -532,7 +440,9 @@ class FoodItemCard extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: AppColors.cream,
-                    border: Border.all(color: AppColors.borderGreen),
+                    border: Border.all(
+                      color: AppColors.borderGreen.withValues(alpha: 0.7),
+                    ),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -554,7 +464,9 @@ class FoodItemCard extends StatelessWidget {
                   height: AppResponsive.value(context, 34),
                   decoration: BoxDecoration(
                     color: AppColors.cream,
-                    border: Border.all(color: AppColors.borderGreen),
+                    border: Border.all(
+                      color: AppColors.borderGreen.withValues(alpha: 0.7),
+                    ),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
@@ -742,7 +654,7 @@ class _ReviewMacroPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: AppResponsive.value(context, 8),
+        horizontal: AppResponsive.value(context, 10),
         vertical: AppResponsive.value(context, 10),
       ),
       decoration: BoxDecoration(
@@ -750,26 +662,26 @@ class _ReviewMacroPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppResponsive.value(context, 14)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: AppResponsive.font(context, 10.5),
+              fontWeight: FontWeight.w600,
+              color: AppColors.mutedGreen,
+            ),
+          ),
+          SizedBox(height: AppResponsive.value(context, 4)),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
               amount,
               style: TextStyle(
-                fontSize: AppResponsive.font(context, 15),
+                fontSize: AppResponsive.font(context, 15.5),
                 fontWeight: FontWeight.w800,
                 color: AppColors.darkGreen,
               ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 2)),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: AppResponsive.font(context, 10),
-              fontWeight: FontWeight.w600,
-              color: AppColors.darkGreen,
             ),
           ),
         ],
@@ -792,7 +704,7 @@ class ConfirmSaveButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: AppResponsive.value(context, 50),
+      height: AppResponsive.value(context, 52),
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
@@ -823,9 +735,9 @@ class ConfirmSaveButton extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.check_rounded,
+                Icons.north_east_rounded,
                 color: AppColors.darkGreen,
-                size: AppResponsive.value(context, 20),
+                size: AppResponsive.value(context, 18),
               ),
             ),
           ],

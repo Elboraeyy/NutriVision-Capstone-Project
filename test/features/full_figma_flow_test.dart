@@ -141,15 +141,15 @@ void main() {
       await _flushUi(tester);
 
       expect(find.byType(AddFoodEntryScreen), findsOneWidget);
-      expect(find.text('Food DB'), findsOneWidget);
+      expect(find.text('Meals'), findsOneWidget);
       expect(find.textContaining('Favorites'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Save entry to diary'));
       await tester.tap(find.text('Save entry to diary'));
       await _flushUi(tester);
 
-      expect(find.text('Open Food Diary'), findsOneWidget);
-      await tester.tap(find.text('Open Food Diary'));
+      expect(find.text('View in diary'), findsOneWidget);
+      await tester.tap(find.text('View in diary'));
       await _flushUi(tester);
 
       expect(find.byType(FoodDiaryScreen), findsOneWidget);
@@ -293,7 +293,7 @@ void main() {
       await _flushUi(tester);
 
       expect(find.byType(MealDetailsScreen), findsOneWidget);
-      expect(find.text('AI DETECTED'), findsOneWidget);
+      expect(find.text('AI scan review · Not yet in diary'), findsOneWidget);
       expect(find.text('Add to diary'), findsOneWidget);
       expect(find.text('Edit meal'), findsOneWidget);
 
@@ -301,8 +301,8 @@ void main() {
       await tester.tap(find.text('Add to diary'));
       await _flushUi(tester);
 
-      expect(find.text('Meal logged'), findsOneWidget);
-      expect(find.text('Open Food Diary'), findsOneWidget);
+      expect(find.text('Meal saved to diary'), findsOneWidget);
+      expect(find.text('View in diary'), findsOneWidget);
     },
   );
 }

@@ -25,7 +25,7 @@ class MealScreen extends StatefulWidget {
   final VoidCallback? onConfirm;
   final String? mode;
 
-  static const double _headerHeight = AppResponsive.standardHeaderHeight;
+  static const double _headerHeight = 148;
 
   @override
   State<MealScreen> createState() => _MealScreenState();

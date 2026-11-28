@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -57,6 +58,9 @@ Future<void> showMealSavedConfirmation(
 
   final remainingCal = goalCal > consumedCal ? goalCal - consumedCal : 0;
   final progress = goalCal > 0 ? (consumedCal / goalCal).clamp(0.0, 1.0) : 0.0;
+  final loggedAt = savedMeal.loggedAt ?? DateTime.now();
+  final dateTimeText =
+      '${DateFormat('MMM d').format(loggedAt)} · ${savedMeal.category} · ${DateFormat('h:mm a').format(loggedAt)}';
 
   await showModalBottomSheet<void>(
     context: context,
@@ -72,7 +76,7 @@ Future<void> showMealSavedConfirmation(
             AppResponsive.value(sheetCtx, 20),
             AppResponsive.value(sheetCtx, 12),
             AppResponsive.value(sheetCtx, 20),
-            AppResponsive.value(sheetCtx, 24),
+            AppResponsive.value(sheetCtx, 22),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -94,15 +98,16 @@ Future<void> showMealSavedConfirmation(
               Row(
                 children: [
                   Container(
-                    width: AppResponsive.value(sheetCtx, 40),
-                    height: AppResponsive.value(sheetCtx, 40),
+                    width: AppResponsive.value(sheetCtx, 38),
+                    height: AppResponsive.value(sheetCtx, 38),
                     decoration: const BoxDecoration(
-                      color: AppColors.green,
+                      color: AppColors.lime,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.check_rounded,
-                      color: AppColors.lime,
+                      color: AppColors.darkGreen,
+                      size: 20,
                     ),
                   ),
                   SizedBox(width: AppResponsive.value(sheetCtx, 12)),
@@ -111,15 +116,18 @@ Future<void> showMealSavedConfirmation(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Meal logged',
+                          'Meal saved to diary',
                           style: TextStyle(
                             color: AppColors.darkGreen,
                             fontSize: AppResponsive.font(sheetCtx, 17),
                             fontWeight: FontWeight.w800,
                           ),
                         ),
+                        SizedBox(height: AppResponsive.value(sheetCtx, 2)),
                         Text(
-                          'Saved to your ${savedMeal.category} diary',
+                          dateTimeText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: AppColors.mutedGreen,
                             fontSize: AppResponsive.font(sheetCtx, 12),
@@ -131,28 +139,19 @@ Future<void> showMealSavedConfirmation(
                 ],
               ),
               SizedBox(height: AppResponsive.value(sheetCtx, 14)),
-              // Logged meal summary card
+              // Logged meal summary card (soft green surface matching Figma)
               Container(
                 padding: EdgeInsets.all(AppResponsive.value(sheetCtx, 12)),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.softGreen.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.softGreen),
+                  border: Border.all(
+                    color: AppColors.borderGreen.withValues(alpha: 0.45),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      width: AppResponsive.value(sheetCtx, 52),
-                      height: AppResponsive.value(sheetCtx, 52),
-                      decoration: BoxDecoration(
-                        color: AppColors.softGreen,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(
-                        Icons.restaurant_rounded,
-                        color: AppColors.green,
-                      ),
-                    ),
+                    _MealThumb(imageUrl: savedMeal.imageUrl),
                     SizedBox(width: AppResponsive.value(sheetCtx, 12)),
                     Expanded(
                       child: Column(
@@ -160,6 +159,8 @@ Future<void> showMealSavedConfirmation(
                         children: [
                           Text(
                             savedMeal.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: AppColors.darkGreen,
                               fontSize: AppResponsive.font(sheetCtx, 14.5),
@@ -169,9 +170,11 @@ Future<void> showMealSavedConfirmation(
                           SizedBox(height: AppResponsive.value(sheetCtx, 3)),
                           Text(
                             '${savedMeal.nutrition.calories} kcal · '
-                            '${savedMeal.nutrition.protein} P · '
-                            '${savedMeal.nutrition.carbs} C · '
-                            '${savedMeal.nutrition.fat} F',
+                            '${savedMeal.nutrition.proteinGrams}P · '
+                            '${savedMeal.nutrition.carbsGrams}C · '
+                            '${savedMeal.nutrition.fatGrams}F',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: AppColors.mutedGreen,
                               fontSize: AppResponsive.font(sheetCtx, 11.5),
@@ -185,12 +188,12 @@ Future<void> showMealSavedConfirmation(
                 ),
               ),
               SizedBox(height: AppResponsive.value(sheetCtx, 12)),
-              // Updated day totals card
+              // Dark green updated daily diary card matching Figma
               Container(
-                padding: EdgeInsets.all(AppResponsive.value(sheetCtx, 14)),
+                padding: EdgeInsets.all(AppResponsive.value(sheetCtx, 16)),
                 decoration: BoxDecoration(
-                  color: AppColors.softGreen,
-                  borderRadius: BorderRadius.circular(18),
+                  color: AppColors.green,
+                  borderRadius: BorderRadius.circular(20),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -200,25 +203,25 @@ Future<void> showMealSavedConfirmation(
                       children: [
                         Flexible(
                           child: Text(
-                            'Day totals',
+                            "Today's diary updated",
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: AppColors.darkGreen,
+                              color: AppColors.softGreen,
                               fontSize: AppResponsive.font(sheetCtx, 12),
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                         SizedBox(width: AppResponsive.value(sheetCtx, 8)),
                         Flexible(
                           child: Text(
-                            '$remainingCal kcal remaining',
+                            '${_formatComma(remainingCal)} kcal remaining',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.right,
                             style: TextStyle(
-                              color: AppColors.green,
+                              color: Colors.white.withValues(alpha: 0.9),
                               fontSize: AppResponsive.font(sheetCtx, 11.5),
                               fontWeight: FontWeight.w700,
                             ),
@@ -226,68 +229,79 @@ Future<void> showMealSavedConfirmation(
                         ),
                       ],
                     ),
-                    SizedBox(height: AppResponsive.value(sheetCtx, 8)),
+                    SizedBox(height: AppResponsive.value(sheetCtx, 10)),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Flexible(
-                          child: Text(
-                            '$consumedCal kcal',
+                          child: RichText(
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppColors.darkGreen,
-                              fontSize: AppResponsive.font(sheetCtx, 22),
-                              fontWeight: FontWeight.w800,
+                            text: TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: _formatComma(consumedCal),
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: AppResponsive.font(sheetCtx, 24),
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: ' kcal',
+                                  style: TextStyle(
+                                    color: AppColors.softGreen,
+                                    fontSize: AppResponsive.font(sheetCtx, 12),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                         SizedBox(width: AppResponsive.value(sheetCtx, 8)),
-                        Flexible(
-                          child: Wrap(
-                            alignment: WrapAlignment.end,
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: [
-                              _MacroTag('P ${consumedP}g', Colors.white),
-                              _MacroTag('C ${consumedC}g', AppColors.yellow),
-                              _MacroTag('F ${consumedF}g', AppColors.peach),
-                            ],
-                          ),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            _DarkMacroChip('${consumedP}P'),
+                            _DarkMacroChip('${consumedC}C'),
+                            _DarkMacroChip('${consumedF}F'),
+                          ],
                         ),
                       ],
                     ),
-                    SizedBox(height: AppResponsive.value(sheetCtx, 8)),
+                    SizedBox(height: AppResponsive.value(sheetCtx, 12)),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(100),
                       child: LinearProgressIndicator(
                         value: progress,
-                        minHeight: 6,
-                        backgroundColor: Colors.white,
+                        minHeight: 7,
+                        backgroundColor: Colors.white.withValues(alpha: 0.18),
                         valueColor: const AlwaysStoppedAnimation(
-                          AppColors.green,
+                          AppColors.lime,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              SizedBox(height: AppResponsive.value(sheetCtx, 10)),
+              SizedBox(height: AppResponsive.value(sheetCtx, 12)),
               Row(
                 children: [
                   const Icon(
                     Icons.check_circle_outline_rounded,
-                    color: AppColors.darkGreen,
+                    color: AppColors.green,
                     size: 16,
                   ),
                   SizedBox(width: AppResponsive.value(sheetCtx, 6)),
                   Expanded(
                     child: Text(
-                      'Home, Food Diary, Meal Plan & Progress updated.',
+                      'Diary, Home nutrition & Progress updated — no retry needed',
                       style: TextStyle(
                         color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(sheetCtx, 11.5),
+                        fontSize: AppResponsive.font(sheetCtx, 11),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -296,29 +310,53 @@ Future<void> showMealSavedConfirmation(
               ),
               SizedBox(height: AppResponsive.value(sheetCtx, 16)),
               SizedBox(
-                height: AppResponsive.value(sheetCtx, 48),
-                child: ElevatedButton.icon(
+                height: AppResponsive.value(sheetCtx, 52),
+                child: ElevatedButton(
                   onPressed: () {
                     Navigator.of(sheetCtx).pop();
                     final router = GoRouter.maybeOf(context);
                     router?.goNamed('food-diary');
                   },
-                  icon: const Icon(Icons.book_outlined, size: 18),
-                  label: const Text(
-                    'Open Food Diary',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.green,
                     foregroundColor: Colors.white,
                     elevation: 0,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppResponsive.value(sheetCtx, 18),
+                    ),
                     shape: const StadiumBorder(),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'View in diary',
+                          style: TextStyle(
+                            fontSize: AppResponsive.font(sheetCtx, 14.5),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: AppResponsive.value(sheetCtx, 32),
+                        height: AppResponsive.value(sheetCtx, 32),
+                        decoration: const BoxDecoration(
+                          color: AppColors.lime,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.north_east_rounded,
+                          color: AppColors.darkGreen,
+                          size: 18,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
               SizedBox(height: AppResponsive.value(sheetCtx, 10)),
               SizedBox(
-                height: AppResponsive.value(sheetCtx, 46),
+                height: AppResponsive.value(sheetCtx, 48),
                 child: OutlinedButton(
                   onPressed: () {
                     Navigator.of(sheetCtx).pop();
@@ -326,13 +364,27 @@ Future<void> showMealSavedConfirmation(
                     router?.go('/home');
                   },
                   style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.cream,
                     foregroundColor: AppColors.darkGreen,
                     side: const BorderSide(color: AppColors.borderGreen),
                     shape: const StadiumBorder(),
                   ),
-                  child: const Text(
-                    'Back to Home',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                  child: Text(
+                    'Return Home',
+                    style: TextStyle(
+                      fontSize: AppResponsive.font(sheetCtx, 14),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(height: AppResponsive.value(sheetCtx, 10)),
+              Center(
+                child: Text(
+                  'You can edit this meal anytime in your diary.',
+                  style: TextStyle(
+                    color: AppColors.mutedGreen,
+                    fontSize: AppResponsive.font(sheetCtx, 11),
                   ),
                 ),
               ),
@@ -344,24 +396,74 @@ Future<void> showMealSavedConfirmation(
   );
 }
 
-class _MacroTag extends StatelessWidget {
-  const _MacroTag(this.label, this.color);
+String _formatComma(int value) {
+  final str = value.toString();
+  if (str.length <= 3) return str;
+  final buf = StringBuffer();
+  for (var i = 0; i < str.length; i++) {
+    final rev = str.length - i;
+    buf.write(str[i]);
+    if (rev > 1 && rev % 3 == 1) buf.write(',');
+  }
+  return buf.toString();
+}
+
+class _MealThumb extends StatelessWidget {
+  const _MealThumb({required this.imageUrl});
+
+  final String imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = AppResponsive.value(context, 48);
+    Widget fallback() => Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(
+        color: AppColors.softGreen,
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(Icons.restaurant_rounded, color: AppColors.green),
+    );
+
+    if (imageUrl.isEmpty) return fallback();
+    return ClipOval(
+      child: imageUrl.startsWith('http')
+          ? Image.network(
+              imageUrl,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallback(),
+            )
+          : Image.asset(
+              imageUrl,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallback(),
+            ),
+    );
+  }
+}
+
+class _DarkMacroChip extends StatelessWidget {
+  const _DarkMacroChip(this.label);
 
   final String label;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(10),
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(100),
       ),
       child: Text(
         label,
         style: const TextStyle(
-          color: AppColors.darkGreen,
+          color: Colors.white,
           fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
