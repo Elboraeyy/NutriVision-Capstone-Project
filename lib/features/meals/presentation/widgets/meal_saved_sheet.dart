@@ -235,10 +235,8 @@ Future<void> showMealSavedConfirmation(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Flexible(
-                          child: RichText(
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            text: TextSpan(
+                          child: Text.rich(
+                            TextSpan(
                               children: [
                                 TextSpan(
                                   text: _formatComma(consumedCal),
@@ -258,6 +256,8 @@ Future<void> showMealSavedConfirmation(
                                 ),
                               ],
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         SizedBox(width: AppResponsive.value(sheetCtx, 8)),

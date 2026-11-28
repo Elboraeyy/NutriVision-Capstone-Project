@@ -347,10 +347,8 @@ class _CompactNutrientTile extends StatelessWidget {
             ],
           ),
           SizedBox(height: AppResponsive.value(context, 3)),
-          RichText(
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            text: TextSpan(
+          Text.rich(
+            TextSpan(
               children: [
                 TextSpan(
                   text: '${comparison.consumed}',
@@ -370,6 +368,8 @@ class _CompactNutrientTile extends StatelessWidget {
                 ),
               ],
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           SizedBox(height: AppResponsive.value(context, 5)),
           ClipRRect(

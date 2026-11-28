@@ -376,8 +376,8 @@ class _MacroProgressTile extends StatelessWidget {
             ),
           ),
           SizedBox(height: AppResponsive.value(context, 4)),
-          RichText(
-            text: TextSpan(
+          Text.rich(
+            TextSpan(
               style: TextStyle(
                 color: AppColors.darkGreen,
                 fontSize: AppResponsive.font(context, 12),
