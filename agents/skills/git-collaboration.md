@@ -14,8 +14,8 @@ handing changes to another team member or agent.
 - Do not use destructive reset/checkout commands to discard work.
 - Review the diff before committing.
 - Never commit secrets, credentials, build output, or personal IDE settings.
-- Prefer the repository's existing branch conventions; use `codex/` for new
-  agent-created branches unless the team requests another name.
+- Follow the branch prefixes in `CONTRIBUTING.md` (`feature/`, `fix/`, `docs/`,
+  `test/`, `chore/`) for new branches, including agent-created branches.
 - Do not force-push unless the owner explicitly requests it.
 
 ## Safe workflow

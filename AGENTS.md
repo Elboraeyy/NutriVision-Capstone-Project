@@ -134,7 +134,9 @@ audit, and handoff.
 Before editing:
 
 - Read this file and [`ARCHITECTURE.md`](ARCHITECTURE.md).
-- Read the relevant skill under [`agents/skills/`](agents/skills/).
+- Read the relevant skill under [`agents/skills/`](agents/skills/). For
+  design-to-code work, read
+  [`agents/skills/figma-design-implementation.md`](agents/skills/figma-design-implementation.md).
 - Inspect the existing feature, tests, router, composition root, and shared
   widgets before creating new code.
 - Preserve unrelated working-tree changes.

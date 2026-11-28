@@ -29,6 +29,23 @@ finding duplication, or repairing code that drifted from the architecture.
 - Preserve behavior unless the violation itself is the bug.
 - If a broad refactor is required, split it into an approved migration plan.
 
+## Known deferred violations
+
+The project owner has deferred the following inherited violations. Report them
+as "deferred" during audits; do not fix them until the owner approves a repair:
+
+1. `lib/features/meals/presentation/screens/add_food_entry_screen.dart` reads
+   `NutritionRepository` directly from context and falls back to constructing
+   `InMemoryNutritionRepository` in the screen.
+2. `lib/features/meals/presentation/bloc/meals_bloc.dart` imports the data-layer
+   `InMemoryNutritionRepository` as a default and calls
+   `NutritionRepository.findBestMatch` without a use case;
+   `meal_screen.dart` also imports from `data/`.
+3. `lib/features/auth/presentation/bloc/auth_session_bloc.dart` calls
+   `markWelcomeSeen` and `resetPassword` on the repository without use cases.
+
+New code must not copy these patterns.
+
 ## Review result format
 
 ```text
