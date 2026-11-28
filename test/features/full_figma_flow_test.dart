@@ -136,8 +136,8 @@ void main() {
       await _launchRoute(tester, '/home');
 
       expect(find.byType(HomeScreen), findsOneWidget);
-      await tester.ensureVisible(find.text('+  Log food manually'));
-      await tester.tap(find.text('+  Log food manually'));
+      await tester.ensureVisible(find.text('Log food manually'));
+      await tester.tap(find.text('Log food manually'));
       await _flushUi(tester);
 
       expect(find.byType(AddFoodEntryScreen), findsOneWidget);

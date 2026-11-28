@@ -124,77 +124,86 @@ class _AppFloatingNavigationBarState extends State<AppFloatingNavigationBar> {
     widget.onSelected(index);
   }
 
+  static const _animationDuration = Duration(milliseconds: 320);
+
   @override
   Widget build(BuildContext context) {
+    final gap = AppResponsive.value(context, 3);
+    final selectedIndex = _displayIndex.round().clamp(
+      0,
+      widget.items.length - 1,
+    );
+
+    // Fixed-height bar: labels scale with the system text size up to 1.15.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: _buildBar(context, gap, selectedIndex),
+    );
+  }
+
+  Widget _buildBar(BuildContext context, double gap, int selectedIndex) {
     return Container(
-      height: AppResponsive.value(context, 54),
-      padding: EdgeInsets.symmetric(
-        horizontal: AppResponsive.value(context, 4),
-        vertical: AppResponsive.value(context, 3),
-      ),
+      height: AppResponsive.value(context, 60),
+      padding: EdgeInsets.all(AppResponsive.value(context, 6)),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(100),
         boxShadow: [
           BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: .12),
-            blurRadius: 18,
+            color: AppColors.darkGreen.withValues(alpha: .15),
+            blurRadius: 24,
             offset: const Offset(0, 4),
           ),
         ],
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final itemWidth = constraints.maxWidth / widget.items.length;
-          final itemHeight = constraints.maxHeight;
+          final count = widget.items.length;
+          final available = constraints.maxWidth - gap * (count - 1);
+          // The active tab is a wider horizontal pill (81 at the 390 reference);
+          // the remaining tabs share the rest of the width equally.
+          final activeWidth = AppResponsive.value(
+            context,
+            81,
+          ).clamp(0.0, available / 2);
+          final inactiveWidth = (available - activeWidth) / (count - 1);
+          final indicatorLeft = selectedIndex * (inactiveWidth + gap);
 
           return Stack(
             children: [
-              // Smooth sliding indicator pill
+              // Smooth sliding indicator pill.
               AnimatedPositioned(
-                duration: const Duration(milliseconds: 320),
+                duration: _animationDuration,
                 curve: Curves.easeOutCubic,
-                left:
-                    _displayIndex.clamp(
-                      0.0,
-                      (widget.items.length - 1).toDouble(),
-                    ) *
-                    itemWidth,
+                left: indicatorLeft,
                 top: 0,
-                width: itemWidth,
-                height: itemHeight,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppResponsive.value(context, 3),
-                    vertical: AppResponsive.value(context, 2),
-                  ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.green,
-                      borderRadius: BorderRadius.circular(100),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.green.withValues(alpha: .24),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
+                bottom: 0,
+                width: activeWidth,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.green,
+                    borderRadius: BorderRadius.circular(100),
                   ),
                 ),
               ),
-              // Navigation items row
               Row(
-                children: List.generate(
-                  widget.items.length,
-                  (index) => Expanded(
-                    child: _AppFloatingNavItem(
-                      item: widget.items[index],
-                      selected: _displayIndex.round() == index,
-                      onTap: () => _onItemTapped(index),
+                children: [
+                  for (var index = 0; index < count; index++) ...[
+                    if (index > 0) SizedBox(width: gap),
+                    AnimatedContainer(
+                      duration: _animationDuration,
+                      curve: Curves.easeOutCubic,
+                      width: index == selectedIndex
+                          ? activeWidth
+                          : inactiveWidth,
+                      child: _AppFloatingNavItem(
+                        item: widget.items[index],
+                        selected: index == selectedIndex,
+                        onTap: () => _onItemTapped(index),
+                      ),
                     ),
-                  ),
-                ),
+                  ],
+                ],
               ),
             ],
           );
@@ -217,48 +226,57 @@ class _AppFloatingNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(100),
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TweenAnimationBuilder<Color?>(
-                tween: ColorTween(
-                  end: selected ? Colors.white : AppColors.darkGreen,
-                ),
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                builder: (context, color, _) {
-                  return Icon(
-                    selected ? item.selectedIcon : item.icon,
-                    color: color,
-                    size: AppResponsive.value(context, 18),
-                  );
-                },
-              ),
-              SizedBox(height: AppResponsive.value(context, 2)),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                style: TextStyle(
-                  color: selected ? Colors.white : AppColors.darkGreen,
-                  fontSize: AppResponsive.font(context, 8.5),
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                ),
-                child: Text(
-                  item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+    final color = selected ? Colors.white : AppColors.green;
+    final icon = Icon(
+      selected ? item.selectedIcon : item.icon,
+      color: color,
+      size: AppResponsive.value(context, 18),
+    );
+    // A plain Text merges with the theme's default text style, so the label
+    // keeps the app font family.
+    final label = Text(
+      item.label,
+      maxLines: 1,
+      style: TextStyle(
+        color: color,
+        fontSize: AppResponsive.font(context, 12),
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(100),
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: selected
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        icon,
+                        SizedBox(width: AppResponsive.value(context, 4)),
+                        label,
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        icon,
+                        SizedBox(height: AppResponsive.value(context, 5)),
+                        label,
+                      ],
+                    ),
+            ),
           ),
         ),
       ),
