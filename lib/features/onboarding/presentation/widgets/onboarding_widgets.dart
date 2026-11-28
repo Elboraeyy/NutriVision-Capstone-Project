@@ -11,12 +11,14 @@ class OnboardingScaffold extends StatelessWidget {
   const OnboardingScaffold({
     super.key,
     required this.step,
+    this.totalSteps = 5,
     required this.title,
     required this.subtitle,
     required this.child,
   });
 
   final int step;
+  final int totalSteps;
   final String title;
   final String subtitle;
   final Widget child;
@@ -28,6 +30,7 @@ class OnboardingScaffold extends StatelessWidget {
       child: AppOverlayScaffold(
         header: OnboardingHeader(
           step: step,
+          totalSteps: totalSteps,
           title: title,
           subtitle: subtitle,
           onBack: () {
@@ -56,12 +59,14 @@ class OnboardingHeader extends StatelessWidget {
   const OnboardingHeader({
     super.key,
     required this.step,
+    this.totalSteps = 5,
     required this.title,
     required this.subtitle,
     required this.onBack,
   });
 
   final int step;
+  final int totalSteps;
   final String title;
   final String subtitle;
   final VoidCallback onBack;
@@ -72,7 +77,9 @@ class OnboardingHeader extends StatelessWidget {
     final horizontal = AppResponsive.value(context, 16);
 
     return Container(
-      height: topInset + AppResponsive.value(context, 184),
+      height:
+          topInset +
+          AppResponsive.value(context, AppResponsive.standardHeaderHeight),
       width: double.infinity,
       decoration: BoxDecoration(
         color: AppColors.green,
@@ -161,12 +168,12 @@ class OnboardingHeader extends StatelessWidget {
           Positioned(
             left: horizontal,
             right: horizontal,
-            bottom: AppResponsive.value(context, 40),
+            bottom: AppResponsive.value(context, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'STEP $step OF 3',
+                  'STEP $step OF $totalSteps',
                   style: TextStyle(
                     color: AppColors.lime,
                     fontSize: AppResponsive.font(context, 9),
@@ -175,7 +182,7 @@ class OnboardingHeader extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: AppResponsive.value(context, 4)),
-                OnboardingProgressBar(step: step),
+                OnboardingProgressBar(step: step, totalSteps: totalSteps),
               ],
             ),
           ),
@@ -186,20 +193,27 @@ class OnboardingHeader extends StatelessWidget {
 }
 
 class OnboardingProgressBar extends StatelessWidget {
-  const OnboardingProgressBar({super.key, required this.step});
+  const OnboardingProgressBar({
+    super.key,
+    required this.step,
+    this.totalSteps = 5,
+  });
 
   final int step;
+  final int totalSteps;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: List.generate(
-        3,
+        totalSteps,
         (index) => Expanded(
           child: Container(
             height: AppResponsive.value(context, 3),
             margin: EdgeInsets.only(
-              right: index == 2 ? 0 : AppResponsive.value(context, 5),
+              right: index == totalSteps - 1
+                  ? 0
+                  : AppResponsive.value(context, 5),
             ),
             decoration: BoxDecoration(
               color: index < step
@@ -226,7 +240,13 @@ class OnboardingContent extends StatelessWidget {
       slivers: [
         SliverPadding(
           padding: EdgeInsets.only(
-            top: AppOverlayScaffold.contentTop(context, 184) + 16,
+            top:
+                AppOverlayScaffold.contentTop(
+                  context,
+                  AppResponsive.standardHeaderHeight,
+                ) +
+                16,
+            bottom: AppResponsive.value(context, 20),
           ),
           sliver: SliverFillRemaining(
             hasScrollBody: false,
@@ -531,12 +551,16 @@ class OnboardingSafetyNotice extends StatelessWidget {
                 size: AppResponsive.value(context, 18),
               ),
               SizedBox(width: AppResponsive.value(context, 7)),
-              Text(
-                'Always check before eating',
-                style: TextStyle(
-                  color: AppColors.darkGreen,
-                  fontSize: AppResponsive.font(context, 13),
-                  fontWeight: FontWeight.w800,
+              Expanded(
+                child: Text(
+                  'Always check before eating',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.darkGreen,
+                    fontSize: AppResponsive.font(context, 13),
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],

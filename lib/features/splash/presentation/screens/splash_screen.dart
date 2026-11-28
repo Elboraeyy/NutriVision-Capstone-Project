@@ -10,7 +10,6 @@ import '../../../../core/constants/app_assets.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
-import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../auth/presentation/bloc/auth_session_bloc.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -30,6 +29,7 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   Timer? _timer;
+  Timer? _failsafeTimer;
   late final AnimationController _animationController;
   late final Animation<double> _fadeAnimation;
   late final Animation<double> _scaleAnimation;
@@ -37,7 +37,7 @@ class _SplashScreenState extends State<SplashScreen>
   bool _minimumDurationElapsed = false;
   bool _sessionResolved = false;
   bool _hasNavigated = false;
-  AuthSessionStatus? _resolvedStatus;
+  AuthSessionState? _resolvedState;
 
   @override
   void initState() {
@@ -63,9 +63,29 @@ class _SplashScreenState extends State<SplashScreen>
       _minimumDurationElapsed = true;
       _maybeOpenNextRoute();
     });
+    // Failsafe guarantee so SplashScreen can never stall indefinitely if storage
+    // or async session restoration takes too long.
+    _failsafeTimer = Timer(
+      widget.displayDuration + const Duration(seconds: 2),
+      () {
+        if (!mounted || _hasNavigated) return;
+        _resolvedState ??= context.read<AuthSessionBloc>().state;
+        _minimumDurationElapsed = true;
+        _sessionResolved = true;
+        _maybeOpenNextRoute();
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<AuthSessionBloc>().add(const AuthSessionRestoreRequested());
+      final bloc = context.read<AuthSessionBloc>();
+      if (widget.destination == 'home' ||
+          bloc.state.status == AuthSessionStatus.signedIn) {
+        _resolvedState = bloc.state;
+        _sessionResolved = true;
+        _maybeOpenNextRoute();
+        return;
+      }
+      bloc.add(const AuthSessionRestoreRequested());
     });
   }
 
@@ -78,17 +98,17 @@ class _SplashScreenState extends State<SplashScreen>
     }
 
     _hasNavigated = true;
+    final resolved = _resolvedState;
     final shouldOpenHome =
         widget.destination == 'home' ||
-        _resolvedStatus == AuthSessionStatus.signedIn;
+        resolved?.status == AuthSessionStatus.signedIn;
     if (shouldOpenHome) {
       context.go('/home');
       return;
     }
 
-    final repository = context.read<AuthRepository>();
-    if (!repository.hasSeenWelcome) {
-      unawaited(repository.markWelcomeSeen());
+    if (resolved != null && !resolved.hasSeenWelcome) {
+      context.read<AuthSessionBloc>().add(const WelcomeSeenMarked());
       context.go('/welcome');
     } else {
       context.go('/sign-in');
@@ -98,6 +118,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void dispose() {
     _timer?.cancel();
+    _failsafeTimer?.cancel();
     _animationController.dispose();
     super.dispose();
   }
@@ -113,7 +134,7 @@ class _SplashScreenState extends State<SplashScreen>
           if (state.status == AuthSessionStatus.signedIn ||
               state.status == AuthSessionStatus.signedOut ||
               state.status == AuthSessionStatus.failure) {
-            _resolvedStatus = state.status;
+            _resolvedState = state;
             _sessionResolved = true;
             _maybeOpenNextRoute();
           }

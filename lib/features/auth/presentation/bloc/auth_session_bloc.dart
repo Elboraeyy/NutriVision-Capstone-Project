@@ -12,22 +12,26 @@ class AuthSessionState {
   const AuthSessionState({
     this.status = AuthSessionStatus.signedOut,
     this.user,
+    this.hasSeenWelcome = false,
     this.message,
   });
 
   final AuthSessionStatus status;
   final AuthUser? user;
+  final bool hasSeenWelcome;
   final String? message;
 
   AuthSessionState copyWith({
     AuthSessionStatus? status,
     AuthUser? user,
+    bool? hasSeenWelcome,
     String? message,
     bool clearUser = false,
   }) {
     return AuthSessionState(
       status: status ?? this.status,
       user: clearUser ? null : user ?? this.user,
+      hasSeenWelcome: hasSeenWelcome ?? this.hasSeenWelcome,
       message: message,
     );
   }
@@ -64,6 +68,20 @@ class AuthSessionRestoreRequested extends AuthSessionEvent {
   const AuthSessionRestoreRequested();
 }
 
+class WelcomeSeenMarked extends AuthSessionEvent {
+  const WelcomeSeenMarked();
+}
+
+class PasswordResetRequested extends AuthSessionEvent {
+  const PasswordResetRequested({
+    required this.email,
+    required this.newPassword,
+  });
+
+  final String email;
+  final String newPassword;
+}
+
 class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
   AuthSessionBloc({
     required AuthRepository repository,
@@ -74,11 +92,18 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
        _signIn = signIn,
        _signUp = signUp,
        _signOut = signOut,
-       super(AuthSessionState(user: repository.currentUser)) {
+       super(
+         AuthSessionState(
+           user: repository.currentUser,
+           hasSeenWelcome: repository.hasSeenWelcome,
+         ),
+       ) {
     on<AuthSessionRestoreRequested>(_onAuthSessionRestoreRequested);
     on<SignInRequested>(_onSignInRequested);
     on<SignUpRequested>(_onSignUpRequested);
     on<SignOutRequested>(_onSignOutRequested);
+    on<WelcomeSeenMarked>(_onWelcomeSeenMarked);
+    on<PasswordResetRequested>(_onPasswordResetRequested);
   }
 
   final SignIn _signIn;
@@ -100,6 +125,7 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
               ? AuthSessionStatus.signedOut
               : AuthSessionStatus.signedIn,
           user: user,
+          hasSeenWelcome: _repository.hasSeenWelcome,
         ),
       );
     } catch (error) {
@@ -123,14 +149,16 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
         state.copyWith(
           status: AuthSessionStatus.signedIn,
           user: user,
+          hasSeenWelcome: true,
           message: null,
         ),
       );
     } catch (error) {
+      final cleanMessage = error.toString().replaceFirst('Exception: ', '');
       emit(
         state.copyWith(
           status: AuthSessionStatus.failure,
-          message: error.toString(),
+          message: cleanMessage,
         ),
       );
     }
@@ -151,14 +179,16 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
         state.copyWith(
           status: AuthSessionStatus.signedIn,
           user: user,
+          hasSeenWelcome: true,
           message: null,
         ),
       );
     } catch (error) {
+      final cleanMessage = error.toString().replaceFirst('Exception: ', '');
       emit(
         state.copyWith(
           status: AuthSessionStatus.failure,
-          message: error.toString(),
+          message: cleanMessage,
         ),
       );
     }
@@ -169,6 +199,47 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
     Emitter<AuthSessionState> emit,
   ) async {
     await _signOut();
-    emit(const AuthSessionState());
+    emit(
+      AuthSessionState(
+        status: AuthSessionStatus.signedOut,
+        hasSeenWelcome: _repository.hasSeenWelcome,
+      ),
+    );
+  }
+
+  Future<void> _onWelcomeSeenMarked(
+    WelcomeSeenMarked event,
+    Emitter<AuthSessionState> emit,
+  ) async {
+    await _repository.markWelcomeSeen();
+    emit(state.copyWith(hasSeenWelcome: true));
+  }
+
+  Future<void> _onPasswordResetRequested(
+    PasswordResetRequested event,
+    Emitter<AuthSessionState> emit,
+  ) async {
+    emit(state.copyWith(status: AuthSessionStatus.loading, message: null));
+    try {
+      await _repository.resetPassword(
+        email: event.email,
+        newPassword: event.newPassword,
+      );
+      emit(
+        state.copyWith(
+          status: AuthSessionStatus.signedOut,
+          message:
+              'Password updated successfully. Sign in with your new password.',
+        ),
+      );
+    } catch (error) {
+      final cleanMessage = error.toString().replaceFirst('Exception: ', '');
+      emit(
+        state.copyWith(
+          status: AuthSessionStatus.failure,
+          message: cleanMessage,
+        ),
+      );
+    }
   }
 }

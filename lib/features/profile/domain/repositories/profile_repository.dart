@@ -1,20 +1,11 @@
-import '../entities/notification_preferences.dart';
-import '../entities/privacy_preferences.dart';
-import '../entities/user_profile.dart';
+import '../entities/profile_settings.dart';
 
-/// Contract for loading and updating user profile & settings.
-abstract interface class ProfileRepository {
-  Future<UserProfile> getProfile();
-
-  Future<UserProfile> updateGoalsAndPreferences(UserProfile profile);
-
-  Future<UserProfile> updateNotifications(
-    NotificationPreferences notifications,
-  );
-
-  Future<UserProfile> updatePrivacy(PrivacyPreferences privacy);
-
-  Future<void> requestDataExport();
-
-  Future<void> deleteAccountData();
+/// Repository contract for managing user profile settings, data export, and cleanup.
+abstract class ProfileRepository {
+  Stream<ProfileSettings> get changes;
+  Future<void> initialize();
+  Future<ProfileSettings> getSettings();
+  Future<void> saveSettings(ProfileSettings settings);
+  Future<Map<String, dynamic>> exportUserData();
+  Future<void> clearAllUserLogs();
 }

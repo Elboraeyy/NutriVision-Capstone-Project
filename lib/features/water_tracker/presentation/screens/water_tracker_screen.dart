@@ -36,113 +36,107 @@ class WaterTrackerScreen extends StatelessWidget {
 
           return Scaffold(
             backgroundColor: AppColors.cream,
-            body: SafeArea(
-              top: false,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _WaterTrackerHeader(
-                            onBack: () {
-                              if (Navigator.of(context).canPop()) {
-                                context.pop();
-                              } else {
-                                context.goNamed('home');
-                              }
-                            },
-                          ),
-                          Transform.translate(
-                            offset: Offset(0, -overlap),
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                AppResponsive.value(context, 20),
-                                0,
-                                AppResponsive.value(context, 20),
-                                AppResponsive.value(context, 100),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  WaterProgressCard(water: state.water),
-                                  SizedBox(
-                                    height: AppResponsive.value(context, 20),
-                                  ),
-                                  QuickAddWaterSection(
-                                    selectedAmountMl: state.selectedQuickAddMl,
-                                    onAddWater: (amount) {
-                                      context.read<WaterBloc>().add(
-                                        WaterAdded(amount),
-                                      );
-                                      AppToast.show(
-                                        context,
-                                        message: 'Added $amount ml water',
-                                        type: AppToastType.success,
-                                      );
-                                    },
-                                  ),
-                                  SizedBox(
-                                    height: AppResponsive.value(context, 20),
-                                  ),
-                                  CustomWaterInputSection(
-                                    onAddWater: (amount) {
-                                      context.read<WaterBloc>().add(
-                                        WaterAdded(amount),
-                                      );
-                                      AppToast.show(
-                                        context,
-                                        message: 'Added $amount ml water',
-                                        type: AppToastType.success,
-                                      );
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: AppResponsive.value(context, 14),
-                    right: AppResponsive.value(context, 14),
-                    bottom: AppResponsive.value(context, 8),
-                    child: AppFloatingNavigationBar(
-                      selectedIndex: 0,
-                      onSelected: (index) {
-                        switch (index) {
-                          case 0:
+            extendBody: true,
+            body: Stack(
+              children: [
+                Positioned.fill(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _WaterTrackerHeader(
+                          onBack: () {
                             if (Navigator.of(context).canPop()) {
                               context.pop();
                             } else {
                               context.goNamed('home');
                             }
-                          case 1:
-                            AppToast.show(
-                              context,
-                              message: 'Meal Plan will be connected soon.',
-                              type: AppToastType.info,
-                            );
-                          case 2:
-                            context.pushNamed('discover');
-                          case 3:
-                            AppToast.show(
-                              context,
-                              message: 'Progress will be connected soon.',
-                              type: AppToastType.info,
-                            );
-                          case 4:
-                            context.pushNamed('profile');
-                        }
-                      },
+                          },
+                        ),
+                        Transform.translate(
+                          offset: Offset(0, -overlap),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              AppResponsive.value(context, 20),
+                              0,
+                              AppResponsive.value(context, 20),
+                              AppResponsive.value(context, 100),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                WaterProgressCard(water: state.water),
+                                SizedBox(
+                                  height: AppResponsive.value(context, 20),
+                                ),
+                                QuickAddWaterSection(
+                                  selectedAmountMl: state.selectedQuickAddMl,
+                                  onAddWater: (amount) {
+                                    context.read<WaterBloc>().add(
+                                      WaterAdded(amount),
+                                    );
+                                    AppToast.show(
+                                      context,
+                                      message: 'Added $amount ml water',
+                                      type: AppToastType.success,
+                                    );
+                                  },
+                                ),
+                                SizedBox(
+                                  height: AppResponsive.value(context, 20),
+                                ),
+                                CustomWaterInputSection(
+                                  onAddWater: (amount) {
+                                    context.read<WaterBloc>().add(
+                                      WaterAdded(amount),
+                                    );
+                                    AppToast.show(
+                                      context,
+                                      message: 'Added $amount ml water',
+                                      type: AppToastType.success,
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+                Positioned(
+                  left: AppResponsive.value(context, 14),
+                  right: AppResponsive.value(context, 14),
+                  bottom: AppFloatingNavigationBar.bottomOffset(context),
+                  child: AppFloatingNavigationBar(
+                    selectedIndex: 0,
+                    onSelected: (index) {
+                      switch (index) {
+                        case 0:
+                          if (Navigator.of(context).canPop()) {
+                            context.pop();
+                          } else {
+                            context.goNamed('home');
+                          }
+                        case 1:
+                          context.go('/meal-plan');
+                          break;
+                        case 2:
+                          context.go('/discover');
+                          break;
+                        case 3:
+                          context.go('/progress');
+                          break;
+                        case 4:
+                          context.go('/profile');
+                          break;
+                      }
+                    },
+                  ),
+                ),
+              ],
             ),
           );
         },
@@ -163,11 +157,14 @@ class _WaterTrackerHeader extends StatelessWidget {
 
     return Container(
       width: double.infinity,
+      height:
+          topInset +
+          AppResponsive.value(context, AppResponsive.standardHeaderHeight),
       padding: EdgeInsets.fromLTRB(
         AppResponsive.value(context, 18),
-        topInset + AppResponsive.value(context, 10),
+        topInset + AppResponsive.value(context, 8),
         AppResponsive.value(context, 18),
-        AppResponsive.value(context, 44),
+        AppResponsive.value(context, 12),
       ),
       decoration: BoxDecoration(
         color: AppColors.green,
@@ -215,40 +212,48 @@ class _WaterTrackerHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              Container(
-                width: AppResponsive.value(context, 38),
-                height: AppResponsive.value(context, 38),
-                decoration: BoxDecoration(
-                  color: AppColors.peach,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
-                ),
-                child: Icon(
-                  Icons.person,
-                  color: AppColors.green,
-                  size: AppResponsive.value(context, 20),
+              InkWell(
+                onTap: () => context.go('/profile'),
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: AppResponsive.value(context, 38),
+                  height: AppResponsive.value(context, 38),
+                  decoration: BoxDecoration(
+                    color: AppColors.peach,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  child: Icon(
+                    Icons.person,
+                    color: AppColors.green,
+                    size: AppResponsive.value(context, 20),
+                  ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: AppResponsive.value(context, 14)),
+          SizedBox(height: AppResponsive.value(context, 6)),
           Center(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
                   'Every sip counts.',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: AppResponsive.font(context, 28),
+                    fontSize: AppResponsive.font(context, 24),
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.5,
                   ),
                 ),
-                SizedBox(height: AppResponsive.value(context, 4)),
+                SizedBox(height: AppResponsive.value(context, 2)),
                 Text(
                   'Water tracker · $formattedDate',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AppColors.softGreen,

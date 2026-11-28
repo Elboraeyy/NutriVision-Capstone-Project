@@ -33,7 +33,10 @@ class ProgressScreen extends StatelessWidget {
         },
         builder: (context, state) {
           final snapshot = state.snapshot;
-          final headerHeight = AppOverlayScaffold.contentTop(context, 155);
+          final headerHeight = AppOverlayScaffold.contentTop(
+            context,
+            AppResponsive.standardHeaderHeight,
+          );
           final overlap = AppResponsive.value(context, 40);
           final floatingCardHeight = AppResponsive.value(context, 224);
 
@@ -91,7 +94,7 @@ class ProgressScreen extends StatelessWidget {
               Positioned(
                 left: AppResponsive.value(context, 14),
                 right: AppResponsive.value(context, 14),
-                bottom: AppResponsive.value(context, 8),
+                bottom: AppFloatingNavigationBar.bottomOffset(context),
                 child: AppFloatingNavigationBar(
                   selectedIndex: 3,
                   onSelected: (index) {

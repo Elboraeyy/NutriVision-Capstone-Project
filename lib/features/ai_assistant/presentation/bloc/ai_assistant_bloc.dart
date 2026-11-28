@@ -1,0 +1,153 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../domain/entities/ai_chat_message.dart';
+import '../../domain/repositories/ai_assistant_repository.dart';
+import '../../domain/usecases/clear_ai_chat_history.dart';
+import '../../domain/usecases/get_ai_chat_history.dart';
+import '../../domain/usecases/send_ai_message.dart';
+
+enum AiAssistantStatus { initial, loading, ready, failure }
+
+sealed class AiAssistantEvent {
+  const AiAssistantEvent();
+}
+
+final class AiAssistantStarted extends AiAssistantEvent {
+  const AiAssistantStarted();
+}
+
+final class AiMessageSubmitted extends AiAssistantEvent {
+  const AiMessageSubmitted(this.prompt);
+  final String prompt;
+}
+
+final class AiHistoryCleared extends AiAssistantEvent {
+  const AiHistoryCleared();
+}
+
+final class _AiMessagesSynced extends AiAssistantEvent {
+  const _AiMessagesSynced(this.messages);
+  final List<AiChatMessage> messages;
+}
+
+class AiAssistantState {
+  const AiAssistantState({
+    this.status = AiAssistantStatus.initial,
+    this.messages = const [],
+    this.isSending = false,
+    this.errorMessage,
+  });
+
+  final AiAssistantStatus status;
+  final List<AiChatMessage> messages;
+  final bool isSending;
+  final String? errorMessage;
+
+  AiAssistantState copyWith({
+    AiAssistantStatus? status,
+    List<AiChatMessage>? messages,
+    bool? isSending,
+    String? errorMessage,
+  }) {
+    return AiAssistantState(
+      status: status ?? this.status,
+      messages: messages ?? this.messages,
+      isSending: isSending ?? this.isSending,
+      errorMessage: errorMessage,
+    );
+  }
+}
+
+class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
+  AiAssistantBloc({
+    required this.getHistory,
+    required this.sendMessage,
+    required this.clearHistory,
+    AiAssistantRepository? repository,
+  }) : _repository = repository,
+       super(const AiAssistantState()) {
+    on<AiAssistantStarted>(_onStarted);
+    on<AiMessageSubmitted>(_onSubmitted);
+    on<AiHistoryCleared>(_onCleared);
+    on<_AiMessagesSynced>(_onSynced);
+
+    _sub = _repository?.messagesStream.listen((msgs) {
+      if (!isClosed) {
+        add(_AiMessagesSynced(msgs));
+      }
+    });
+  }
+
+  final GetAiChatHistory getHistory;
+  final SendAiMessage sendMessage;
+  final ClearAiChatHistory clearHistory;
+  final AiAssistantRepository? _repository;
+  StreamSubscription<List<AiChatMessage>>? _sub;
+
+  Future<void> _onStarted(
+    AiAssistantStarted event,
+    Emitter<AiAssistantState> emit,
+  ) async {
+    emit(state.copyWith(status: AiAssistantStatus.loading));
+    try {
+      await _repository?.initialize();
+      final history = await getHistory();
+      emit(state.copyWith(status: AiAssistantStatus.ready, messages: history));
+    } catch (e) {
+      emit(
+        state.copyWith(
+          status: AiAssistantStatus.failure,
+          errorMessage: 'Unable to load assistant history: $e',
+        ),
+      );
+    }
+  }
+
+  Future<void> _onSubmitted(
+    AiMessageSubmitted event,
+    Emitter<AiAssistantState> emit,
+  ) async {
+    if (event.prompt.trim().isEmpty) return;
+    emit(state.copyWith(isSending: true));
+    try {
+      await sendMessage(event.prompt);
+      final updated = await getHistory();
+      emit(
+        state.copyWith(
+          status: AiAssistantStatus.ready,
+          messages: updated,
+          isSending: false,
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          isSending: false,
+          errorMessage: 'Unable to get assistant reply: $e',
+        ),
+      );
+    }
+  }
+
+  Future<void> _onCleared(
+    AiHistoryCleared event,
+    Emitter<AiAssistantState> emit,
+  ) async {
+    await clearHistory();
+    emit(state.copyWith(status: AiAssistantStatus.ready, messages: const []));
+  }
+
+  void _onSynced(_AiMessagesSynced event, Emitter<AiAssistantState> emit) {
+    emit(
+      state.copyWith(status: AiAssistantStatus.ready, messages: event.messages),
+    );
+  }
+
+  @override
+  Future<void> close() {
+    _sub?.cancel();
+    return super.close();
+  }
+}

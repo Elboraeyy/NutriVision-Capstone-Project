@@ -9,6 +9,9 @@ class MealPlanState {
     this.activePlan,
     this.draftPlan,
     required this.selectedDate,
+    this.weekPlans = const {},
+    this.activeWeekStart,
+    this.isLoadingWeek = false,
     this.isGeneratingAi = false,
     this.isCyclingMeal = false,
     this.cyclingMealId,
@@ -20,17 +23,29 @@ class MealPlanState {
   final DailyMealPlan? activePlan;
   final DailyMealPlan? draftPlan;
   final DateTime selectedDate;
+  final Map<String, DailyMealPlan> weekPlans;
+  final DateTime? activeWeekStart;
+  final bool isLoadingWeek;
   final bool isGeneratingAi;
   final bool isCyclingMeal;
   final String? cyclingMealId;
   final String? errorMessage;
   final String? feedbackMessage;
 
+  static String dateKey(DateTime date) {
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '${date.year}-$m-$d';
+  }
+
   MealPlanState copyWith({
     MealPlanStatus? status,
     DailyMealPlan? activePlan,
     DailyMealPlan? draftPlan,
     DateTime? selectedDate,
+    Map<String, DailyMealPlan>? weekPlans,
+    DateTime? activeWeekStart,
+    bool? isLoadingWeek,
     bool? isGeneratingAi,
     bool? isCyclingMeal,
     String? cyclingMealId,
@@ -43,6 +58,9 @@ class MealPlanState {
       activePlan: activePlan ?? this.activePlan,
       draftPlan: clearDraft ? null : (draftPlan ?? this.draftPlan),
       selectedDate: selectedDate ?? this.selectedDate,
+      weekPlans: weekPlans ?? this.weekPlans,
+      activeWeekStart: activeWeekStart ?? this.activeWeekStart,
+      isLoadingWeek: isLoadingWeek ?? this.isLoadingWeek,
       isGeneratingAi: isGeneratingAi ?? this.isGeneratingAi,
       isCyclingMeal: isCyclingMeal ?? this.isCyclingMeal,
       cyclingMealId: cyclingMealId ?? this.cyclingMealId,

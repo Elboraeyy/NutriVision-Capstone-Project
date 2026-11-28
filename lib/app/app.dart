@@ -3,7 +3,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'observer/app_bloc_observer.dart';
 import 'router/app_router.dart';
+import '../core/storage/local_key_value_store.dart';
 import '../core/theme/app_theme.dart';
+import '../features/ai_assistant/data/repositories/in_memory_ai_assistant_repository.dart';
+import '../features/ai_assistant/domain/repositories/ai_assistant_repository.dart';
+import '../features/ai_assistant/domain/usecases/clear_ai_chat_history.dart';
+import '../features/ai_assistant/domain/usecases/get_ai_chat_history.dart';
+import '../features/ai_assistant/domain/usecases/send_ai_message.dart';
+import '../features/ai_assistant/presentation/bloc/ai_assistant_bloc.dart';
 import '../features/auth/data/repositories/in_memory_auth_repository.dart';
 import '../features/auth/domain/repositories/auth_repository.dart';
 import '../features/auth/domain/usecases/sign_in.dart';
@@ -16,6 +23,7 @@ import '../features/home/domain/usecases/get_home_dashboard.dart';
 import '../features/home/presentation/bloc/home_bloc.dart';
 import '../features/meal_plan/data/repositories/in_memory_meal_plan_repository.dart';
 import '../features/meal_plan/domain/repositories/meal_plan_repository.dart';
+import '../features/meal_plan/domain/usecases/add_meal_to_plan.dart';
 import '../features/meal_plan/domain/usecases/approve_meal_plan.dart';
 import '../features/meal_plan/domain/usecases/cycle_alternative_meal.dart';
 import '../features/meal_plan/domain/usecases/generate_ai_meal_plan.dart';
@@ -27,6 +35,8 @@ import '../features/meals/domain/usecases/delete_meal.dart';
 import '../features/meals/domain/usecases/get_recent_meals.dart';
 import '../features/meals/domain/usecases/save_meal.dart';
 import '../features/meals/presentation/bloc/meals_bloc.dart';
+import '../features/nutrition/data/repositories/in_memory_nutrition_repository.dart';
+import '../features/nutrition/domain/repositories/nutrition_repository.dart';
 import '../features/onboarding/data/repositories/in_memory_onboarding_repository.dart';
 import '../features/onboarding/domain/repositories/onboarding_repository.dart';
 import '../features/onboarding/domain/usecases/complete_onboarding.dart';
@@ -34,12 +44,10 @@ import '../features/onboarding/domain/usecases/save_onboarding_draft.dart';
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../features/profile/data/repositories/in_memory_profile_repository.dart';
 import '../features/profile/domain/repositories/profile_repository.dart';
-import '../features/profile/domain/usecases/delete_account_data.dart';
-import '../features/profile/domain/usecases/get_user_profile.dart';
-import '../features/profile/domain/usecases/request_data_export.dart';
-import '../features/profile/domain/usecases/update_goals_and_preferences.dart';
-import '../features/profile/domain/usecases/update_notification_preferences.dart';
-import '../features/profile/domain/usecases/update_privacy_preferences.dart';
+import '../features/profile/domain/usecases/clear_user_data.dart';
+import '../features/profile/domain/usecases/export_user_data.dart';
+import '../features/profile/domain/usecases/get_profile_settings.dart';
+import '../features/profile/domain/usecases/save_profile_settings.dart';
 import '../features/profile/presentation/bloc/profile_bloc.dart';
 import '../features/progress/data/repositories/in_memory_progress_repository.dart';
 import '../features/progress/domain/repositories/progress_repository.dart';
@@ -62,9 +70,9 @@ import '../features/water_tracker/presentation/bloc/water_bloc.dart';
 
 /// Root application widget.
 ///
-/// Feature-specific repositories and blocs will be registered here as the
-/// corresponding features are implemented. Keeping this composition root in
-/// one place prevents dependencies from leaking into presentation widgets.
+/// Wires shared persistence, interconnected domain repositories, and feature
+/// state managers in one composition root so UI screens rely on single sources
+/// of truth instead of isolated placeholder fixtures.
 class NutriVisionApp extends StatelessWidget {
   const NutriVisionApp({super.key});
 
@@ -72,34 +80,97 @@ class NutriVisionApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
       providers: [
+        RepositoryProvider<LocalKeyValueStore>(
+          create: (_) => SharedPreferencesKeyValueStore(),
+        ),
         RepositoryProvider<AuthRepository>(
           create: (_) => InMemoryAuthRepository(),
         ),
-        RepositoryProvider<OnboardingRepository>(
-          create: (_) => InMemoryOnboardingRepository(),
+        RepositoryProvider<NutritionRepository>(
+          create: (context) => InMemoryNutritionRepository(
+            store: context.read<LocalKeyValueStore>(),
+            authRepository: context.read<AuthRepository>(),
+          ),
         ),
-        RepositoryProvider<HomeRepository>(
-          create: (_) => InMemoryHomeRepository(),
+        RepositoryProvider<OnboardingRepository>(
+          create: (context) => InMemoryOnboardingRepository(
+            store: context.read<LocalKeyValueStore>(),
+            authRepository: context.read<AuthRepository>(),
+          ),
         ),
         RepositoryProvider<WaterRepository>(
-          create: (_) =>
-              WaterRepositoryImpl(SharedPreferencesWaterLocalDataSource()),
+          create: (context) {
+            final authRepo = context.read<AuthRepository>();
+            return WaterRepositoryImpl(
+              SharedPreferencesWaterLocalDataSource(
+                null,
+                () => 'u:${authRepo.currentScopeId}:',
+              ),
+              authRepository: authRepo,
+              onboardingRepository: context.read<OnboardingRepository>(),
+            );
+          },
         ),
         RepositoryProvider<MealsRepository>(
-          create: (_) => InMemoryMealsRepository(),
+          create: (context) => InMemoryMealsRepository(
+            store: context.read<LocalKeyValueStore>(),
+            authRepository: context.read<AuthRepository>(),
+            seedDefaultIfEmpty: false,
+          ),
         ),
         RepositoryProvider<RecommendationsRepository>(
-          create: (_) => InMemoryRecommendationsRepository(),
+          create: (context) => InMemoryRecommendationsRepository(
+            store: context.read<LocalKeyValueStore>(),
+            authRepository: context.read<AuthRepository>(),
+            onboardingRepository: context.read<OnboardingRepository>(),
+          ),
+        ),
+        RepositoryProvider<HomeRepository>(
+          create: (context) => InMemoryHomeRepository(
+            onboardingRepository: context.read<OnboardingRepository>(),
+            mealsRepository: context.read<MealsRepository>(),
+            waterRepository: context.read<WaterRepository>(),
+            recommendationsRepository: context
+                .read<RecommendationsRepository>(),
+          ),
         ),
         RepositoryProvider<MealPlanRepository>(
-          create: (_) => InMemoryMealPlanRepository(),
+          create: (context) => InMemoryMealPlanRepository(
+            store: context.read<LocalKeyValueStore>(),
+            authRepository: context.read<AuthRepository>(),
+            onboardingRepository: context.read<OnboardingRepository>(),
+            mealsRepository: context.read<MealsRepository>(),
+            recommendationsRepository: context
+                .read<RecommendationsRepository>(),
+          ),
         ),
         RepositoryProvider<ProgressRepository>(
-          create: (_) => InMemoryProgressRepository(),
+          create: (context) => InMemoryProgressRepository(
+            mealsRepository: context.read<MealsRepository>(),
+            onboardingRepository: context.read<OnboardingRepository>(),
+            authRepository: context.read<AuthRepository>(),
+          ),
         ),
         RepositoryProvider<ProfileRepository>(
           create: (context) => InMemoryProfileRepository(
+            store: context.read<LocalKeyValueStore>(),
+            authRepository: context.read<AuthRepository>(),
             onboardingRepository: context.read<OnboardingRepository>(),
+            mealsRepository: context.read<MealsRepository>(),
+            waterRepository: context.read<WaterRepository>(),
+            recommendationsRepository: context
+                .read<RecommendationsRepository>(),
+          ),
+        ),
+        RepositoryProvider<AiAssistantRepository>(
+          create: (context) => InMemoryAiAssistantRepository(
+            store: context.read<LocalKeyValueStore>(),
+            authRepository: context.read<AuthRepository>(),
+            onboardingRepository: context.read<OnboardingRepository>(),
+            mealsRepository: context.read<MealsRepository>(),
+            waterRepository: context.read<WaterRepository>(),
+            recommendationsRepository: context
+                .read<RecommendationsRepository>(),
           ),
         ),
       ],
@@ -123,13 +194,18 @@ class NutriVisionApp extends StatelessWidget {
                 initialProfile: repository.draft,
                 saveDraft: SaveOnboardingDraft(repository),
                 complete: CompleteOnboarding(repository),
-              );
+                repository: repository,
+              )..add(const OnboardingStarted());
             },
           ),
           BlocProvider(
-            create: (context) =>
-                HomeBloc(GetHomeDashboard(context.read<HomeRepository>()))
-                  ..add(const HomeDashboardRequested()),
+            create: (context) {
+              final repository = context.read<HomeRepository>();
+              return HomeBloc(
+                GetHomeDashboard(repository),
+                repository: repository,
+              )..add(const HomeDashboardRequested());
+            },
           ),
           BlocProvider(
             create: (context) {
@@ -137,6 +213,7 @@ class NutriVisionApp extends StatelessWidget {
               return WaterBloc(
                 getTodayWater: GetTodayWater(repository),
                 addWater: AddWater(repository),
+                repository: repository,
               )..add(const WaterTrackerStarted());
             },
           ),
@@ -147,6 +224,9 @@ class NutriVisionApp extends StatelessWidget {
                 getRecentMeals: GetRecentMeals(repository),
                 saveMeal: SaveMeal(repository),
                 deleteMeal: DeleteMeal(repository),
+                mealsRepository: repository,
+                nutritionRepository: context.read<NutritionRepository>(),
+                onboardingRepository: context.read<OnboardingRepository>(),
               )..add(const MealsStarted());
             },
           ),
@@ -159,6 +239,7 @@ class NutriVisionApp extends StatelessWidget {
                 searchRecipes: SearchRecipes(repository),
                 toggleSaveRecipe: ToggleSaveRecipe(repository),
                 getSavedRecipes: GetSavedRecipes(repository),
+                repository: repository,
               )..add(const RecommendationsStarted());
             },
           ),
@@ -170,6 +251,8 @@ class NutriVisionApp extends StatelessWidget {
                 generateAiMealPlan: GenerateAiMealPlan(repository),
                 cycleAlternativeMeal: CycleAlternativeMeal(repository),
                 approveMealPlan: ApproveMealPlan(repository),
+                addMealToPlan: AddMealToPlan(repository),
+                repository: repository,
               )..add(const MealPlanStarted());
             },
           ),
@@ -178,6 +261,7 @@ class NutriVisionApp extends StatelessWidget {
               final repository = context.read<ProgressRepository>();
               return ProgressBloc(
                 getProgressSnapshot: GetProgressSnapshot(repository),
+                repository: repository,
               )..add(const ProgressStarted());
             },
           ),
@@ -185,17 +269,23 @@ class NutriVisionApp extends StatelessWidget {
             create: (context) {
               final repository = context.read<ProfileRepository>();
               return ProfileBloc(
-                getUserProfile: GetUserProfile(repository),
-                updateGoalsAndPreferences: UpdateGoalsAndPreferences(
-                  repository,
-                ),
-                updateNotificationPreferences: UpdateNotificationPreferences(
-                  repository,
-                ),
-                updatePrivacyPreferences: UpdatePrivacyPreferences(repository),
-                requestDataExport: RequestDataExport(repository),
-                deleteAccountData: DeleteAccountData(repository),
-              )..add(const ProfileLoadRequested());
+                getSettings: GetProfileSettings(repository),
+                saveSettings: SaveProfileSettings(repository),
+                exportUserData: ExportUserData(repository),
+                clearUserData: ClearUserData(repository),
+                repository: repository,
+              )..add(const ProfileStarted());
+            },
+          ),
+          BlocProvider(
+            create: (context) {
+              final repository = context.read<AiAssistantRepository>();
+              return AiAssistantBloc(
+                getHistory: GetAiChatHistory(repository),
+                sendMessage: SendAiMessage(repository),
+                clearHistory: ClearAiChatHistory(repository),
+                repository: repository,
+              )..add(const AiAssistantStarted());
             },
           ),
         ],

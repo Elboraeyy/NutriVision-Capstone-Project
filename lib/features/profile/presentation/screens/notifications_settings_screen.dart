@@ -8,11 +8,12 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
-import '../../domain/entities/notification_preferences.dart';
+import '../../domain/entities/profile_settings.dart';
 import '../bloc/profile_bloc.dart';
+import '../widgets/notifications_settings_widgets.dart';
 import '../widgets/profile_widgets.dart';
 
-/// Notifications Settings screen matching Figma node 206:5840.
+/// Notifications Settings screen matching Figma node 185:5076.
 class NotificationsSettingsScreen extends StatefulWidget {
   const NotificationsSettingsScreen({super.key});
 
@@ -23,392 +24,358 @@ class NotificationsSettingsScreen extends StatefulWidget {
 
 class _NotificationsSettingsScreenState
     extends State<NotificationsSettingsScreen> {
-  static const double _headerHeight = 198;
+  late ProfileSettings _draft;
+  bool _syncedFromBloc = false;
+  bool _hasUnsavedChanges = false;
 
-  late NotificationPreferences _draft;
-  bool _hasUnsavedEdits = false;
+  static const _mealScheduleOptions = [
+    'Daily check-in',
+    '3x daily · Meals',
+    'Lunch & Dinner',
+  ];
+  static const _waterScheduleOptions = [
+    'Every 2 hours',
+    '4x daily · Hydration',
+    'Morning & evening',
+  ];
 
   @override
   void initState() {
     super.initState();
-    _draft = context.read<ProfileBloc>().state.profile.notifications;
+    _draft = const ProfileSettings();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final bloc = _maybeProfileBloc(context);
+      if (bloc != null && bloc.state.status == ProfileStatus.initial) {
+        bloc.add(const ProfileStarted());
+      }
+    });
   }
 
-  void _updateDraft(NotificationPreferences next) {
+  ProfileBloc? _maybeProfileBloc(BuildContext context) {
+    try {
+      return BlocProvider.of<ProfileBloc>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _formatTime(int hour, int minute) {
+    final period = hour >= 12 ? 'PM' : 'AM';
+    final displayHour = hour % 12 == 0 ? 12 : hour % 12;
+    return '$displayHour:${minute.toString().padLeft(2, '0')} $period';
+  }
+
+  Future<void> _pickCustomMealTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: _draft.reminderHour,
+        minute: _draft.reminderMinute,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final formatted = _formatTime(picked.hour, picked.minute);
     setState(() {
-      _draft = next;
-      _hasUnsavedEdits = true;
+      _draft = _draft.copyWith(
+        mealReminders: true,
+        reminderHour: picked.hour,
+        reminderMinute: picked.minute,
+        mealScheduleLabel: 'Daily at $formatted',
+      );
+      _hasUnsavedChanges = true;
     });
+  }
+
+  Future<void> _pickQuietHours() async {
+    final result = await showQuietHoursPickerDialog(
+      context,
+      currentLabel: _draft.quietHoursLabel,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _draft = result.cleared
+          ? _draft.copyWith(clearQuietHours: true)
+          : _draft.copyWith(quietHoursLabel: result.label);
+      _hasUnsavedChanges = true;
+    });
+  }
+
+  void _saveChanges() {
+    try {
+      context.read<ProfileBloc>().add(ProfileSettingsUpdated(_draft));
+    } catch (_) {}
+    AppToast.show(
+      context,
+      message: 'Notification preferences saved.',
+      type: AppToastType.success,
+    );
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.goNamed('profile');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final headerHeight = AppOverlayScaffold.contentTop(context, _headerHeight);
+    final headerHeight = AppOverlayScaffold.contentTop(
+      context,
+      NotificationsSettingsHeader.baseHeight,
+    );
+    final overlap = AppResponsive.value(
+      context,
+      NotificationsSettingsHeader.overlapDepth,
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
-      child: BlocConsumer<ProfileBloc, ProfileState>(
-        listenWhen: (prev, curr) => prev.actionNonce != curr.actionNonce,
-        listener: (context, state) {
-          if (state.actionStatus == ProfileActionStatus.notificationsSaved) {
-            setState(() {
-              _draft = state.profile.notifications;
-              _hasUnsavedEdits = false;
-            });
-            AppToast.show(
-              context,
-              message: state.message ?? 'Notification settings saved.',
-              type: AppToastType.success,
-            );
-          } else if (state.actionStatus == ProfileActionStatus.failure &&
-              state.message != null) {
-            AppToast.show(
-              context,
-              message: state.message!,
-              type: AppToastType.error,
-            );
-          }
-        },
+      child: BlocBuilder<ProfileBloc, ProfileState>(
         builder: (context, state) {
-          return AppOverlayScaffold(
-            header: ProfileHeader(
-              backLabel: 'Profile & Settings',
-              title: 'Notifications\nsettings.',
-              subtitle: 'A routine that works for you.',
-              height: _headerHeight,
-              onBack: () => context.pop(),
+          if (!_syncedFromBloc && state.status == ProfileStatus.loaded) {
+            _draft = state.settings;
+            _syncedFromBloc = true;
+          } else if (!_syncedFromBloc) {
+            _draft = state.settings;
+          }
+
+          final mealActiveText = _draft.mealReminders
+              ? (_draft.mealScheduleLabel ??
+                    'Daily at ${_formatTime(_draft.reminderHour, _draft.reminderMinute)}')
+              : 'No saved schedule';
+          final mealPillLabel = _draft.mealReminders
+              ? (_draft.mealScheduleLabel ??
+                    _formatTime(_draft.reminderHour, _draft.reminderMinute))
+              : 'Choose';
+
+          final waterActiveText = _draft.waterReminders
+              ? (_draft.waterScheduleLabel ?? 'Every 2 hours')
+              : 'No saved schedule';
+          final waterPillLabel = _draft.waterReminders
+              ? (_draft.waterScheduleLabel ?? 'Every 2 hours')
+              : 'Choose';
+
+          final mealActions = <SettingsDropdownAction>[
+            for (final option in _mealScheduleOptions)
+              SettingsDropdownAction(
+                label: option,
+                isSelected:
+                    _draft.mealReminders && _draft.mealScheduleLabel == option,
+                onSelected: () {
+                  setState(() {
+                    _draft = _draft.copyWith(
+                      mealReminders: true,
+                      mealScheduleLabel: option,
+                    );
+                    _hasUnsavedChanges = true;
+                  });
+                },
+              ),
+            SettingsDropdownAction(
+              label: 'Custom time...',
+              onSelected: _pickCustomMealTime,
             ),
+            if (_draft.mealReminders)
+              SettingsDropdownAction(
+                label: 'Turn off',
+                onSelected: () {
+                  setState(() {
+                    _draft = _draft.copyWith(
+                      mealReminders: false,
+                      clearMealSchedule: true,
+                    );
+                    _hasUnsavedChanges = true;
+                  });
+                },
+              ),
+          ];
+
+          final waterActions = <SettingsDropdownAction>[
+            for (final option in _waterScheduleOptions)
+              SettingsDropdownAction(
+                label: option,
+                isSelected:
+                    _draft.waterReminders &&
+                    _draft.waterScheduleLabel == option,
+                onSelected: () {
+                  setState(() {
+                    _draft = _draft.copyWith(
+                      waterReminders: true,
+                      waterScheduleLabel: option,
+                    );
+                    _hasUnsavedChanges = true;
+                  });
+                },
+              ),
+            if (_draft.waterReminders)
+              SettingsDropdownAction(
+                label: 'Turn off',
+                onSelected: () {
+                  setState(() {
+                    _draft = _draft.copyWith(
+                      waterReminders: false,
+                      clearWaterSchedule: true,
+                    );
+                    _hasUnsavedChanges = true;
+                  });
+                },
+              ),
+          ];
+
+          return AppOverlayScaffold(
+            header: NotificationsSettingsHeader(
+              onBack: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.goNamed('profile');
+                }
+              },
+            ),
+            foregrounds: const [ProfileFloatingNavBar()],
             body: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
               padding: EdgeInsets.fromLTRB(
-                AppResponsive.value(context, 20),
-                headerHeight + AppResponsive.value(context, 16),
-                AppResponsive.value(context, 20),
-                AppResponsive.value(context, 114),
+                0,
+                headerHeight - overlap,
+                0,
+                AppResponsive.value(context, 115),
               ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Device permission
-                  ProfileCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Device permission',
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 16),
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 10)),
-                        Text(
-                          'Permission hasn’t been checked. You may need to allow notifications in your device settings.',
-                          style: TextStyle(
-                            color: AppColors.mutedGreen,
-                            fontSize: AppResponsive.font(context, 12),
-                            height: 1.45,
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 12)),
-                        _NotificationPreferenceRow(
-                          label: 'Push notifications',
-                          value: _draft.pushPermission ?? 'Choose',
-                          onTap: () => _pickOption(
-                            title: 'Push notifications',
-                            options: const ['Enabled', 'Muted', 'Ask later'],
-                            current: _draft.pushPermission,
-                            onSelected: (val) => _updateDraft(
-                              _draft.copyWith(pushPermission: val),
+                  Stack(
+                    children: [
+                      Container(
+                        height: overlap * 2,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: AppColors.green,
+                          borderRadius: BorderRadius.only(
+                            bottomLeft: Radius.circular(
+                              AppResponsive.value(context, 38),
+                            ),
+                            bottomRight: Radius.circular(
+                              AppResponsive.value(context, 38),
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          AppResponsive.value(context, 20),
+                          overlap,
+                          AppResponsive.value(context, 20),
+                          0,
+                        ),
+                        child: DevicePermissionCard(
+                          permissionStatus: _draft.pushPermissionStatus,
+                          onStatusChanged: (status) {
+                            setState(() {
+                              _draft = _draft.copyWith(
+                                pushPermissionStatus: status,
+                              );
+                              _hasUnsavedChanges = true;
+                            });
+                          },
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(height: AppResponsive.value(context, 14)),
-
-                  // Meal logging reminders
-                  ProfileCard(
-                    backgroundColor: AppColors.softGreen,
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppResponsive.value(context, 20),
+                    ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        ProfileSettingsOptionRow(
+                        SizedBox(height: AppResponsive.value(context, 16)),
+                        ReminderScheduleCard(
                           icon: Icons.restaurant_rounded,
-                          iconBackgroundColor: kProfileCardSurface,
                           title: 'Meal logging reminders',
-                          subtitle:
-                              _draft.mealReminderSchedule ??
-                              'No saved schedule',
-                          showChevron: false,
+                          scheduleSubtitle: mealActiveText,
+                          rowLabel: 'Meal reminders',
+                          selectedLabel: mealPillLabel,
+                          actions: mealActions,
                         ),
-                        SizedBox(height: AppResponsive.value(context, 10)),
-                        _NotificationPreferenceRow(
-                          label: 'Meal reminders',
-                          value: _draft.mealReminderSchedule ?? 'Choose',
-                          onTap: () => _pickOption(
-                            title: 'Meal reminders',
-                            options: const [
-                              'Off',
-                              'Breakfast & Dinner',
-                              'All 3 meals',
-                            ],
-                            current: _draft.mealReminderSchedule,
-                            onSelected: (val) => _updateDraft(
-                              _draft.copyWith(mealReminderSchedule: val),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 14)),
-
-                  // Water reminders
-                  ProfileCard(
-                    backgroundColor: AppColors.softGreen,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ProfileSettingsOptionRow(
+                        SizedBox(height: AppResponsive.value(context, 16)),
+                        ReminderScheduleCard(
                           icon: Icons.water_drop_outlined,
-                          iconBackgroundColor: kProfileCardSurface,
                           title: 'Water reminders',
-                          subtitle:
-                              _draft.waterReminderSchedule ??
-                              'No saved schedule',
-                          showChevron: false,
+                          scheduleSubtitle: waterActiveText,
+                          rowLabel: 'Water reminders',
+                          selectedLabel: waterPillLabel,
+                          actions: waterActions,
                         ),
-                        SizedBox(height: AppResponsive.value(context, 10)),
-                        _NotificationPreferenceRow(
-                          label: 'Water reminders',
-                          value: _draft.waterReminderSchedule ?? 'Choose',
-                          onTap: () => _pickOption(
-                            title: 'Water reminders',
-                            options: const [
-                              'Off',
-                              'Every 2 hours',
-                              'Every 3 hours',
-                            ],
-                            current: _draft.waterReminderSchedule,
-                            onSelected: (val) => _updateDraft(
-                              _draft.copyWith(waterReminderSchedule: val),
-                            ),
-                          ),
+                        SizedBox(height: AppResponsive.value(context, 16)),
+                        SoundAndQuietHoursCard(
+                          selectedSound: _draft.reminderSound,
+                          onSoundChanged: (sound) {
+                            setState(() {
+                              _draft = sound == null
+                                  ? _draft.copyWith(clearReminderSound: true)
+                                  : _draft.copyWith(reminderSound: sound);
+                              _hasUnsavedChanges = true;
+                            });
+                          },
+                          quietHoursLabel: _draft.quietHoursLabel,
+                          onPickQuietHours: _pickQuietHours,
+                          weeklyInsights: _draft.weeklyInsights,
+                          onWeeklyInsightsChanged: (v) {
+                            setState(() {
+                              _draft = _draft.copyWith(weeklyInsights: v);
+                              _hasUnsavedChanges = true;
+                            });
+                          },
                         ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 14)),
-
-                  // Sound & quiet hours
-                  ProfileCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                        SizedBox(height: AppResponsive.value(context, 14)),
                         Text(
-                          'Sound & quiet hours',
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 16),
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 10)),
-                        _NotificationPreferenceRow(
-                          label: 'Reminder sound',
-                          value: _draft.reminderSound ?? 'Choose',
-                          onTap: () => _pickOption(
-                            title: 'Reminder sound',
-                            options: const [
-                              'Default chime',
-                              'Soft tone',
-                              'Vibrate only',
-                              'Silent',
-                            ],
-                            current: _draft.reminderSound,
-                            onSelected: (val) => _updateDraft(
-                              _draft.copyWith(reminderSound: val),
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 10)),
-                        const ProfileDivider(),
-                        SizedBox(height: AppResponsive.value(context, 10)),
-                        _NotificationPreferenceRow(
-                          label: 'Quiet hours',
-                          value: _draft.quietHours ?? 'Not set',
-                          onTap: () => _pickOption(
-                            title: 'Quiet hours',
-                            options: const [
-                              'Off',
-                              '10:00 PM – 7:00 AM',
-                              '11:00 PM – 8:00 AM',
-                            ],
-                            current: _draft.quietHours,
-                            onSelected: (val) =>
-                                _updateDraft(_draft.copyWith(quietHours: val)),
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 10)),
-                        Text(
-                          'Choose a sound preference and a time range for quieter reminders.',
+                          'Schedules and preferences are saved locally on your device once you tap Save changes.',
                           style: TextStyle(
                             color: AppColors.mutedGreen,
-                            fontSize: AppResponsive.font(context, 12),
-                            height: 1.45,
+                            fontSize: AppResponsive.font(context, 11),
+                            height: 1.35,
+                          ),
+                        ),
+                        SizedBox(height: AppResponsive.value(context, 14)),
+                        SizedBox(
+                          height: AppResponsive.value(context, 52),
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: _saveChanges,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.green,
+                              foregroundColor: Colors.white,
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Text(
+                              'Save changes',
+                              style: TextStyle(
+                                fontSize: AppResponsive.font(context, 15),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: AppResponsive.value(context, 8)),
+                        Text(
+                          _hasUnsavedChanges
+                              ? 'Draft only · Unsaved changes ready'
+                              : 'Saved preferences active',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.mutedGreen,
+                            fontSize: AppResponsive.font(context, 11),
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 14)),
-
-                  Text(
-                    'Schedules and preferences are editable drafts, not active reminders.',
-                    style: TextStyle(
-                      color: AppColors.mutedGreen,
-                      fontSize: AppResponsive.font(context, 12),
-                      height: 1.45,
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 14)),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: AppResponsive.value(context, 48),
-                    child: FilledButton(
-                      onPressed: state.isSaving
-                          ? null
-                          : () => context.read<ProfileBloc>().add(
-                              ProfileNotificationsSaved(_draft),
-                            ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.green,
-                        foregroundColor: Colors.white,
-                        shape: const StadiumBorder(),
-                      ),
-                      child: Text(
-                        state.isSaving ? 'Saving...' : 'Save changes',
-                        style: TextStyle(
-                          fontSize: AppResponsive.font(context, 13),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 10)),
-                  Center(
-                    child: Text(
-                      _hasUnsavedEdits
-                          ? 'Draft only · No changes saved yet'
-                          : (_draft.hasAnySelection
-                                ? 'Saved notification preferences'
-                                : 'Draft only · No changes saved yet'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(context, 11),
-                      ),
                     ),
                   ),
                 ],
               ),
             ),
-            foregrounds: const [ProfileBottomNav()],
           );
         },
-      ),
-    );
-  }
-
-  Future<void> _pickOption({
-    required String title,
-    required List<String> options,
-    required String? current,
-    required ValueChanged<String> onSelected,
-  }) async {
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppColors.cream,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.all(AppResponsive.value(sheetContext, 20)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  color: AppColors.darkGreen,
-                  fontSize: AppResponsive.font(sheetContext, 17),
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              SizedBox(height: AppResponsive.value(sheetContext, 12)),
-              ...options.map((option) {
-                final selected = option == current;
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    option,
-                    style: TextStyle(
-                      color: AppColors.darkGreen,
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                    ),
-                  ),
-                  trailing: selected
-                      ? const Icon(Icons.check_circle, color: AppColors.green)
-                      : null,
-                  onTap: () => Navigator.of(sheetContext).pop(option),
-                );
-              }),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (chosen != null) {
-      onSelected(chosen);
-    }
-  }
-}
-
-class _NotificationPreferenceRow extends StatelessWidget {
-  const _NotificationPreferenceRow({
-    required this.label,
-    required this.value,
-    required this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: AppResponsive.value(context, 44)),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: AppColors.darkGreen,
-                fontSize: AppResponsive.font(context, 13),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          ProfileSelectorPill(label: value, onTap: onTap),
-        ],
       ),
     );
   }

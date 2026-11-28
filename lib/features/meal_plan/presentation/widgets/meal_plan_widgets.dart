@@ -30,6 +30,9 @@ class MealPlanHeader extends StatelessWidget {
 
     return Container(
       width: double.infinity,
+      height:
+          topPadding +
+          AppResponsive.value(context, AppResponsive.standardHeaderHeight),
       decoration: BoxDecoration(
         color: AppColors.green,
         borderRadius: BorderRadius.only(
@@ -46,9 +49,9 @@ class MealPlanHeader extends StatelessWidget {
       ),
       padding: EdgeInsets.fromLTRB(
         AppResponsive.value(context, 20),
-        topPadding + AppResponsive.value(context, 18),
+        topPadding + AppResponsive.value(context, 12),
         AppResponsive.value(context, 20),
-        AppResponsive.value(context, 28),
+        AppResponsive.value(context, 32),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -65,40 +68,48 @@ class MealPlanHeader extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    dateText,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: AppResponsive.font(context, 18),
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  if (isToday) ...[
-                    SizedBox(width: AppResponsive.value(context, 8)),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: AppResponsive.value(context, 8),
-                        vertical: AppResponsive.value(context, 3),
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.lime,
-                        borderRadius: BorderRadius.circular(100),
-                      ),
-                      child: Text(
-                        'Today',
-                        style: TextStyle(
-                          color: AppColors.darkGreen,
-                          fontSize: AppResponsive.font(context, 11),
-                          fontWeight: FontWeight.w800,
+              Expanded(
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          dateText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: AppResponsive.font(context, 18),
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ],
+                      if (isToday) ...[
+                        SizedBox(width: AppResponsive.value(context, 8)),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AppResponsive.value(context, 8),
+                            vertical: AppResponsive.value(context, 3),
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.lime,
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                          child: Text(
+                            'Today',
+                            style: TextStyle(
+                              color: AppColors.darkGreen,
+                              fontSize: AppResponsive.font(context, 11),
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
               IconButton(
                 onPressed: onNextDate,
@@ -110,7 +121,7 @@ class MealPlanHeader extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: AppResponsive.value(context, 16)),
+          SizedBox(height: AppResponsive.value(context, 10)),
           // Subtitle and Generate Plan Button
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -209,14 +220,19 @@ class PlannedNutritionCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Planned nutrition',
-                style: TextStyle(
-                  color: AppColors.darkGreen,
-                  fontSize: AppResponsive.font(context, 16),
-                  fontWeight: FontWeight.w700,
+              Expanded(
+                child: Text(
+                  'Planned nutrition',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.darkGreen,
+                    fontSize: AppResponsive.font(context, 16),
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
+              SizedBox(width: AppResponsive.value(context, 8)),
               Container(
                 padding: EdgeInsets.symmetric(
                   horizontal: AppResponsive.value(context, 8),
@@ -270,12 +286,16 @@ class PlannedNutritionCard extends StatelessWidget {
                 ),
               ),
               SizedBox(width: AppResponsive.value(context, 8)),
-              Text(
-                '/ ${nutrition.targetCalories} target',
-                style: TextStyle(
-                  color: AppColors.darkGreen.withValues(alpha: 0.6),
-                  fontSize: AppResponsive.font(context, 13),
-                  fontWeight: FontWeight.w500,
+              Flexible(
+                child: Text(
+                  '/ ${nutrition.targetCalories} target',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.darkGreen.withValues(alpha: 0.6),
+                    fontSize: AppResponsive.font(context, 13),
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ],
@@ -400,6 +420,7 @@ class PlannedMealCard extends StatelessWidget {
     this.onTap,
     this.onCycleAlternative,
     this.onReplaceFromDiscover,
+    this.onLogMeal,
     this.isCycling = false,
     this.showActions = false,
   });
@@ -408,6 +429,7 @@ class PlannedMealCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onCycleAlternative;
   final VoidCallback? onReplaceFromDiscover;
+  final VoidCallback? onLogMeal;
   final bool isCycling;
   final bool showActions;
 
@@ -440,31 +462,89 @@ class PlannedMealCard extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: AppResponsive.value(context, 10),
-                        vertical: AppResponsive.value(context, 4),
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(100),
-                      ),
-                      child: Text(
-                        '${meal.type} · ${meal.time}',
-                        style: TextStyle(
-                          color: AppColors.green,
-                          fontSize: AppResponsive.font(context, 11),
-                          fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppResponsive.value(context, 10),
+                          vertical: AppResponsive.value(context, 4),
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(100),
+                        ),
+                        child: Text(
+                          '${meal.type} · ${meal.time}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppColors.green,
+                            fontSize: AppResponsive.font(context, 11),
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
-                    Text(
-                      '${meal.calories} kcal',
-                      style: TextStyle(
-                        color: AppColors.darkGreen,
-                        fontSize: AppResponsive.font(context, 13),
-                        fontWeight: FontWeight.w800,
-                      ),
+                    SizedBox(width: AppResponsive.value(context, 8)),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (meal.isLogged) ...[
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: AppResponsive.value(context, 8),
+                              vertical: AppResponsive.value(context, 3),
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.green,
+                              borderRadius: BorderRadius.circular(100),
+                            ),
+                            child: Text(
+                              'Logged',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: AppResponsive.font(context, 10),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: AppResponsive.value(context, 8)),
+                        ] else if (!showActions && onLogMeal != null) ...[
+                          InkWell(
+                            onTap: onLogMeal,
+                            borderRadius: BorderRadius.circular(100),
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: AppResponsive.value(context, 9),
+                                vertical: AppResponsive.value(context, 3),
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(100),
+                                border: Border.all(
+                                  color: AppColors.green.withValues(alpha: 0.4),
+                                ),
+                              ),
+                              child: Text(
+                                'Log meal',
+                                style: TextStyle(
+                                  color: AppColors.green,
+                                  fontSize: AppResponsive.font(context, 10),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: AppResponsive.value(context, 8)),
+                        ],
+                        Text(
+                          '${meal.calories} kcal',
+                          style: TextStyle(
+                            color: AppColors.darkGreen,
+                            fontSize: AppResponsive.font(context, 13),
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -504,7 +584,7 @@ class PlannedMealCard extends StatelessWidget {
                     children: [
                       Icon(
                         Icons.check_circle_rounded,
-                        color: AppColors.green,
+                        color: AppColors.darkGreen,
                         size: AppResponsive.value(context, 14),
                       ),
                       SizedBox(width: AppResponsive.value(context, 6)),
@@ -625,6 +705,9 @@ class MealSubHeader extends StatelessWidget {
 
     return Container(
       width: double.infinity,
+      height:
+          topPadding +
+          AppResponsive.value(context, AppResponsive.standardHeaderHeight),
       decoration: BoxDecoration(
         color: AppColors.green,
         borderRadius: BorderRadius.only(

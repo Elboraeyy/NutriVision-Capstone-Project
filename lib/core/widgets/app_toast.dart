@@ -223,7 +223,7 @@ class _ToastVisual {
     return switch (type) {
       AppToastType.success => const _ToastVisual(
         background: AppColors.softGreen,
-        accent: AppColors.green,
+        accent: AppColors.darkGreen,
         text: AppColors.darkGreen,
         icon: Icons.check_circle_rounded,
       ),

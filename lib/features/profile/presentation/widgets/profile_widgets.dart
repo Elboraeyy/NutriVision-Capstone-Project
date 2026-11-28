@@ -1,125 +1,75 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/constants/app_assets.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
 
-const Color kProfileCardSurface = Color(0xFFEDF0E1);
-const Color kProfileDividerColor = Color(0xFFCAD5BF);
-const Color kProfileSignOutRed = Color(0xFFC0392B);
-const Color kProfileSignOutBg = Color(0xFFF5E8E8);
-const Color kProfileDeleteTextRed = Color(0xFF843E32);
-const Color kProfileDeleteSurface = Color(0xFFF4E5DE);
-
-/// Curved forest-green header used across Profile & Settings screens.
+/// Green rounded header for the Profile & Settings screen (Figma 185:6394).
 class ProfileHeader extends StatelessWidget {
-  const ProfileHeader({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    this.backLabel,
-    this.onBack,
-    this.height = 175,
-  });
+  const ProfileHeader({super.key});
 
-  final String title;
-  final String subtitle;
-  final String? backLabel;
-  final VoidCallback? onBack;
-  final double height;
+  static const double baseHeight = 165;
 
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
 
     return Container(
+      height: topInset + AppResponsive.value(context, baseHeight),
       width: double.infinity,
-      constraints: BoxConstraints(
-        minHeight: topInset + AppResponsive.value(context, height),
-      ),
       padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 20),
-        topInset + AppResponsive.value(context, 10),
-        AppResponsive.value(context, 20),
-        AppResponsive.value(context, 28),
+        AppResponsive.value(context, 22),
+        topInset + AppResponsive.value(context, 14),
+        AppResponsive.value(context, 22),
+        AppResponsive.value(context, 24),
       ),
       decoration: BoxDecoration(
         color: AppColors.green,
         borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(AppResponsive.value(context, 52)),
-          bottomRight: Radius.circular(AppResponsive.value(context, 52)),
+          bottomLeft: Radius.circular(AppResponsive.value(context, 38)),
+          bottomRight: Radius.circular(AppResponsive.value(context, 38)),
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
         children: [
-          if (backLabel != null)
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onBack ?? () => context.pop(),
-                borderRadius: BorderRadius.circular(100),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    vertical: AppResponsive.value(context, 6),
-                    horizontal: AppResponsive.value(context, 2),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.arrow_back_rounded,
-                        color: Colors.white,
-                        size: AppResponsive.value(context, 18),
-                      ),
-                      SizedBox(width: AppResponsive.value(context, 6)),
-                      Text(
-                        backLabel!,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: AppResponsive.font(context, 12),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          else
-            Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: AppResponsive.value(context, 6),
-              ),
-              child: Text(
-                'NutriVision',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: AppResponsive.font(context, 15),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          SizedBox(height: AppResponsive.value(context, 6)),
           Text(
-            title,
+            'NutriVision',
             style: TextStyle(
               color: Colors.white,
-              fontSize: AppResponsive.font(context, 27),
+              fontSize: AppResponsive.font(context, 14),
               fontWeight: FontWeight.w800,
-              height: 1.18,
             ),
           ),
-          SizedBox(height: AppResponsive.value(context, 6)),
-          Text(
-            subtitle,
-            style: TextStyle(
-              color: AppColors.softGreen,
-              fontSize: AppResponsive.font(context, 12),
-              height: 1.4,
+          SizedBox(height: AppResponsive.value(context, 8)),
+          Align(
+            alignment: Alignment.center,
+            child: Text(
+              'Profile & settings.',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: AppResponsive.font(context, 28),
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
+            ),
+          ),
+          SizedBox(height: AppResponsive.value(context, 4)),
+          Align(
+            alignment: Alignment.center,
+            child: Text(
+              'Your nutrition, your way.',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppColors.softGreen,
+                fontSize: AppResponsive.font(context, 12),
+              ),
             ),
           ),
         ],
@@ -128,75 +78,16 @@ class ProfileHeader extends StatelessWidget {
   }
 }
 
-/// Floating bottom navigation bar pinned to the Profile tab.
-class ProfileBottomNav extends StatelessWidget {
-  const ProfileBottomNav({super.key, this.isRootProfile = false});
-
-  final bool isRootProfile;
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned(
-      left: AppResponsive.value(context, 14),
-      right: AppResponsive.value(context, 14),
-      bottom: AppResponsive.value(context, 8),
-      child: AppFloatingNavigationBar(
-        selectedIndex: 4,
-        onSelected: (index) {
-          switch (index) {
-            case 0:
-              context.go('/home');
-            case 1:
-              context.go('/meal-plan');
-            case 2:
-              context.go('/discover');
-            case 3:
-              context.go('/progress');
-            case 4:
-              if (!isRootProfile) {
-                context.go('/profile');
-              }
-          }
-        },
-      ),
-    );
-  }
-}
-
-/// Rounded settings card matching the Profile & Settings design language.
-class ProfileCard extends StatelessWidget {
-  const ProfileCard({
-    super.key,
-    required this.child,
-    this.backgroundColor = kProfileCardSurface,
-    this.padding,
-  });
-
-  final Widget child;
-  final Color backgroundColor;
-  final EdgeInsetsGeometry? padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: padding ?? EdgeInsets.all(AppResponsive.value(context, 16)),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 30)),
-      ),
-      child: child,
-    );
-  }
-}
-
-/// Floating user identity card overlapping the Profile & Settings header.
-class ProfileUserIdentityCard extends StatelessWidget {
-  const ProfileUserIdentityCard({
+/// Floating profile card displaying avatar, user name, and live subtitle.
+class ProfileSummaryCard extends StatelessWidget {
+  const ProfileSummaryCard({
     super.key,
     required this.name,
     required this.subtitle,
   });
+
+  static const double baseHeight = 98;
+  static const double overlapOffset = 36;
 
   final String name;
   final String subtitle;
@@ -205,32 +96,44 @@ class ProfileUserIdentityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final avatarSize = AppResponsive.value(context, 64);
 
-    return ProfileCard(
+    return Container(
+      constraints: BoxConstraints(
+        minHeight: AppResponsive.value(context, baseHeight),
+      ),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppResponsive.value(context, 18),
+        vertical: AppResponsive.value(context, 16),
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.softGreen,
+        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
+      ),
       child: Row(
         children: [
-          ClipOval(
-            child: Image.asset(
-              AppAssets.profileAvatar,
+          Semantics(
+            label: '$name profile avatar',
+            child: Container(
               width: avatarSize,
               height: avatarSize,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Container(
-                width: avatarSize,
-                height: avatarSize,
+              decoration: BoxDecoration(
                 color: AppColors.peach,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.darkGreen, width: 1.5),
+              ),
+              child: Center(
                 child: Icon(
                   Icons.person_rounded,
                   color: AppColors.green,
-                  size: AppResponsive.value(context, 30),
+                  size: AppResponsive.value(context, 34),
                 ),
               ),
             ),
           ),
-          SizedBox(width: AppResponsive.value(context, 14)),
+          SizedBox(width: AppResponsive.value(context, 18)),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   name,
@@ -251,6 +154,7 @@ class ProfileUserIdentityCard extends StatelessWidget {
                   style: TextStyle(
                     color: AppColors.mutedGreen,
                     fontSize: AppResponsive.font(context, 12),
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -262,441 +166,200 @@ class ProfileUserIdentityCard extends StatelessWidget {
   }
 }
 
-/// Interactive row inside a Profile settings card.
-class ProfileSettingsOptionRow extends StatelessWidget {
-  const ProfileSettingsOptionRow({
-    super.key,
+/// Configuration for a single row inside the Account Settings card.
+class ProfileSettingsOption {
+  const ProfileSettingsOption({
+    required this.icon,
     required this.title,
     required this.subtitle,
-    this.icon,
-    this.iconBackgroundColor = AppColors.softGreen,
-    this.iconColor = AppColors.green,
-    this.titleColor = AppColors.darkGreen,
-    this.subtitleColor = AppColors.mutedGreen,
-    this.trailing,
-    this.showChevron = true,
-    this.onTap,
+    required this.onTap,
+    this.isDestructive = false,
+    this.showTrailingArrow = true,
   });
 
+  final IconData icon;
   final String title;
   final String subtitle;
-  final IconData? icon;
-  final Color iconBackgroundColor;
-  final Color iconColor;
-  final Color titleColor;
-  final Color subtitleColor;
-  final Widget? trailing;
-  final bool showChevron;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
+  final bool isDestructive;
+  final bool showTrailingArrow;
+}
+
+/// Account settings section with soft-green rounded container and circular icon badges.
+class AccountSettingsSection extends StatelessWidget {
+  const AccountSettingsSection({super.key, required this.options});
+
+  final List<ProfileSettingsOption> options;
 
   @override
   Widget build(BuildContext context) {
-    final content = ConstrainedBox(
-      constraints: BoxConstraints(minHeight: AppResponsive.value(context, 54)),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            Container(
-              width: AppResponsive.value(context, 36),
-              height: AppResponsive.value(context, 36),
-              decoration: BoxDecoration(
-                color: iconBackgroundColor,
-                borderRadius: BorderRadius.circular(
-                  AppResponsive.value(context, 14),
-                ),
-              ),
-              child: Icon(
-                icon,
-                color: iconColor,
-                size: AppResponsive.value(context, 18),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Account settings',
+          style: TextStyle(
+            color: AppColors.darkGreen,
+            fontSize: AppResponsive.font(context, 16),
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        SizedBox(height: AppResponsive.value(context, 12)),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.softGreen,
+            borderRadius: BorderRadius.circular(
+              AppResponsive.value(context, 24),
             ),
-            SizedBox(width: AppResponsive.value(context, 12)),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var index = 0; index < options.length; index++) ...[
+                _AccountSettingsRow(option: options[index]),
+                if (index < options.length - 1)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: AppResponsive.value(context, 18),
+                    endIndent: AppResponsive.value(context, 18),
+                    color: AppColors.borderGreen.withValues(alpha: .55),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AccountSettingsRow extends StatelessWidget {
+  const _AccountSettingsRow({required this.option});
+
+  final ProfileSettingsOption option;
+
+  @override
+  Widget build(BuildContext context) {
+    final titleColor = option.isDestructive
+        ? AppColors.errorRed
+        : AppColors.darkGreen;
+    final subtitleColor = option.isDestructive
+        ? AppColors.errorRed.withValues(alpha: .85)
+        : AppColors.mutedGreen;
+    final badgeBackground = option.isDestructive
+        ? AppColors.errorRed.withValues(alpha: .12)
+        : AppColors.borderGreen.withValues(alpha: .35);
+    final badgeSize = AppResponsive.value(context, 42);
+
+    return Semantics(
+      button: true,
+      label: option.title,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: option.onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: AppResponsive.value(context, 18),
+              vertical: AppResponsive.value(context, 16),
+            ),
+            child: Row(
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
+                Container(
+                  width: badgeSize,
+                  height: badgeSize,
+                  decoration: BoxDecoration(
+                    color: badgeBackground,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    option.icon,
                     color: titleColor,
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w700,
-                    height: 1.35,
+                    size: AppResponsive.value(context, 20),
                   ),
                 ),
-                SizedBox(height: AppResponsive.value(context, 2)),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    color: subtitleColor,
-                    fontSize: AppResponsive.font(context, 11),
-                    height: 1.35,
+                SizedBox(width: AppResponsive.value(context, 14)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        option.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: titleColor,
+                          fontSize: AppResponsive.font(context, 14),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      SizedBox(height: AppResponsive.value(context, 3)),
+                      Text(
+                        option.subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: subtitleColor,
+                          fontSize: AppResponsive.font(context, 11),
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                if (option.showTrailingArrow) ...[
+                  SizedBox(width: AppResponsive.value(context, 8)),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.darkGreen,
+                    size: AppResponsive.value(context, 20),
+                  ),
+                ],
               ],
             ),
           ),
-          if (trailing != null) ...[
-            SizedBox(width: AppResponsive.value(context, 8)),
-            trailing!,
-          ] else if (showChevron) ...[
-            SizedBox(width: AppResponsive.value(context, 8)),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.darkGreen,
-              size: AppResponsive.value(context, 18),
-            ),
-          ],
-        ],
-      ),
-    );
-
-    if (onTap == null) return content;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 18)),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            vertical: AppResponsive.value(context, 2),
-          ),
-          child: content,
         ),
       ),
     );
   }
 }
 
-class ProfileDivider extends StatelessWidget {
-  const ProfileDivider({super.key});
+/// Shared floating bottom navigation bar anchored cleanly on all Profile routes.
+class ProfileFloatingNavBar extends StatelessWidget {
+  const ProfileFloatingNavBar({super.key, this.isProfileRoot = false});
+
+  final bool isProfileRoot;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 1,
-      width: double.infinity,
-      color: kProfileDividerColor,
-    );
-  }
-}
-
-/// Sign-out confirmation modal matching Figma node 206:8432.
-class SignOutConfirmationDialog extends StatelessWidget {
-  const SignOutConfirmationDialog({super.key});
-
-  static Future<bool> show(BuildContext context) async {
-    final result = await showDialog<bool>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.45),
-      builder: (_) => const SignOutConfirmationDialog(),
-    );
-    return result ?? false;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: AppColors.cream,
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: AppResponsive.value(context, 24),
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 30)),
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: AppResponsive.value(context, 320),
-        ),
-        child: Padding(
-          padding: EdgeInsets.all(AppResponsive.value(context, 24)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Sign out?',
-                    style: TextStyle(
-                      color: AppColors.darkGreen,
-                      fontSize: AppResponsive.font(context, 18),
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Material(
-                    color: kProfileCardSurface,
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      onTap: () => Navigator.of(context).pop(false),
-                      customBorder: const CircleBorder(),
-                      child: SizedBox(
-                        width: AppResponsive.value(context, 28),
-                        height: AppResponsive.value(context, 28),
-                        child: Icon(
-                          Icons.close_rounded,
-                          color: AppColors.darkGreen,
-                          size: AppResponsive.value(context, 16),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: AppResponsive.value(context, 14)),
-              Text(
-                'You\'ll be signed out of your NutriVision account. Your data and preferences will be saved.',
-                style: TextStyle(
-                  color: AppColors.mutedGreen,
-                  fontSize: AppResponsive.font(context, 13),
-                  height: 1.5,
-                ),
-              ),
-              SizedBox(height: AppResponsive.value(context, 18)),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: kProfileSignOutRed,
-                    foregroundColor: Colors.white,
-                    padding: EdgeInsets.symmetric(
-                      vertical: AppResponsive.value(context, 14),
-                    ),
-                    shape: const StadiumBorder(),
-                  ),
-                  child: Text(
-                    'Sign out',
-                    style: TextStyle(
-                      fontSize: AppResponsive.font(context, 14),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(height: AppResponsive.value(context, 8)),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  style: TextButton.styleFrom(
-                    backgroundColor: kProfileCardSurface,
-                    foregroundColor: AppColors.darkGreen,
-                    padding: EdgeInsets.symmetric(
-                      vertical: AppResponsive.value(context, 14),
-                    ),
-                    shape: const StadiumBorder(),
-                  ),
-                  child: Text(
-                    'Cancel',
-                    style: TextStyle(
-                      fontSize: AppResponsive.font(context, 14),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Selected preference/allergen pill chip matching Figma's dark-green badge.
-class ProfileSelectedChip extends StatelessWidget {
-  const ProfileSelectedChip({super.key, required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: AppResponsive.value(context, 12),
-        vertical: AppResponsive.value(context, 9),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.green,
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.check_rounded,
-            color: AppColors.lime,
-            size: AppResponsive.value(context, 14),
-          ),
-          SizedBox(width: AppResponsive.value(context, 6)),
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: AppResponsive.font(context, 12),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Editable daily nutrition target row (Calories, Protein, Carbs, Fat, Water).
-class ProfileTargetFieldRow extends StatelessWidget {
-  const ProfileTargetFieldRow({
-    super.key,
-    required this.label,
-    required this.valueText,
-    required this.unit,
-    required this.pillColor,
-    required this.onTap,
-  });
-
-  final String label;
-  final String valueText;
-  final String unit;
-  final Color pillColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: AppResponsive.value(context, 44)),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: AppColors.darkGreen,
-                fontSize: AppResponsive.font(context, 13),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          Material(
-            color: pillColor,
-            borderRadius: BorderRadius.circular(
-              AppResponsive.value(context, 16),
-            ),
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(
-                AppResponsive.value(context, 16),
-              ),
-              child: Container(
-                width: AppResponsive.value(context, 148),
-                height: AppResponsive.value(context, 42),
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 12),
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(
-                    AppResponsive.value(context, 16),
-                  ),
-                  border: Border.all(color: AppColors.borderGreen),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        valueText,
-                        style: TextStyle(
-                          color: AppColors.darkGreen,
-                          fontSize: AppResponsive.font(context, 13),
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      unit,
-                      style: TextStyle(
-                        color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(context, 11),
-                      ),
-                    ),
-                    SizedBox(width: AppResponsive.value(context, 6)),
-                    Icon(
-                      Icons.edit_outlined,
-                      color: AppColors.mutedGreen,
-                      size: AppResponsive.value(context, 14),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Cream pill selector button used in Notifications Settings.
-class ProfileSelectorPill extends StatelessWidget {
-  const ProfileSelectorPill({
-    super.key,
-    required this.label,
-    required this.onTap,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.cream,
-      borderRadius: BorderRadius.circular(100),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(100),
-        child: Container(
-          constraints: BoxConstraints(
-            minHeight: AppResponsive.value(context, 36),
-          ),
-          padding: EdgeInsets.symmetric(
-            horizontal: AppResponsive.value(context, 12),
-            vertical: AppResponsive.value(context, 8),
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(100),
-            border: Border.all(color: AppColors.borderGreen),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: AppResponsive.value(context, 140),
-                ),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 12),
-                  ),
-                ),
-              ),
-              SizedBox(width: AppResponsive.value(context, 6)),
-              Icon(
-                Icons.keyboard_arrow_down_rounded,
-                color: AppColors.darkGreen,
-                size: AppResponsive.value(context, 16),
-              ),
-            ],
-          ),
-        ),
+    return Positioned(
+      left: AppResponsive.value(context, 14),
+      right: AppResponsive.value(context, 14),
+      bottom: AppFloatingNavigationBar.bottomOffset(context),
+      child: AppFloatingNavigationBar(
+        selectedIndex: 4,
+        onSelected: (index) {
+          switch (index) {
+            case 0:
+              context.go('/home');
+              break;
+            case 1:
+              context.go('/meal-plan');
+              break;
+            case 2:
+              context.go('/discover');
+              break;
+            case 3:
+              context.go('/progress');
+              break;
+            case 4:
+              if (!isProfileRoot) {
+                context.go('/profile');
+              }
+              break;
+          }
+        },
       ),
     );
   }
