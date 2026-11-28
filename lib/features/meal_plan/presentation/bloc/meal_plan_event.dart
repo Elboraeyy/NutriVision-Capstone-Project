@@ -23,15 +23,9 @@ class MealPlanDateChanged extends MealPlanEvent {
 /// Dispatched when the user requests an AI-generated meal plan draft.
 class MealPlanAiGenerationRequested extends MealPlanEvent {
   const MealPlanAiGenerationRequested({
-    this.goal = 'Fat loss & muscle retain (1,850 kcal/day)',
+    this.goal = '',
     this.durationDays = 1,
-    this.availableFoods = const [
-      'Chicken breast',
-      'Rolled oats',
-      'Greek yogurt',
-      'Salmon',
-      'Chickpeas',
-    ],
+    this.availableFoods = const [],
     this.mealPattern = '3 meals + 1 snack',
   });
 
@@ -63,6 +57,21 @@ class MealPlanMealReplaced extends MealPlanEvent {
   final String mealId;
   final PlannedMeal newMeal;
   final bool isForDraft;
+}
+
+/// Dispatched when adding a recipe or meal to a chosen date slot.
+class MealPlanMealAdded extends MealPlanEvent {
+  const MealPlanMealAdded({required this.date, required this.meal});
+
+  final DateTime date;
+  final PlannedMeal meal;
+}
+
+/// Dispatched to load the 7-day plan overview starting at [weekStart].
+class MealPlanWeekRequested extends MealPlanEvent {
+  const MealPlanWeekRequested(this.weekStart);
+
+  final DateTime weekStart;
 }
 
 /// Dispatched when approving and saving the draft plan.

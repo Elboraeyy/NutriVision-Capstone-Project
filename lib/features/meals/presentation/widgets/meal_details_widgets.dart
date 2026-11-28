@@ -1,13 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
-import '../../../../core/widgets/app_toast.dart';
+import '../../domain/entities/logged_meal.dart';
+import '../../domain/entities/meal_food_item.dart';
+import '../../domain/entities/meal_nutrition.dart';
 
 class MealDetailsHeader extends StatelessWidget {
-  const MealDetailsHeader({super.key, required this.headerHeight});
+  const MealDetailsHeader({
+    super.key,
+    required this.headerHeight,
+    required this.subtitle,
+    this.badgeLabel = 'LOGGED MEAL',
+  });
 
   final double headerHeight;
+  final String subtitle;
+  final String badgeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +95,7 @@ class MealDetailsHeader extends StatelessWidget {
                     ),
                     SizedBox(width: AppResponsive.value(context, 4)),
                     Text(
-                      'LOGGED MEAL',
+                      badgeLabel,
                       style: TextStyle(
                         color: AppColors.lime,
                         fontSize: AppResponsive.font(context, 10),
@@ -118,8 +128,10 @@ class MealDetailsHeader extends StatelessWidget {
                 ),
                 SizedBox(height: AppResponsive.value(context, 4)),
                 Text(
-                  'Wednesday, Oct 14 · Lunch at 12:30 PM',
+                  subtitle,
                   textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: AppColors.softGreen,
                     fontSize: AppResponsive.font(context, 13),
@@ -135,10 +147,46 @@ class MealDetailsHeader extends StatelessWidget {
 }
 
 class MealHeroImage extends StatelessWidget {
-  const MealHeroImage({super.key});
+  const MealHeroImage({super.key, required this.imageUrl});
+
+  final String imageUrl;
 
   @override
   Widget build(BuildContext context) {
+    final height = AppResponsive.value(context, 210);
+    Widget fallback() => Container(
+      width: double.infinity,
+      height: height,
+      color: AppColors.softGreen,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.restaurant_rounded,
+        size: AppResponsive.value(context, 54),
+        color: AppColors.green,
+      ),
+    );
+
+    final Widget imageWidget;
+    if (imageUrl.isEmpty) {
+      imageWidget = fallback();
+    } else if (imageUrl.startsWith('http')) {
+      imageWidget = Image.network(
+        imageUrl,
+        width: double.infinity,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback(),
+      );
+    } else {
+      imageWidget = Image.asset(
+        imageUrl,
+        width: double.infinity,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback(),
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
@@ -152,30 +200,17 @@ class MealHeroImage extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
-        child: Image.asset(
-          'assets/images/Chicken and quinoa bowl.png',
-          width: double.infinity,
-          height: AppResponsive.value(context, 210),
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => Container(
-            width: double.infinity,
-            height: AppResponsive.value(context, 210),
-            color: AppColors.softGreen,
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.restaurant_rounded,
-              size: AppResponsive.value(context, 54),
-              color: AppColors.green,
-            ),
-          ),
-        ),
+        child: imageWidget,
       ),
     );
   }
 }
 
 class MealTitleSection extends StatelessWidget {
-  const MealTitleSection({super.key});
+  const MealTitleSection({super.key, required this.meal, this.statusLabel});
+
+  final LoggedMeal meal;
+  final String? statusLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -217,7 +252,10 @@ class MealTitleSection extends StatelessWidget {
                 SizedBox(width: AppResponsive.value(context, 6)),
                 Flexible(
                   child: Text(
-                    'Eaten · Included in daily totals',
+                    statusLabel ??
+                        (meal.isEaten
+                            ? 'Eaten · Included in daily totals'
+                            : 'Planned · Not yet logged'),
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: AppColors.darkGreen,
@@ -231,7 +269,7 @@ class MealTitleSection extends StatelessWidget {
           ),
           SizedBox(height: AppResponsive.value(context, 10)),
           Text(
-            'Chicken & quinoa bowl',
+            meal.name,
             style: TextStyle(
               fontSize: AppResponsive.font(context, 22),
               fontWeight: FontWeight.w800,
@@ -240,7 +278,7 @@ class MealTitleSection extends StatelessWidget {
           ),
           SizedBox(height: AppResponsive.value(context, 4)),
           Text(
-            '1 bowl · Logged at 12:30 PM',
+            meal.servingLabel,
             style: TextStyle(
               fontSize: AppResponsive.font(context, 13),
               color: AppColors.mutedGreen,
@@ -253,7 +291,14 @@ class MealTitleSection extends StatelessWidget {
 }
 
 class MealNutritionBreakdownCard extends StatelessWidget {
-  const MealNutritionBreakdownCard({super.key});
+  const MealNutritionBreakdownCard({
+    super.key,
+    required this.nutrition,
+    this.subtitle = 'Calculated from logged items',
+  });
+
+  final MealNutrition nutrition;
+  final String subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -284,7 +329,7 @@ class MealNutritionBreakdownCard extends StatelessWidget {
                     ),
                     SizedBox(height: AppResponsive.value(context, 4)),
                     Text(
-                      'For the whole bowl',
+                      subtitle,
                       style: TextStyle(
                         fontSize: AppResponsive.font(context, 11),
                         color: AppColors.mutedGreen,
@@ -298,7 +343,7 @@ class MealNutritionBreakdownCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '520',
+                    '${nutrition.calories}',
                     style: TextStyle(
                       fontSize: AppResponsive.font(context, 28),
                       fontWeight: FontWeight.w800,
@@ -321,27 +366,27 @@ class MealNutritionBreakdownCard extends StatelessWidget {
           ),
           SizedBox(height: AppResponsive.value(context, 12)),
           Row(
-            children: const [
+            children: [
               Expanded(
                 child: _MacroPill(
                   label: 'Protein',
-                  value: '40 g',
+                  value: nutrition.protein,
                   color: AppColors.cream,
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: _MacroPill(
                   label: 'Carbs',
-                  value: '54 g',
+                  value: nutrition.carbs,
                   color: AppColors.yellow,
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: _MacroPill(
                   label: 'Fat',
-                  value: '16 g',
+                  value: nutrition.fat,
                   color: AppColors.peach,
                 ),
               ),
@@ -405,15 +450,9 @@ class _MacroPill extends StatelessWidget {
 }
 
 class MealIngredientsSection extends StatelessWidget {
-  const MealIngredientsSection({super.key});
+  const MealIngredientsSection({super.key, required this.foods});
 
-  static const _ingredients = [
-    ('Grilled chicken breast', 'Skinless, cooked', '100 g'),
-    ('Cooked quinoa', 'About ¾ cup', '150 g'),
-    ('Avocado', 'Sliced', '40 g'),
-    ('Mixed vegetables', 'Tomato, greens & cucumber', '80 g'),
-    ('Lemon dressing', 'Lemon, honey & olive oil', '20 g'),
-  ];
+  final List<MealFoodItem> foods;
 
   @override
   Widget build(BuildContext context) {
@@ -425,7 +464,7 @@ class MealIngredientsSection extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'What’s in your bowl',
+                'What’s in your meal',
                 style: TextStyle(
                   fontSize: AppResponsive.font(context, 18),
                   fontWeight: FontWeight.w800,
@@ -444,7 +483,7 @@ class MealIngredientsSection extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
-                '1 serving',
+                '${foods.length} ${foods.length == 1 ? 'item' : 'items'}',
                 style: TextStyle(
                   fontSize: AppResponsive.font(context, 11),
                   fontWeight: FontWeight.w700,
@@ -456,7 +495,7 @@ class MealIngredientsSection extends StatelessWidget {
         ),
         SizedBox(height: AppResponsive.value(context, 4)),
         Text(
-          'Estimated portions · 1 serving',
+          'Calculated from listed portions',
           style: TextStyle(
             fontSize: AppResponsive.font(context, 12),
             color: AppColors.mutedGreen,
@@ -484,13 +523,17 @@ class MealIngredientsSection extends StatelessWidget {
             ],
           ),
           child: Column(
-            children: List.generate(_ingredients.length, (index) {
-              final item = _ingredients[index];
-              final isLast = index == _ingredients.length - 1;
+            children: List.generate(foods.length, (index) {
+              final item = foods[index];
+              final isLast = index == foods.length - 1;
               return _IngredientRowItem(
-                title: item.$1,
-                subtitle: item.$2,
-                amount: item.$3,
+                title: item.name,
+                subtitle:
+                    '${item.calculatedCalories} kcal · '
+                    '${item.calculatedProtein.round()}g P · '
+                    '${item.calculatedCarbs.round()}g C · '
+                    '${item.calculatedFat.round()}g F',
+                amount: '${item.amount} ${item.unit}',
                 isLast: isLast,
               );
             }),
@@ -585,21 +628,93 @@ class _IngredientRowItem extends StatelessWidget {
 }
 
 class MealActionButtons extends StatelessWidget {
-  const MealActionButtons({super.key});
+  const MealActionButtons({
+    super.key,
+    required this.onEdit,
+    required this.onDeleteConfirmed,
+    this.isScanReview = false,
+    this.onConfirmSave,
+  });
+
+  final VoidCallback onEdit;
+  final VoidCallback onDeleteConfirmed;
+  final bool isScanReview;
+  final VoidCallback? onConfirmSave;
 
   @override
   Widget build(BuildContext context) {
+    if (isScanReview) {
+      return Column(
+        children: [
+          SizedBox(
+            width: double.infinity,
+            height: AppResponsive.value(context, 48),
+            child: ElevatedButton.icon(
+              onPressed: onConfirmSave,
+              icon: Icon(
+                Icons.check_circle_outline_rounded,
+                size: AppResponsive.value(context, 20),
+              ),
+              label: Text(
+                'Add to diary',
+                style: TextStyle(
+                  fontSize: AppResponsive.font(context, 14),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.green,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: const StadiumBorder(),
+              ),
+            ),
+          ),
+          SizedBox(height: AppResponsive.value(context, 12)),
+          SizedBox(
+            width: double.infinity,
+            height: AppResponsive.value(context, 46),
+            child: OutlinedButton.icon(
+              onPressed: onEdit,
+              icon: Icon(
+                Icons.edit_note_rounded,
+                size: AppResponsive.value(context, 19),
+              ),
+              label: Text(
+                'Edit meal',
+                style: TextStyle(
+                  fontSize: AppResponsive.font(context, 13),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.darkGreen,
+                side: const BorderSide(color: AppColors.softGreen, width: 1.5),
+                shape: const StadiumBorder(),
+              ),
+            ),
+          ),
+          SizedBox(height: AppResponsive.value(context, 10)),
+          Text(
+            'Review detected items and macros before saving, or edit portions first.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: AppResponsive.font(context, 11),
+              height: 1.4,
+              color: AppColors.mutedGreen,
+            ),
+          ),
+        ],
+      );
+    }
+
     return Column(
       children: [
         SizedBox(
           width: double.infinity,
           height: AppResponsive.value(context, 48),
           child: ElevatedButton.icon(
-            onPressed: () => AppToast.show(
-              context,
-              message: 'Editing logged meals will be available soon.',
-              type: AppToastType.info,
-            ),
+            onPressed: onEdit,
             icon: Icon(
               Icons.edit_note_rounded,
               size: AppResponsive.value(context, 20),
@@ -645,8 +760,7 @@ class MealActionButtons extends StatelessWidget {
         ),
         SizedBox(height: AppResponsive.value(context, 10)),
         Text(
-          'You’ll be asked to confirm before deleting. '
-          'Undo is available immediately after deletion.',
+          'Deleting removes this meal from your diary, Home, and Progress totals.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: AppResponsive.font(context, 11),
@@ -677,11 +791,7 @@ class MealActionButtons extends StatelessWidget {
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              AppToast.show(
-                context,
-                message: 'Meal deletion will be connected soon.',
-                type: AppToastType.info,
-              );
+              onDeleteConfirmed();
             },
             child: const Text(
               'Delete',
@@ -692,4 +802,11 @@ class MealActionButtons extends StatelessWidget {
       ),
     );
   }
+}
+
+String formatMealHeaderSubtitle(LoggedMeal meal) {
+  final dt = meal.effectiveLoggedAt;
+  final dateLabel = DateFormat('EEEE, MMM d').format(dt);
+  final timeLabel = DateFormat('h:mm a').format(dt);
+  return '$dateLabel · ${meal.category} at $timeLabel';
 }

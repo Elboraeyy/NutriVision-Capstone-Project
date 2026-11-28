@@ -78,7 +78,7 @@ class InsightsScreen extends StatelessWidget {
                       trailing: selected
                           ? const Icon(
                               Icons.check_circle_rounded,
-                              color: AppColors.green,
+                              color: AppColors.darkGreen,
                             )
                           : null,
                       onTap: () {
@@ -115,7 +115,10 @@ class InsightsScreen extends StatelessWidget {
         },
         builder: (context, state) {
           final snapshot = state.snapshot;
-          final headerHeight = AppOverlayScaffold.contentTop(context, 150);
+          final headerHeight = AppOverlayScaffold.contentTop(
+            context,
+            AppResponsive.standardHeaderHeight,
+          );
           final overlap = AppResponsive.value(context, 24);
           final selectorHeight = AppResponsive.value(context, 48);
 
@@ -182,7 +185,7 @@ class InsightsScreen extends StatelessWidget {
               Positioned(
                 left: AppResponsive.value(context, 14),
                 right: AppResponsive.value(context, 14),
-                bottom: AppResponsive.value(context, 8),
+                bottom: AppFloatingNavigationBar.bottomOffset(context),
                 child: AppFloatingNavigationBar(
                   selectedIndex: 3,
                   onSelected: (index) {

@@ -1,0 +1,308 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:nutrivision_capstone_project/app/router/app_router.dart';
+import 'package:nutrivision_capstone_project/features/ai_assistant/presentation/screens/ai_conversation_screen.dart';
+import 'package:nutrivision_capstone_project/features/home/presentation/screens/home_screen.dart';
+import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/ai_plan_generate_screen.dart';
+import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/meal_plan_screen.dart';
+import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/weekly_meal_plan_screen.dart';
+import 'package:nutrivision_capstone_project/features/meals/presentation/screens/add_food_entry_screen.dart';
+import 'package:nutrivision_capstone_project/features/meals/presentation/screens/analyzing_meal_screen.dart';
+import 'package:nutrivision_capstone_project/features/meals/presentation/screens/food_diary_screen.dart';
+import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_details_screen.dart';
+import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/allergies_screen.dart';
+import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/daily_targets_screen.dart';
+import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/food_preferences_screen.dart';
+import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/goal_screen.dart';
+import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/your_profile_screen.dart';
+import 'package:nutrivision_capstone_project/features/profile/presentation/screens/goals_preferences_screen.dart';
+import 'package:nutrivision_capstone_project/features/profile/presentation/screens/notifications_settings_screen.dart';
+import 'package:nutrivision_capstone_project/features/profile/presentation/screens/privacy_data_screen.dart';
+import 'package:nutrivision_capstone_project/features/profile/presentation/screens/profile_screen.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/presentation/screens/discover_screen.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/presentation/screens/recipe_details_screen.dart';
+import 'package:nutrivision_capstone_project/main.dart';
+
+void _setPhoneViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(390, 900);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+}
+
+Future<void> _flushUi(WidgetTester tester) async {
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 40)),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Future<void> _launchRoute(WidgetTester tester, String location) async {
+  SharedPreferences.setMockInitialValues({});
+  _setPhoneViewport(tester);
+  AppRouter.router.go(location);
+  await tester.pumpWidget(const NutriVisionApp());
+  await _flushUi(tester);
+}
+
+void main() {
+  testWidgets(
+    'SplashScreen resolves cold boot to Welcome and destination=home to Home without sticking',
+    (tester) async {
+      await _launchRoute(tester, '/splash');
+      await tester.pump(const Duration(milliseconds: 1300));
+      await _flushUi(tester);
+
+      expect(find.text('Eat well. Feel good.'), findsOneWidget);
+
+      AppRouter.router.go('/splash?destination=home');
+      await _flushUi(tester);
+      await tester.pump(const Duration(milliseconds: 1300));
+      await _flushUi(tester);
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets('Password reset dialog validates and updates password', (
+    tester,
+  ) async {
+    await _launchRoute(tester, '/sign-in');
+
+    await tester.ensureVisible(find.text('Forgot password?'));
+    await tester.tap(find.text('Forgot password?'));
+    await _flushUi(tester);
+
+    expect(find.text('Reset password'), findsOneWidget);
+    expect(find.text('Update'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await _flushUi(tester);
+  });
+
+  testWidgets(
+    '5-step onboarding completes Goal -> Profile -> Preferences -> Allergies -> Targets -> Home',
+    (tester) async {
+      await _launchRoute(tester, '/onboarding/goal');
+
+      expect(find.byType(GoalScreen), findsOneWidget);
+      expect(find.text('STEP 1 OF 5'), findsOneWidget);
+      await tester.ensureVisible(find.text('Lose Weight'));
+      await tester.tap(find.text('Lose Weight'));
+      await _flushUi(tester);
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.tap(find.text('Continue'));
+      await _flushUi(tester);
+
+      expect(find.byType(YourProfileScreen), findsOneWidget);
+      expect(find.text('STEP 2 OF 5'), findsOneWidget);
+      await tester.ensureVisible(find.text('Skip profile details'));
+      await tester.pump();
+      await tester.tap(find.text('Skip profile details'));
+      await _flushUi(tester);
+
+      expect(find.byType(FoodPreferencesScreen), findsOneWidget);
+      expect(find.text('STEP 3 OF 5'), findsOneWidget);
+      await tester.ensureVisible(find.text('Continue').last);
+      await tester.tap(find.text('Continue').last);
+      await _flushUi(tester);
+
+      expect(find.byType(AllergiesScreen), findsOneWidget);
+      expect(find.text('STEP 4 OF 5'), findsOneWidget);
+      await tester.ensureVisible(find.text('Continue to daily targets'));
+      await tester.tap(find.text('Continue to daily targets'));
+      await _flushUi(tester);
+
+      expect(find.byType(DailyTargetsScreen), findsOneWidget);
+      expect(find.text('STEP 5 OF 5'), findsOneWidget);
+      await tester.ensureVisible(find.text('Save & go to Home'));
+      await tester.tap(find.text('Save & go to Home'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1300));
+      await _flushUi(tester);
+      await tester.pump(const Duration(seconds: 3));
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Home -> AddFoodEntry -> MealSavedSheet -> FoodDiary flow works',
+    (tester) async {
+      await _launchRoute(tester, '/home');
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+      await tester.ensureVisible(find.text('+  Log food manually'));
+      await tester.tap(find.text('+  Log food manually'));
+      await _flushUi(tester);
+
+      expect(find.byType(AddFoodEntryScreen), findsOneWidget);
+      expect(find.text('Food DB'), findsOneWidget);
+      expect(find.textContaining('Favorites'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Save entry to diary'));
+      await tester.tap(find.text('Save entry to diary'));
+      await _flushUi(tester);
+
+      expect(find.text('Open Food Diary'), findsOneWidget);
+      await tester.tap(find.text('Open Food Diary'));
+      await _flushUi(tester);
+
+      expect(find.byType(FoodDiaryScreen), findsOneWidget);
+      expect(find.text('Food diary'), findsOneWidget);
+      expect(find.text('Breakfast'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Weekly Meal Plan, Discover category chips & AI Conversation flow',
+    (tester) async {
+      await _launchRoute(tester, '/meal-plan');
+
+      expect(find.byType(MealPlanScreen), findsOneWidget);
+      await tester.tap(find.text('Weekly Meal Plan'));
+      await _flushUi(tester);
+
+      expect(find.byType(WeeklyMealPlanScreen), findsOneWidget);
+      await tester.tap(find.text('Generate AI plan for week'));
+      await _flushUi(tester);
+
+      expect(find.byType(AiPlanGenerateScreen), findsOneWidget);
+      final sevenChip = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, '7 days'),
+      );
+      expect(sevenChip.selected, isTrue);
+
+      AppRouter.router.go('/discover');
+      await _flushUi(tester);
+      expect(find.byType(DiscoverScreen), findsOneWidget);
+
+      await tester.tap(find.text('High Protein'));
+      await _flushUi(tester);
+      await tester.tap(find.text('All'));
+      await _flushUi(tester);
+
+      await tester.drag(find.byType(DiscoverScreen), const Offset(0, -450));
+      await _flushUi(tester);
+      await tester.drag(find.byType(DiscoverScreen), const Offset(0, -450));
+      await _flushUi(tester);
+      await tester.tap(find.text('Chat with AI'));
+      await _flushUi(tester);
+
+      expect(find.byType(AiConversationScreen), findsOneWidget);
+      await tester.tap(find.text("What's for dinner?"));
+      await _flushUi(tester);
+      await _flushUi(tester);
+
+      await tester.drag(
+        find.descendant(
+          of: find.byType(AiConversationScreen),
+          matching: find.byType(ListView),
+        ),
+        const Offset(0, -550),
+      );
+      await _flushUi(tester);
+      expect(find.text('View recipe'), findsWidgets);
+      await tester.tap(find.text('View recipe').first);
+      await _flushUi(tester);
+
+      expect(find.byType(RecipeDetailsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Profile & Settings suite navigation, preferences, notifications, privacy export & sign-out dialog',
+    (tester) async {
+      await _launchRoute(tester, '/profile');
+
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(find.text('Goals & Dietary Preferences'), findsOneWidget);
+      expect(find.text('Notifications Settings'), findsOneWidget);
+      expect(find.text('Privacy & Data Management'), findsOneWidget);
+      expect(find.text('Sign out'), findsOneWidget);
+
+      await tester.tap(find.text('Goals & Dietary Preferences'));
+      await _flushUi(tester);
+      expect(find.byType(GoalsPreferencesScreen), findsOneWidget);
+      await tester.ensureVisible(find.text('Save changes'));
+      await tester.tap(find.text('Save changes'));
+      await _flushUi(tester);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.byType(ProfileScreen), findsOneWidget);
+
+      await tester.tap(find.text('Notifications Settings'));
+      await _flushUi(tester);
+      expect(find.byType(NotificationsSettingsScreen), findsOneWidget);
+      await tester.ensureVisible(find.text('Save changes'));
+      await tester.tap(find.text('Save changes'));
+      await _flushUi(tester);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.byType(ProfileScreen), findsOneWidget);
+
+      await tester.tap(find.text('Privacy & Data Management'));
+      await _flushUi(tester);
+      expect(find.byType(PrivacyDataScreen), findsOneWidget);
+      expect(find.text('Open food diary'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Request data export'));
+      await tester.tap(find.text('Request data export'));
+      await _flushUi(tester);
+      expect(find.text('Your NutriVision export'), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await _flushUi(tester);
+
+      await tester.ensureVisible(find.text('Clear food & water logs'));
+      await tester.tap(find.text('Clear food & water logs'));
+      await _flushUi(tester);
+      expect(find.text('Confirm log deletion'), findsOneWidget);
+
+      AppRouter.router.go('/profile');
+      await _flushUi(tester);
+      await tester.ensureVisible(find.text('Sign out'));
+      await tester.tap(find.text('Sign out'));
+      await _flushUi(tester);
+
+      expect(
+        find.textContaining('You can sign back in anytime'),
+        findsOneWidget,
+      );
+      expect(find.text('Cancel'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await _flushUi(tester);
+    },
+  );
+
+  testWidgets(
+    'Analyzing meal routes to MealDetailsScreen first and saves to diary',
+    (tester) async {
+      _setPhoneViewport(tester);
+      SharedPreferences.setMockInitialValues({});
+      AppRouter.router.go('/meals/analyzing');
+
+      await tester.pumpWidget(const NutriVisionApp());
+      await _flushUi(tester);
+
+      expect(find.byType(AnalyzingMealScreen), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Continue to review'));
+      await tester.tap(find.text('Continue to review'));
+      await _flushUi(tester);
+
+      expect(find.byType(MealDetailsScreen), findsOneWidget);
+      expect(find.text('AI DETECTED'), findsOneWidget);
+      expect(find.text('Add to diary'), findsOneWidget);
+      expect(find.text('Edit meal'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Add to diary'));
+      await tester.tap(find.text('Add to diary'));
+      await _flushUi(tester);
+
+      expect(find.text('Meal logged'), findsOneWidget);
+      expect(find.text('Open Food Diary'), findsOneWidget);
+    },
+  );
+}

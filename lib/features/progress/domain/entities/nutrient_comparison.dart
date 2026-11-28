@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 /// Time horizon options for nutrition progress and insights.
 enum ProgressRange { today, last7Days, last30Days }
 
@@ -5,7 +7,7 @@ extension ProgressRangeX on ProgressRange {
   String get title {
     switch (this) {
       case ProgressRange.today:
-        return 'Today · Oct 14';
+        return 'Today · ${DateFormat('MMM d').format(DateTime.now())}';
       case ProgressRange.last7Days:
         return 'Last 7 days';
       case ProgressRange.last30Days:

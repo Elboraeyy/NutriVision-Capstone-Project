@@ -8,28 +8,23 @@ import '../../../../core/widgets/app_toast.dart';
 import '../bloc/onboarding_bloc.dart';
 import '../widgets/onboarding_widgets.dart';
 
+/// Onboarding Step 4 of 5 matching Figma `NutriVision · Allergies & Restrictions` (`52:11184`).
 class AllergiesScreen extends StatelessWidget {
   const AllergiesScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return OnboardingScaffold(
-      step: 3,
+      step: 4,
+      totalSteps: 5,
       title: 'Allergies',
       subtitle: 'Tell us what to leave out. These aren’t food dislikes.',
       child: BlocListener<OnboardingBloc, OnboardingState>(
         listener: (context, state) {
-          if (state.status == OnboardingStatus.completed) {
+          if (state.status == OnboardingStatus.failure) {
             AppToast.show(
               context,
-              message: 'Your preferences were saved successfully.',
-              type: AppToastType.success,
-            );
-            context.go('/splash?destination=home');
-          } else if (state.status == OnboardingStatus.failure) {
-            AppToast.show(
-              context,
-              message: state.message ?? 'Unable to save onboarding.',
+              message: state.message ?? 'Unable to save restrictions.',
               type: AppToastType.error,
             );
           }
@@ -70,18 +65,23 @@ class AllergiesScreen extends StatelessWidget {
               const OnboardingSafetyNotice(),
               const Spacer(),
               Text(
-                state.profile.noAllergies || state.profile.allergies.isEmpty
+                state.profile.noAllergies
                     ? 'Saved: no food allergies'
-                    : 'Saved: ${state.profile.allergies.first.toLowerCase()} allergy · exclude alcohol',
+                    : state.profile.allergies.isEmpty
+                    ? 'No restrictions selected · tap Continue to review targets'
+                    : 'Saved exclusions: ${state.profile.allergies.join(', ')}',
                 textAlign: TextAlign.center,
                 style: onboardingBodyStyle(context),
               ),
               SizedBox(height: AppResponsive.value(context, 10)),
               AppActionButton(
-                label: 'Save & go to Home',
-                onPressed: () => context.read<OnboardingBloc>().add(
-                  const OnboardingCompleted(),
-                ),
+                label: 'Continue to daily targets',
+                onPressed: () {
+                  context.read<OnboardingBloc>().add(
+                    const OnboardingDraftSaveRequested(),
+                  );
+                  context.pushNamed('daily-targets');
+                },
               ),
               SizedBox(height: AppResponsive.value(context, 12)),
             ],

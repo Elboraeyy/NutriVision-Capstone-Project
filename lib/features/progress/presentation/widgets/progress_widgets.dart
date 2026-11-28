@@ -30,11 +30,14 @@ class ProgressHeader extends StatelessWidget {
 
     return Container(
       width: double.infinity,
+      height:
+          topInset +
+          AppResponsive.value(context, AppResponsive.standardHeaderHeight),
       padding: EdgeInsets.fromLTRB(
         AppResponsive.value(context, 20),
         topInset + AppResponsive.value(context, 14),
         AppResponsive.value(context, 20),
-        AppResponsive.value(context, 42),
+        AppResponsive.value(context, 30),
       ),
       decoration: BoxDecoration(
         color: AppColors.green,

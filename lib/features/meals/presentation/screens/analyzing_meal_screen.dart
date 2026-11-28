@@ -1,37 +1,69 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
+import '../bloc/meals_bloc.dart';
 import '../widgets/analyzing_meal_widgets.dart';
 
 /// Thin route screen shown while an uploaded or captured meal photo is analyzed.
-class AnalyzingMealScreen extends StatelessWidget {
+class AnalyzingMealScreen extends StatefulWidget {
   const AnalyzingMealScreen({super.key, this.onCancel, this.onContinue});
 
   final VoidCallback? onCancel;
   final VoidCallback? onContinue;
 
-  static const double _headerHeight = 165;
+  static const double _headerHeight = AppResponsive.standardHeaderHeight;
+
+  @override
+  State<AnalyzingMealScreen> createState() => _AnalyzingMealScreenState();
+}
+
+class _AnalyzingMealScreenState extends State<AnalyzingMealScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        final bloc = context.read<MealsBloc>();
+        if (bloc.state.draft == null) {
+          bloc.add(const MealScanDraftPrepared());
+        }
+      } catch (_) {
+        // Standalone widget tests without MealsBloc.
+      }
+    });
+  }
+
+  void _handleCancel(BuildContext context) {
+    if (widget.onCancel != null) {
+      widget.onCancel!();
+      return;
+    }
+    try {
+      context.read<MealsBloc>().add(const MealDraftCleared());
+    } catch (_) {}
+    Navigator.maybePop(context);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final handleCancel = onCancel ?? () => Navigator.maybePop(context);
-
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
         header: AnalyzingHeader(
-          headerHeight: _headerHeight,
-          onCancel: handleCancel,
+          headerHeight: AnalyzingMealScreen._headerHeight,
+          onCancel: () => _handleCancel(context),
         ),
         body: _AnalyzingBody(
-          headerHeight: _headerHeight,
-          onContinue: onContinue,
-          onCancel: handleCancel,
+          headerHeight: AnalyzingMealScreen._headerHeight,
+          onContinue: widget.onContinue,
+          onCancel: () => _handleCancel(context),
         ),
       ),
     );
@@ -54,6 +86,17 @@ class _AnalyzingBody extends StatelessWidget {
     final topPadding =
         AppOverlayScaffold.contentTop(context, headerHeight) +
         AppResponsive.value(context, 14);
+    String imageUrl =
+        'https://images.unsplash.com/photo-1547592180-85f173990554'
+        '?auto=format&fit=crop&w=900&q=85';
+    try {
+      final draftUrl = context.select(
+        (MealsBloc bloc) => bloc.state.draft?.imageUrl,
+      );
+      if (draftUrl != null && draftUrl.isNotEmpty) {
+        imageUrl = draftUrl;
+      }
+    } catch (_) {}
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -82,8 +125,7 @@ class _AnalyzingBody extends StatelessWidget {
                 AppResponsive.value(context, 24),
               ),
               child: Image.network(
-                'https://images.unsplash.com/photo-1547592180-85f173990554'
-                '?auto=format&fit=crop&w=900&q=85',
+                imageUrl,
                 width: double.infinity,
                 height: AppResponsive.value(context, 260),
                 fit: BoxFit.cover,
@@ -111,7 +153,10 @@ class _AnalyzingBody extends StatelessWidget {
             child: ElevatedButton(
               onPressed:
                   onContinue ??
-                  () => GoRouter.maybeOf(context)?.pushNamed('meal-review'),
+                  () => GoRouter.maybeOf(context)?.pushNamed(
+                    'meal-details',
+                    queryParameters: const {'mode': 'scan'},
+                  ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.green,
                 foregroundColor: Colors.white,

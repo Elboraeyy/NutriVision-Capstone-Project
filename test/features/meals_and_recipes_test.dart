@@ -50,18 +50,22 @@ Widget _buildRouterTestApp() {
       RepositoryProvider<AuthRepository>(
         create: (_) => InMemoryAuthRepository(),
       ),
-      RepositoryProvider<HomeRepository>(
-        create: (_) => InMemoryHomeRepository(),
+      RepositoryProvider<MealsRepository>(
+        create: (_) => InMemoryMealsRepository(),
       ),
       RepositoryProvider<WaterRepository>(
         create: (_) =>
             WaterRepositoryImpl(SharedPreferencesWaterLocalDataSource()),
       ),
-      RepositoryProvider<MealsRepository>(
-        create: (_) => InMemoryMealsRepository(),
-      ),
       RepositoryProvider<RecommendationsRepository>(
         create: (_) => InMemoryRecommendationsRepository(),
+      ),
+      RepositoryProvider<HomeRepository>(
+        create: (context) => InMemoryHomeRepository(
+          mealsRepository: context.read<MealsRepository>(),
+          waterRepository: context.read<WaterRepository>(),
+          recommendationsRepository: context.read<RecommendationsRepository>(),
+        ),
       ),
     ],
     child: MultiBlocProvider(
@@ -214,15 +218,17 @@ void main() {
     test('RecommendationsRepository searches and saves recipes', () async {
       final repository = InMemoryRecommendationsRepository();
       final all = await repository.getRecommendedRecipes();
-      expect(all, hasLength(3));
+      expect(all, hasLength(6));
 
       final salmonOnly = await repository.searchRecipes(query: 'salmon');
       expect(salmonOnly, hasLength(1));
       expect(salmonOnly.first.title, 'Lemon salmon & couscous');
 
       final under400 = await repository.searchRecipes(maxCalories: 400);
-      expect(under400, hasLength(1));
-      expect(under400.first.id, 'sample-roasted-chickpea-crunch');
+      expect(
+        under400.any((r) => r.id == 'sample-roasted-chickpea-crunch'),
+        isTrue,
+      );
 
       await repository.toggleSaveRecipe('sample-lemon-salmon-couscous');
       final saved = await repository.getSavedRecipes();
@@ -310,17 +316,31 @@ void main() {
       await tester.ensureVisible(find.text('Confirm & save'));
       await tester.tap(find.text('Confirm & save'));
       await tester.pump();
-      expect(find.text('Meal saving will be connected soon.'), findsOneWidget);
+      expect(find.text('Confirmed draft preview.'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
     });
 
     testWidgets(
-      'MealDetailsScreen renders safely without crashing on missing asset',
+      'MealDetailsScreen renders safely and supports delete with MealsBloc',
       (tester) async {
         _setPhoneViewport(tester);
+        final repo = InMemoryMealsRepository();
+        final bloc = MealsBloc(
+          getRecentMeals: GetRecentMeals(repo),
+          saveMeal: SaveMeal(repo),
+          deleteMeal: DeleteMeal(repo),
+          mealsRepository: repo,
+        )..add(const MealsStarted());
+        addTearDown(bloc.close);
 
         await tester.pumpWidget(
-          MaterialApp(theme: AppTheme.light, home: const MealDetailsScreen()),
+          MaterialApp(
+            theme: AppTheme.light,
+            home: BlocProvider<MealsBloc>.value(
+              value: bloc,
+              child: const MealDetailsScreen(),
+            ),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -333,34 +353,34 @@ void main() {
 
         expect(find.text('Delete meal?'), findsOneWidget);
         await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+        expect(await repo.getRecentMeals(), isEmpty);
+      },
+    );
+
+    testWidgets(
+      'RecipeDetailsScreen renders and shows guidance when standalone',
+      (tester) async {
+        _setPhoneViewport(tester);
+
+        await tester.pumpWidget(
+          MaterialApp(theme: AppTheme.light, home: const RecipeDetailsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Recipe details'), findsOneWidget);
+        expect(find.text('Lemon salmon & couscous'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Add to Meal Plan'));
+        await tester.tap(find.text('Add to Meal Plan'));
         await tester.pump();
         expect(
-          find.text('Meal deletion will be connected soon.'),
+          find.text('Open Meal Plan from home to schedule recipes.'),
           findsOneWidget,
         );
         await tester.pump(const Duration(seconds: 3));
       },
     );
-
-    testWidgets('RecipeDetailsScreen renders and shows AppToast on add', (
-      tester,
-    ) async {
-      _setPhoneViewport(tester);
-
-      await tester.pumpWidget(
-        MaterialApp(theme: AppTheme.light, home: const RecipeDetailsScreen()),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Recipe details'), findsOneWidget);
-      expect(find.text('Lemon salmon & couscous'), findsOneWidget);
-
-      await tester.ensureVisible(find.text('Add to Meal Plan'));
-      await tester.tap(find.text('Add to Meal Plan'));
-      await tester.pump();
-      expect(find.text('Meal plan feature coming soon!'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 3));
-    });
   });
 
   testWidgets('HomeScreen navigates to integrated meal and recipe routes', (
@@ -385,6 +405,13 @@ void main() {
 
     await tester.ensureVisible(find.text('Continue to review'));
     await tester.tap(find.text('Continue to review'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MealDetailsScreen), findsOneWidget);
+    expect(find.text('Add to diary'), findsOneWidget);
+    expect(find.text('Edit meal'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Edit meal'));
+    await tester.tap(find.text('Edit meal'));
     await tester.pumpAndSettle();
     expect(find.byType(MealScreen), findsOneWidget);
 

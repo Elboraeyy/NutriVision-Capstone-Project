@@ -1,7 +1,8 @@
 import 'recipe_ingredient.dart';
 import 'recipe_step.dart';
 
-/// Business entity representing a culinary recipe with macro breakdowns and steps.
+/// Business entity representing a culinary recipe with macro breakdowns,
+/// cooking steps, dietary tags, and allergen metadata.
 class Recipe {
   const Recipe({
     required this.id,
@@ -23,6 +24,9 @@ class Recipe {
     this.isFeatured = false,
     this.isSaved = false,
     this.categories = const ['High Protein', 'Easy'],
+    this.allergens = const {},
+    this.dietaryTags = const {},
+    this.mealTypes = const {'Lunch', 'Dinner'},
   });
 
   final String id;
@@ -44,6 +48,43 @@ class Recipe {
   final bool isFeatured;
   final bool isSaved;
   final List<String> categories;
+  final Set<String> allergens;
+  final Set<String> dietaryTags;
+  final Set<String> mealTypes;
+
+  int get proteinGrams => _parseGrams(protein);
+  int get carbsGrams => _parseGrams(carbs);
+  int get fatGrams => _parseGrams(fat);
+
+  static int _parseGrams(String value) {
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(digits) ?? 0;
+  }
+
+  /// Returns true when the recipe contains none of [userAllergies].
+  bool isSafeFor(Set<String> userAllergies) {
+    if (userAllergies.isEmpty || allergens.isEmpty) return true;
+    final lowerUser = userAllergies.map((e) => e.toLowerCase()).toSet();
+    return !allergens.any((a) => lowerUser.contains(a.toLowerCase()));
+  }
+
+  /// Returns true when the recipe satisfies the user's primary dietary pattern.
+  bool matchesDiet(Set<String> userDiets) {
+    if (userDiets.isEmpty || userDiets.contains('No preference')) return true;
+    if (userDiets.contains('Vegan')) {
+      return dietaryTags.contains('vegan');
+    }
+    if (userDiets.contains('Vegetarian')) {
+      return dietaryTags.contains('vegetarian') ||
+          dietaryTags.contains('vegan');
+    }
+    if (userDiets.contains('Pescatarian')) {
+      return dietaryTags.contains('pescatarian') ||
+          dietaryTags.contains('vegetarian') ||
+          dietaryTags.contains('vegan');
+    }
+    return true;
+  }
 
   Recipe copyWith({
     String? id,
@@ -65,6 +106,9 @@ class Recipe {
     bool? isFeatured,
     bool? isSaved,
     List<String>? categories,
+    Set<String>? allergens,
+    Set<String>? dietaryTags,
+    Set<String>? mealTypes,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -86,6 +130,9 @@ class Recipe {
       isFeatured: isFeatured ?? this.isFeatured,
       isSaved: isSaved ?? this.isSaved,
       categories: categories ?? this.categories,
+      allergens: allergens ?? this.allergens,
+      dietaryTags: dietaryTags ?? this.dietaryTags,
+      mealTypes: mealTypes ?? this.mealTypes,
     );
   }
 }

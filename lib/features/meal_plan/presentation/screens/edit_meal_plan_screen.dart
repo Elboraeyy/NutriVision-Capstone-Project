@@ -34,14 +34,17 @@ class EditMealPlanScreen extends StatelessWidget {
       },
       builder: (context, state) {
         final plan = state.activePlan;
-        final headerHeight = AppOverlayScaffold.contentTop(context, 120);
+        final headerHeight = AppOverlayScaffold.contentTop(
+          context,
+          AppResponsive.standardHeaderHeight,
+        );
         final overlap = AppResponsive.value(context, 30);
 
         return AppOverlayScaffold(
           header: MealSubHeader(
             title: 'A good day ahead.',
             subtitle: plan != null
-                ? '${plan.formattedDate} · 4 planned meals'
+                ? '${plan.formattedDate} · ${plan.meals.length} planned ${plan.meals.length == 1 ? 'meal' : 'meals'}'
                 : 'Editing your daily plan',
             onBack: () => context.pop(),
           ),
@@ -109,7 +112,13 @@ class EditMealPlanScreen extends StatelessWidget {
                             );
                           },
                           onReplaceFromDiscover: () {
-                            context.pushNamed('recipe-search');
+                            context.pushNamed(
+                              'recipe-search',
+                              queryParameters: {
+                                'replaceMealId': meal.id,
+                                'isDraft': 'false',
+                              },
+                            );
                           },
                         );
                       }),
@@ -117,6 +126,9 @@ class EditMealPlanScreen extends StatelessWidget {
                       AppActionButton(
                         label: 'Save plan changes',
                         onPressed: () {
+                          context.read<MealPlanBloc>().add(
+                            MealPlanApproved(plan),
+                          );
                           AppToast.show(
                             context,
                             message: 'Meal plan updated successfully!',

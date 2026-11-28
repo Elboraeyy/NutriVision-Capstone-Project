@@ -59,7 +59,7 @@ class GoalScreen extends StatelessWidget {
                     );
                     return;
                   }
-                  context.pushNamed('food-preferences');
+                  context.pushNamed('onboarding-profile');
                 },
               ),
               SizedBox(height: AppResponsive.value(context, 12)),
