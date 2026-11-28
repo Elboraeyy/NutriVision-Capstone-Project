@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../domain/entities/daily_meal_plan.dart';
 import '../../domain/entities/plan_nutrition.dart';
+import '../../domain/entities/planned_meal.dart';
+import '../../domain/repositories/meal_plan_repository.dart';
+import '../../domain/usecases/add_meal_to_plan.dart';
 import '../../domain/usecases/approve_meal_plan.dart';
 import '../../domain/usecases/cycle_alternative_meal.dart';
 import '../../domain/usecases/generate_ai_meal_plan.dart';
@@ -11,6 +17,10 @@ import 'meal_plan_state.dart';
 export 'meal_plan_event.dart';
 export 'meal_plan_state.dart';
 
+class _MealPlanExternalReloadRequested extends MealPlanEvent {
+  const _MealPlanExternalReloadRequested();
+}
+
 /// Bloc managing daily meal plans, AI draft generation, meal cycling, and plan approval.
 class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
   MealPlanBloc({
@@ -18,19 +28,34 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
     required this.generateAiMealPlan,
     required this.cycleAlternativeMeal,
     required this.approveMealPlan,
-  }) : super(MealPlanState(selectedDate: DateTime.now())) {
+    this.addMealToPlan,
+    MealPlanRepository? repository,
+  }) : _repository = repository,
+       super(MealPlanState(selectedDate: DateTime.now())) {
     on<MealPlanStarted>(_onStarted);
     on<MealPlanDateChanged>(_onDateChanged);
     on<MealPlanAiGenerationRequested>(_onAiGenerationRequested);
     on<MealPlanAlternativeCycled>(_onAlternativeCycled);
     on<MealPlanMealReplaced>(_onMealReplaced);
+    on<MealPlanMealAdded>(_onMealAdded);
+    on<MealPlanWeekRequested>(_onWeekRequested);
     on<MealPlanApproved>(_onApproved);
+    on<_MealPlanExternalReloadRequested>(_onExternalReload);
+
+    _changesSub = _repository?.changes.listen((_) {
+      if (!isClosed) {
+        add(const _MealPlanExternalReloadRequested());
+      }
+    });
   }
 
   final GetMealPlan getMealPlan;
   final GenerateAiMealPlan generateAiMealPlan;
   final CycleAlternativeMeal cycleAlternativeMeal;
   final ApproveMealPlan approveMealPlan;
+  final AddMealToPlan? addMealToPlan;
+  final MealPlanRepository? _repository;
+  StreamSubscription<void>? _changesSub;
 
   Future<void> _onStarted(
     MealPlanStarted event,
@@ -42,6 +67,7 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
     );
 
     try {
+      await _repository?.initialize();
       final plan = await getMealPlan(targetDate);
       emit(state.copyWith(status: MealPlanStatus.success, activePlan: plan));
     } catch (e) {
@@ -52,6 +78,25 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
         ),
       );
     }
+  }
+
+  Future<void> _onExternalReload(
+    _MealPlanExternalReloadRequested event,
+    Emitter<MealPlanState> emit,
+  ) async {
+    try {
+      final plan = await getMealPlan(state.selectedDate);
+      final weekMap = state.activeWeekStart != null
+          ? await _loadWeekMap(state.activeWeekStart!)
+          : state.weekPlans;
+      emit(
+        state.copyWith(
+          status: MealPlanStatus.success,
+          activePlan: plan,
+          weekPlans: weekMap,
+        ),
+      );
+    } catch (_) {}
   }
 
   Future<void> _onDateChanged(
@@ -120,9 +165,9 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
 
       if (event.isForDraft && state.draftPlan != null) {
         final currentDraft = state.draftPlan!;
-        final updatedMeals = currentDraft.meals.map((m) {
-          return m.id == event.mealId ? newMeal : m;
-        }).toList();
+        final updatedMeals = currentDraft.meals
+            .map((m) => m.id == event.mealId ? newMeal : m)
+            .toList(growable: false);
 
         final recalculatedNutrition = _recalculateNutrition(
           updatedMeals,
@@ -142,14 +187,16 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
         );
       } else if (state.activePlan != null) {
         final currentActive = state.activePlan!;
-        final updatedMeals = currentActive.meals.map((m) {
-          return m.id == event.mealId ? newMeal : m;
-        }).toList();
+        final updatedMeals = currentActive.meals
+            .map((m) => m.id == event.mealId ? newMeal : m)
+            .toList(growable: false);
 
         final recalculatedNutrition = _recalculateNutrition(
           updatedMeals,
           currentActive.nutrition,
         );
+
+        await _repository?.replaceMeal(event.mealId, newMeal);
 
         emit(
           state.copyWith(
@@ -182,9 +229,9 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
   ) async {
     if (event.isForDraft && state.draftPlan != null) {
       final currentDraft = state.draftPlan!;
-      final updatedMeals = currentDraft.meals.map((m) {
-        return m.id == event.mealId ? event.newMeal : m;
-      }).toList();
+      final updatedMeals = currentDraft.meals
+          .map((m) => m.id == event.mealId ? event.newMeal : m)
+          .toList(growable: false);
 
       final nutrition = _recalculateNutrition(
         updatedMeals,
@@ -202,14 +249,16 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
       );
     } else if (state.activePlan != null) {
       final currentActive = state.activePlan!;
-      final updatedMeals = currentActive.meals.map((m) {
-        return m.id == event.mealId ? event.newMeal : m;
-      }).toList();
+      final updatedMeals = currentActive.meals
+          .map((m) => m.id == event.mealId ? event.newMeal : m)
+          .toList(growable: false);
 
       final nutrition = _recalculateNutrition(
         updatedMeals,
         currentActive.nutrition,
       );
+
+      await _repository?.replaceMeal(event.mealId, event.newMeal);
 
       emit(
         state.copyWith(
@@ -223,6 +272,82 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
     }
   }
 
+  Future<void> _onMealAdded(
+    MealPlanMealAdded event,
+    Emitter<MealPlanState> emit,
+  ) async {
+    try {
+      if (addMealToPlan != null) {
+        await addMealToPlan!(event.date, event.meal);
+      } else {
+        await _repository?.addMealToDate(event.date, event.meal);
+      }
+      final updated = await getMealPlan(state.selectedDate);
+      final weekMap = state.activeWeekStart != null
+          ? await _loadWeekMap(state.activeWeekStart!)
+          : state.weekPlans;
+      emit(
+        state.copyWith(
+          status: MealPlanStatus.success,
+          activePlan: updated,
+          weekPlans: weekMap,
+          feedbackMessage: 'Added ${event.meal.title} to your plan!',
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          status: MealPlanStatus.failure,
+          errorMessage: 'Failed to add meal to plan: $e',
+        ),
+      );
+    }
+  }
+
+  Future<void> _onWeekRequested(
+    MealPlanWeekRequested event,
+    Emitter<MealPlanState> emit,
+  ) async {
+    final normalizedStart = DateTime(
+      event.weekStart.year,
+      event.weekStart.month,
+      event.weekStart.day,
+    );
+    emit(state.copyWith(isLoadingWeek: true, activeWeekStart: normalizedStart));
+    try {
+      await _repository?.initialize();
+      final map = await _loadWeekMap(normalizedStart);
+      emit(
+        state.copyWith(
+          isLoadingWeek: false,
+          weekPlans: map,
+          activeWeekStart: normalizedStart,
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          isLoadingWeek: false,
+          errorMessage: 'Failed to load weekly plan: $e',
+        ),
+      );
+    }
+  }
+
+  Future<Map<String, DailyMealPlan>> _loadWeekMap(DateTime weekStart) async {
+    final days = List<DateTime>.generate(
+      7,
+      (i) => weekStart.add(Duration(days: i)),
+      growable: false,
+    );
+    final loaded = await Future.wait(days.map((d) => getMealPlan(d)));
+    final map = <String, DailyMealPlan>{};
+    for (var i = 0; i < days.length; i++) {
+      map[MealPlanState.dateKey(days[i])] = loaded[i];
+    }
+    return map;
+  }
+
   Future<void> _onApproved(
     MealPlanApproved event,
     Emitter<MealPlanState> emit,
@@ -230,12 +355,15 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
     emit(state.copyWith(status: MealPlanStatus.loading));
     try {
       await approveMealPlan(event.plan);
+      final refreshed = await getMealPlan(state.selectedDate);
+      final weekMap = state.activeWeekStart != null
+          ? await _loadWeekMap(state.activeWeekStart!)
+          : state.weekPlans;
       emit(
         state.copyWith(
           status: MealPlanStatus.success,
-          activePlan: event.plan.copyWith(
-            statusNote: '4 planned meals · Approved',
-          ),
+          activePlan: refreshed,
+          weekPlans: weekMap,
           clearDraft: true,
           feedbackMessage: 'Plan approved and saved to your schedule!',
         ),
@@ -251,30 +379,21 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
   }
 
   PlanNutrition _recalculateNutrition(
-    List<dynamic> meals,
+    List<PlannedMeal> meals,
     PlanNutrition current,
   ) {
-    var totalCal = 0;
-    var totalP = 0;
-    var totalC = 0;
-    var totalF = 0;
-
-    for (final m in meals) {
-      totalCal += (m.calories as int);
-      totalP += int.tryParse(m.protein.replaceAll('g', '')) ?? 0;
-      totalC += int.tryParse(m.carbs.replaceAll('g', '')) ?? 0;
-      totalF += int.tryParse(m.fat.replaceAll('g', '')) ?? 0;
-    }
-
-    return PlanNutrition(
-      calories: totalCal,
+    return PlanNutrition.fromMeals(
+      meals,
       targetCalories: current.targetCalories,
-      proteinGrams: totalP,
       targetProteinGrams: current.targetProteinGrams,
-      carbsGrams: totalC,
       targetCarbsGrams: current.targetCarbsGrams,
-      fatGrams: totalF,
       targetFatGrams: current.targetFatGrams,
     );
+  }
+
+  @override
+  Future<void> close() {
+    _changesSub?.cancel();
+    return super.close();
   }
 }

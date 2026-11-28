@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../domain/entities/nutrition_targets.dart';
 import '../../domain/entities/onboarding_profile.dart';
+import '../../domain/repositories/onboarding_repository.dart';
 import '../../domain/usecases/complete_onboarding.dart';
 import '../../domain/usecases/save_onboarding_draft.dart';
 
@@ -16,6 +20,8 @@ class OnboardingState {
   final OnboardingProfile profile;
   final OnboardingStatus status;
   final String? message;
+
+  NutritionTargets get targets => profile.effectiveTargets;
 
   OnboardingState copyWith({
     OnboardingProfile? profile,
@@ -34,10 +40,36 @@ abstract class OnboardingEvent {
   const OnboardingEvent();
 }
 
+class OnboardingStarted extends OnboardingEvent {
+  const OnboardingStarted();
+}
+
 class GoalSelected extends OnboardingEvent {
   const GoalSelected(this.goal);
 
   final String goal;
+}
+
+class ProfileMetricsUpdated extends OnboardingEvent {
+  const ProfileMetricsUpdated({
+    this.age,
+    this.heightCm,
+    this.weightKg,
+    this.gender,
+    this.activityLevel,
+  });
+
+  final int? age;
+  final double? heightCm;
+  final double? weightKg;
+  final String? gender;
+  final String? activityLevel;
+}
+
+class CustomTargetsUpdated extends OnboardingEvent {
+  const CustomTargetsUpdated(this.targets);
+
+  final NutritionTargets? targets;
 }
 
 class DietaryPreferenceToggled extends OnboardingEvent {
@@ -70,30 +102,104 @@ class OnboardingCompleted extends OnboardingEvent {
   const OnboardingCompleted();
 }
 
+/// Replaces the current profile atomically and persists the draft.
+class OnboardingProfileUpdated extends OnboardingEvent {
+  const OnboardingProfileUpdated(this.profile);
+
+  final OnboardingProfile profile;
+}
+
+class _OnboardingExternalProfileSynced extends OnboardingEvent {
+  const _OnboardingExternalProfileSynced(this.profile);
+
+  final OnboardingProfile profile;
+}
+
 class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   OnboardingBloc({
     required OnboardingProfile initialProfile,
     required SaveOnboardingDraft saveDraft,
     required CompleteOnboarding complete,
+    OnboardingRepository? repository,
   }) : _saveDraft = saveDraft,
        _complete = complete,
+       _repository = repository,
        super(OnboardingState(profile: initialProfile)) {
+    on<OnboardingStarted>(_onStarted);
     on<GoalSelected>(_onGoalSelected);
+    on<ProfileMetricsUpdated>(_onProfileMetricsUpdated);
+    on<CustomTargetsUpdated>(_onCustomTargetsUpdated);
     on<DietaryPreferenceToggled>(_onDietaryPreferenceToggled);
     on<FavoriteFoodToggled>(_onFavoriteFoodToggled);
     on<AllergyToggled>(_onAllergyToggled);
     on<OnboardingReset>(_onReset);
     on<OnboardingDraftSaveRequested>(_onSaveDraft);
     on<OnboardingCompleted>(_onComplete);
+    on<OnboardingProfileUpdated>(_onProfileUpdated);
+    on<_OnboardingExternalProfileSynced>(_onExternalSync);
+
+    _profileSub = _repository?.profileChanges.listen((profile) {
+      if (!isClosed) {
+        add(_OnboardingExternalProfileSynced(profile));
+      }
+    });
   }
 
   final SaveOnboardingDraft _saveDraft;
   final CompleteOnboarding _complete;
+  final OnboardingRepository? _repository;
+  StreamSubscription<OnboardingProfile>? _profileSub;
+
+  Future<void> _onStarted(
+    OnboardingStarted event,
+    Emitter<OnboardingState> emit,
+  ) async {
+    if (_repository != null) {
+      await _repository.initialize();
+      emit(state.copyWith(profile: _repository.draft));
+    }
+  }
+
+  void _onExternalSync(
+    _OnboardingExternalProfileSynced event,
+    Emitter<OnboardingState> emit,
+  ) {
+    emit(state.copyWith(profile: event.profile));
+  }
 
   Future<void> _onGoalSelected(
     GoalSelected event,
     Emitter<OnboardingState> emit,
-  ) => _update(state.profile.copyWith(goal: event.goal), emit);
+  ) => _update(
+    state.profile.copyWith(goal: event.goal, clearCustomTargets: true),
+    emit,
+  );
+
+  Future<void> _onProfileMetricsUpdated(
+    ProfileMetricsUpdated event,
+    Emitter<OnboardingState> emit,
+  ) => _update(
+    state.profile.copyWith(
+      age: event.age,
+      heightCm: event.heightCm,
+      weightKg: event.weightKg,
+      gender: event.gender,
+      activityLevel: event.activityLevel,
+      clearCustomTargets: true,
+    ),
+    emit,
+  );
+
+  Future<void> _onCustomTargetsUpdated(
+    CustomTargetsUpdated event,
+    Emitter<OnboardingState> emit,
+  ) => _update(
+    state.profile.copyWith(
+      customTargets: event.targets,
+      clearCustomTargets: event.targets == null,
+    ),
+    emit,
+  );
 
   Future<void> _onDietaryPreferenceToggled(
     DietaryPreferenceToggled event,
@@ -145,7 +251,11 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   ) async {
     const profile = OnboardingProfile();
     emit(const OnboardingState());
-    await _saveDraft(profile);
+    if (_repository != null) {
+      await _repository.reset();
+    } else {
+      await _saveDraft(profile);
+    }
   }
 
   Future<void> _onSaveDraft(
@@ -172,8 +282,15 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   ) async {
     emit(state.copyWith(status: OnboardingStatus.saving, message: null));
     try {
-      await _complete(state.profile);
-      emit(state.copyWith(status: OnboardingStatus.completed, message: null));
+      final completedProfile = state.profile.copyWith(isCompleted: true);
+      await _complete(completedProfile);
+      emit(
+        state.copyWith(
+          profile: completedProfile,
+          status: OnboardingStatus.completed,
+          message: null,
+        ),
+      );
     } catch (error) {
       emit(
         state.copyWith(
@@ -183,6 +300,11 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       );
     }
   }
+
+  Future<void> _onProfileUpdated(
+    OnboardingProfileUpdated event,
+    Emitter<OnboardingState> emit,
+  ) => _update(event.profile, emit);
 
   Future<void> _update(
     OnboardingProfile profile,
@@ -199,5 +321,11 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
         ),
       );
     }
+  }
+
+  @override
+  Future<void> close() {
+    _profileSub?.cancel();
+    return super.close();
   }
 }

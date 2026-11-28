@@ -14,7 +14,8 @@ class AppGreenHeader extends StatelessWidget {
     required this.subtitle,
     this.eyebrow,
     this.onBack,
-    this.height = 175,
+    this.backLabel = 'Back',
+    this.height = AppResponsive.standardHeaderHeight,
     this.cornerRadius = 52,
   });
 
@@ -22,6 +23,7 @@ class AppGreenHeader extends StatelessWidget {
   final String subtitle;
   final String? eyebrow;
   final VoidCallback? onBack;
+  final String backLabel;
   final double height;
   final double cornerRadius;
 
@@ -70,7 +72,7 @@ class AppGreenHeader extends StatelessWidget {
                         ),
                         SizedBox(width: AppResponsive.value(context, 6)),
                         Text(
-                          'Back',
+                          backLabel,
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: AppResponsive.font(context, 13),
@@ -85,7 +87,10 @@ class AppGreenHeader extends StatelessWidget {
             ),
           Positioned.fill(
             top: topInset,
-            child: Center(
+            left: 0,
+            right: 0,
+            child: Align(
+              alignment: Alignment.center,
               child: Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: AppResponsive.value(context, 22),

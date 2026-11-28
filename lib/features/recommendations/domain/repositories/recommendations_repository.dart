@@ -2,6 +2,8 @@ import '../entities/recipe.dart';
 
 /// Abstract repository contract for fetching recipes and recommendations.
 abstract class RecommendationsRepository {
+  Stream<void> get changes;
+  Future<void> initialize();
   Future<List<Recipe>> getRecommendedRecipes();
   Future<Recipe?> getRecipeById(String id);
   Future<List<Recipe>> searchRecipes({

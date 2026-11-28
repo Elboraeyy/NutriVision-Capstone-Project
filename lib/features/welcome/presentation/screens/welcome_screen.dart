@@ -81,7 +81,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             child: const AppGreenHeader(
               title: 'NutriVision',
               subtitle: 'A little clarity. Every day.',
-              height: 175,
+              height: AppResponsive.standardHeaderHeight,
               cornerRadius: 70,
             ),
           ),
@@ -102,7 +102,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   SliverPadding(
                     padding: EdgeInsets.only(
                       top:
-                          AppOverlayScaffold.contentTop(context, 175) +
+                          AppOverlayScaffold.contentTop(
+                            context,
+                            AppResponsive.standardHeaderHeight,
+                          ) +
                           AppResponsive.value(context, 18),
                     ),
                     sliver: SliverFillRemaining(

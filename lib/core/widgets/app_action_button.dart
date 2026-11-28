@@ -30,13 +30,18 @@ class AppActionButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: AppResponsive.font(context, 16),
-                fontWeight: FontWeight.w800,
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppResponsive.font(context, 16),
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
+            SizedBox(width: AppResponsive.value(context, 8)),
             DecoratedBox(
               decoration: const BoxDecoration(
                 color: AppColors.lime,

@@ -1,6 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../nutrition/data/repositories/in_memory_nutrition_repository.dart';
+import '../../../nutrition/domain/entities/food_nutrition_item.dart';
+import '../../../nutrition/domain/repositories/nutrition_repository.dart';
+import '../../../onboarding/domain/repositories/onboarding_repository.dart';
 import '../../domain/entities/logged_meal.dart';
+import '../../domain/entities/meal_draft.dart';
+import '../../domain/entities/meal_food_item.dart';
+import '../../domain/entities/meal_nutrition.dart';
+import '../../domain/repositories/meals_repository.dart';
 import '../../domain/usecases/delete_meal.dart';
 import '../../domain/usecases/get_recent_meals.dart';
 import '../../domain/usecases/save_meal.dart';
@@ -15,6 +25,69 @@ final class MealsStarted extends MealsEvent {
   const MealsStarted();
 }
 
+final class MealSelected extends MealsEvent {
+  const MealSelected(this.mealId);
+  final String mealId;
+}
+
+final class MealScanDraftPrepared extends MealsEvent {
+  const MealScanDraftPrepared({this.imageUrl, this.sourceLabel});
+  final String? imageUrl;
+  final String? sourceLabel;
+}
+
+final class MealManualDraftStarted extends MealsEvent {
+  const MealManualDraftStarted({this.category, this.loggedAt});
+  final String? category;
+  final DateTime? loggedAt;
+}
+
+final class MealEditDraftStarted extends MealsEvent {
+  const MealEditDraftStarted(this.meal);
+  final LoggedMeal meal;
+}
+
+final class MealDraftMetadataUpdated extends MealsEvent {
+  const MealDraftMetadataUpdated({this.name, this.category, this.loggedAt});
+  final String? name;
+  final String? category;
+  final DateTime? loggedAt;
+}
+
+final class MealDraftFoodAdded extends MealsEvent {
+  const MealDraftFoodAdded(this.item);
+  final MealFoodItem item;
+}
+
+final class MealDraftFoodUpdated extends MealsEvent {
+  const MealDraftFoodUpdated({
+    required this.index,
+    this.name,
+    this.amount,
+    this.unit,
+    this.warning,
+  });
+
+  final int index;
+  final String? name;
+  final String? amount;
+  final String? unit;
+  final bool? warning;
+}
+
+final class MealDraftFoodRemoved extends MealsEvent {
+  const MealDraftFoodRemoved(this.index);
+  final int index;
+}
+
+final class MealDraftCleared extends MealsEvent {
+  const MealDraftCleared();
+}
+
+final class MealDraftConfirmed extends MealsEvent {
+  const MealDraftConfirmed();
+}
+
 final class MealSaveRequested extends MealsEvent {
   const MealSaveRequested(this.meal);
   final LoggedMeal meal;
@@ -25,30 +98,78 @@ final class MealDeleteRequested extends MealsEvent {
   final String id;
 }
 
+final class MealDeleteUndoRequested extends MealsEvent {
+  const MealDeleteUndoRequested();
+}
+
+final class _MealsExternalReloadRequested extends MealsEvent {
+  const _MealsExternalReloadRequested();
+}
+
 class MealsState {
   const MealsState({
     this.status = MealsStatus.initial,
     this.meals = const [],
     this.selectedMeal,
+    this.draft,
+    this.lastSavedMeal,
+    this.lastDeletedMeal,
+    this.saveCounter = 0,
+    this.deleteCounter = 0,
     this.message,
   });
 
   final MealsStatus status;
   final List<LoggedMeal> meals;
   final LoggedMeal? selectedMeal;
+  final MealDraft? draft;
+  final LoggedMeal? lastSavedMeal;
+  final LoggedMeal? lastDeletedMeal;
+  final int saveCounter;
+  final int deleteCounter;
   final String? message;
+
+  List<LoggedMeal> get todayMeals {
+    final now = DateTime.now();
+    return meals
+        .where((meal) {
+          final dt = meal.effectiveLoggedAt;
+          return dt.year == now.year &&
+              dt.month == now.month &&
+              dt.day == now.day;
+        })
+        .toList(growable: false);
+  }
 
   MealsState copyWith({
     MealsStatus? status,
     List<LoggedMeal>? meals,
     LoggedMeal? selectedMeal,
+    bool clearSelectedMeal = false,
+    MealDraft? draft,
+    bool clearDraft = false,
+    LoggedMeal? lastSavedMeal,
+    LoggedMeal? lastDeletedMeal,
+    bool clearLastDeletedMeal = false,
+    int? saveCounter,
+    int? deleteCounter,
     String? message,
+    bool clearMessage = false,
   }) {
     return MealsState(
       status: status ?? this.status,
       meals: meals ?? this.meals,
-      selectedMeal: selectedMeal ?? this.selectedMeal,
-      message: message ?? this.message,
+      selectedMeal: clearSelectedMeal
+          ? null
+          : (selectedMeal ?? this.selectedMeal),
+      draft: clearDraft ? null : (draft ?? this.draft),
+      lastSavedMeal: lastSavedMeal ?? this.lastSavedMeal,
+      lastDeletedMeal: clearLastDeletedMeal
+          ? null
+          : (lastDeletedMeal ?? this.lastDeletedMeal),
+      saveCounter: saveCounter ?? this.saveCounter,
+      deleteCounter: deleteCounter ?? this.deleteCounter,
+      message: clearMessage ? null : (message ?? this.message),
     );
   }
 }
@@ -58,25 +179,56 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     required this.getRecentMeals,
     required this.saveMeal,
     required this.deleteMeal,
-  }) : super(const MealsState()) {
+    MealsRepository? mealsRepository,
+    NutritionRepository? nutritionRepository,
+    OnboardingRepository? onboardingRepository,
+  }) : _mealsRepository = mealsRepository,
+       _nutritionRepository =
+           nutritionRepository ?? InMemoryNutritionRepository(),
+       _onboardingRepository = onboardingRepository,
+       super(const MealsState()) {
     on<MealsStarted>(_onStarted);
+    on<MealSelected>(_onMealSelected);
+    on<MealScanDraftPrepared>(_onScanDraftPrepared);
+    on<MealManualDraftStarted>(_onManualDraftStarted);
+    on<MealEditDraftStarted>(_onEditDraftStarted);
+    on<MealDraftMetadataUpdated>(_onDraftMetadataUpdated);
+    on<MealDraftFoodAdded>(_onDraftFoodAdded);
+    on<MealDraftFoodUpdated>(_onDraftFoodUpdated);
+    on<MealDraftFoodRemoved>(_onDraftFoodRemoved);
+    on<MealDraftCleared>(_onDraftCleared);
+    on<MealDraftConfirmed>(_onDraftConfirmed);
     on<MealSaveRequested>(_onSaveMeal);
     on<MealDeleteRequested>(_onDeleteMeal);
+    on<MealDeleteUndoRequested>(_onUndoDelete);
+    on<_MealsExternalReloadRequested>(_onExternalReload);
+
+    _changesSub = _mealsRepository?.changes.listen((_) {
+      if (!isClosed) {
+        add(const _MealsExternalReloadRequested());
+      }
+    });
   }
 
   final GetRecentMeals getRecentMeals;
   final SaveMeal saveMeal;
   final DeleteMeal deleteMeal;
+  final MealsRepository? _mealsRepository;
+  final NutritionRepository _nutritionRepository;
+  final OnboardingRepository? _onboardingRepository;
+  StreamSubscription<void>? _changesSub;
 
   Future<void> _onStarted(MealsStarted event, Emitter<MealsState> emit) async {
-    emit(state.copyWith(status: MealsStatus.loading));
+    emit(state.copyWith(status: MealsStatus.loading, clearMessage: true));
     try {
+      await _mealsRepository?.initialize();
       final meals = await getRecentMeals();
       emit(
         state.copyWith(
           status: MealsStatus.success,
           meals: meals,
-          selectedMeal: meals.isNotEmpty ? meals.first : null,
+          selectedMeal: _resolveSelectedMeal(meals, state.selectedMeal?.id),
+          clearSelectedMeal: meals.isEmpty,
         ),
       );
     } catch (e) {
@@ -89,18 +241,337 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     }
   }
 
-  Future<void> _onSaveMeal(
-    MealSaveRequested event,
+  Future<void> _onExternalReload(
+    _MealsExternalReloadRequested event,
     Emitter<MealsState> emit,
   ) async {
     try {
-      await saveMeal(event.meal);
       final meals = await getRecentMeals();
       emit(
         state.copyWith(
           status: MealsStatus.success,
           meals: meals,
-          selectedMeal: event.meal,
+          selectedMeal: _resolveSelectedMeal(meals, state.selectedMeal?.id),
+          clearSelectedMeal: meals.isEmpty,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _onMealSelected(
+    MealSelected event,
+    Emitter<MealsState> emit,
+  ) async {
+    final matched = _resolveSelectedMeal(state.meals, event.mealId);
+    if (matched != null) {
+      emit(state.copyWith(selectedMeal: matched));
+      return;
+    }
+    final fromRepo = await _mealsRepository?.getMealById(event.mealId);
+    if (fromRepo != null) {
+      emit(state.copyWith(selectedMeal: fromRepo));
+    }
+  }
+
+  Future<void> _onScanDraftPrepared(
+    MealScanDraftPrepared event,
+    Emitter<MealsState> emit,
+  ) async {
+    final now = DateTime.now();
+    final profile = _onboardingRepository?.draft;
+    final allergies = profile?.activeAllergies ?? const <String>{};
+    final diets = profile?.dietaryPreferences ?? const <String>{};
+    final isPlantBased =
+        diets.contains('Vegan') || diets.contains('Vegetarian');
+
+    final candidateNames = isPlantBased
+        ? ['Firm tofu', 'Cooked quinoa', 'Avocado', 'Mixed vegetables']
+        : ['Grilled chicken', 'Cooked quinoa', 'Avocado', 'Mixed vegetables'];
+
+    final foods = <MealFoodItem>[];
+    for (final foodName in candidateNames) {
+      final ref = await _nutritionRepository.findBestMatch(foodName);
+      if (ref == null) continue;
+      final hasAllergyConflict = ref.allergens.any(
+        (a) => allergies.any((u) => u.toLowerCase() == a.toLowerCase()),
+      );
+      if (hasAllergyConflict) continue;
+      foods.add(
+        _itemFromReference(
+          ref,
+          amount: ref.defaultAmount.toStringAsFixed(0),
+          warning: ref.id == 'avocado',
+        ),
+      );
+    }
+
+    final mealTitle = isPlantBased
+        ? 'Tofu & quinoa power bowl'
+        : 'Chicken & quinoa bowl';
+
+    emit(
+      state.copyWith(
+        draft: MealDraft(
+          name: mealTitle,
+          category: MealDraft.inferCategoryForTime(now),
+          loggedAt: now,
+          imageUrl:
+              event.imageUrl ??
+              'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
+          foods: foods,
+          source: 'scan',
+        ),
+        clearMessage: true,
+      ),
+    );
+  }
+
+  Future<void> _onManualDraftStarted(
+    MealManualDraftStarted event,
+    Emitter<MealsState> emit,
+  ) async {
+    final now = event.loggedAt ?? DateTime.now();
+    final category = event.category ?? MealDraft.inferCategoryForTime(now);
+    emit(
+      state.copyWith(
+        draft: MealDraft(
+          name: '$category meal',
+          category: category,
+          loggedAt: now,
+          imageUrl: '',
+          foods: const [],
+          source: 'manual',
+        ),
+        clearMessage: true,
+      ),
+    );
+  }
+
+  void _onEditDraftStarted(
+    MealEditDraftStarted event,
+    Emitter<MealsState> emit,
+  ) {
+    final meal = event.meal;
+    emit(
+      state.copyWith(
+        draft: MealDraft(
+          editingMealId: meal.id,
+          name: meal.name,
+          category: meal.category,
+          loggedAt: meal.effectiveLoggedAt,
+          imageUrl: meal.imageUrl,
+          foods: List<MealFoodItem>.of(meal.foods),
+          source: 'edit',
+          recipeId: meal.recipeId,
+          plannedMealId: meal.plannedMealId,
+        ),
+        clearMessage: true,
+      ),
+    );
+  }
+
+  void _onDraftMetadataUpdated(
+    MealDraftMetadataUpdated event,
+    Emitter<MealsState> emit,
+  ) {
+    final current = state.draft;
+    if (current == null) return;
+    emit(
+      state.copyWith(
+        draft: current.copyWith(
+          name: event.name,
+          category: event.category,
+          loggedAt: event.loggedAt,
+        ),
+        clearMessage: true,
+      ),
+    );
+  }
+
+  Future<void> _onDraftFoodAdded(
+    MealDraftFoodAdded event,
+    Emitter<MealsState> emit,
+  ) async {
+    final current =
+        state.draft ??
+        MealDraft(
+          name: '${MealDraft.inferCategoryForTime(DateTime.now())} meal',
+          category: MealDraft.inferCategoryForTime(DateTime.now()),
+          loggedAt: DateTime.now(),
+          imageUrl: '',
+          foods: const [],
+        );
+
+    var resolved = event.item;
+    if (resolved.caloriesPer100g == 130 &&
+        resolved.proteinPer100g == 10 &&
+        resolved.carbsPer100g == 15 &&
+        resolved.fatPer100g == 4) {
+      final ref = await _nutritionRepository.findBestMatch(resolved.name);
+      if (ref != null) {
+        resolved = _itemFromReference(
+          ref,
+          amount: resolved.amount,
+          unit: resolved.unit,
+          warning: resolved.warning,
+        );
+      }
+    }
+
+    final updatedFoods = List<MealFoodItem>.of(current.foods)..add(resolved);
+    final updatedName =
+        current.source == 'manual' &&
+            (current.name.endsWith('meal') || current.name.trim().isEmpty)
+        ? resolved.name
+        : current.name;
+
+    emit(
+      state.copyWith(
+        draft: current.copyWith(name: updatedName, foods: updatedFoods),
+        clearMessage: true,
+      ),
+    );
+  }
+
+  Future<void> _onDraftFoodUpdated(
+    MealDraftFoodUpdated event,
+    Emitter<MealsState> emit,
+  ) async {
+    final current = state.draft;
+    if (current == null ||
+        event.index < 0 ||
+        event.index >= current.foods.length) {
+      return;
+    }
+
+    final existing = current.foods[event.index];
+    var updated = existing.copyWith(
+      name: event.name,
+      amount: event.amount,
+      unit: event.unit,
+      warning: event.warning,
+    );
+
+    if (event.name != null && event.name!.trim() != existing.name.trim()) {
+      final ref = await _nutritionRepository.findBestMatch(event.name!);
+      if (ref != null) {
+        updated = _itemFromReference(
+          ref,
+          amount: updated.amount,
+          unit: updated.unit,
+          warning: updated.warning,
+        ).copyWith(name: event.name!.trim());
+      }
+    }
+
+    final nextFoods = List<MealFoodItem>.of(current.foods);
+    nextFoods[event.index] = updated;
+    emit(
+      state.copyWith(
+        draft: current.copyWith(foods: nextFoods),
+        clearMessage: true,
+      ),
+    );
+  }
+
+  void _onDraftFoodRemoved(
+    MealDraftFoodRemoved event,
+    Emitter<MealsState> emit,
+  ) {
+    final current = state.draft;
+    if (current == null ||
+        event.index < 0 ||
+        event.index >= current.foods.length) {
+      return;
+    }
+    final nextFoods = List<MealFoodItem>.of(current.foods)
+      ..removeAt(event.index);
+    emit(
+      state.copyWith(
+        draft: current.copyWith(foods: nextFoods),
+        clearMessage: true,
+      ),
+    );
+  }
+
+  void _onDraftCleared(MealDraftCleared event, Emitter<MealsState> emit) {
+    emit(state.copyWith(clearDraft: true, clearMessage: true));
+  }
+
+  Future<void> _onDraftConfirmed(
+    MealDraftConfirmed event,
+    Emitter<MealsState> emit,
+  ) async {
+    final draft = state.draft;
+    if (draft == null || draft.foods.isEmpty) {
+      emit(
+        state.copyWith(
+          status: MealsStatus.failure,
+          message: 'Add at least one food item before saving.',
+        ),
+      );
+      return;
+    }
+
+    final hasValidAmount = draft.foods.any((f) => f.numericAmount > 0);
+    if (!hasValidAmount) {
+      emit(
+        state.copyWith(
+          status: MealsStatus.failure,
+          message: 'Enter a portion amount greater than zero.',
+        ),
+      );
+      return;
+    }
+
+    final id = 'meal-${DateTime.now().microsecondsSinceEpoch}';
+    final mealToSave = draft.toLoggedMeal(id: id);
+
+    try {
+      await saveMeal(mealToSave);
+      final meals = await getRecentMeals();
+      emit(
+        state.copyWith(
+          status: MealsStatus.success,
+          meals: meals,
+          selectedMeal: mealToSave,
+          lastSavedMeal: mealToSave,
+          saveCounter: state.saveCounter + 1,
+          clearDraft: true,
+          clearMessage: true,
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          status: MealsStatus.failure,
+          message: 'Unable to save meal: $e',
+        ),
+      );
+    }
+  }
+
+  Future<void> _onSaveMeal(
+    MealSaveRequested event,
+    Emitter<MealsState> emit,
+  ) async {
+    try {
+      final recalculated =
+          event.meal.foods.isNotEmpty && event.meal.nutrition.calories == 0
+          ? event.meal.copyWith(
+              nutrition: MealNutrition.fromItems(event.meal.foods),
+            )
+          : event.meal;
+      await saveMeal(recalculated);
+      final meals = await getRecentMeals();
+      emit(
+        state.copyWith(
+          status: MealsStatus.success,
+          meals: meals,
+          selectedMeal: recalculated,
+          lastSavedMeal: recalculated,
+          saveCounter: state.saveCounter + 1,
+          clearMessage: true,
         ),
       );
     } catch (e) {
@@ -118,6 +589,7 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     Emitter<MealsState> emit,
   ) async {
     try {
+      final deleted = _resolveSelectedMeal(state.meals, event.id);
       await deleteMeal(event.id);
       final meals = await getRecentMeals();
       emit(
@@ -125,6 +597,10 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
           status: MealsStatus.success,
           meals: meals,
           selectedMeal: meals.isNotEmpty ? meals.first : null,
+          clearSelectedMeal: meals.isEmpty,
+          lastDeletedMeal: deleted,
+          deleteCounter: state.deleteCounter + 1,
+          clearMessage: true,
         ),
       );
     } catch (e) {
@@ -135,5 +611,70 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
         ),
       );
     }
+  }
+
+  Future<void> _onUndoDelete(
+    MealDeleteUndoRequested event,
+    Emitter<MealsState> emit,
+  ) async {
+    final deleted = state.lastDeletedMeal;
+    if (deleted == null) return;
+    try {
+      await saveMeal(deleted);
+      final meals = await getRecentMeals();
+      emit(
+        state.copyWith(
+          status: MealsStatus.success,
+          meals: meals,
+          selectedMeal: deleted,
+          clearLastDeletedMeal: true,
+          clearMessage: true,
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          status: MealsStatus.failure,
+          message: 'Unable to restore meal: $e',
+        ),
+      );
+    }
+  }
+
+  LoggedMeal? _resolveSelectedMeal(List<LoggedMeal> meals, String? targetId) {
+    if (meals.isEmpty) return null;
+    if (targetId != null) {
+      for (final meal in meals) {
+        if (meal.id == targetId) return meal;
+      }
+    }
+    return meals.first;
+  }
+
+  MealFoodItem _itemFromReference(
+    FoodNutritionItem ref, {
+    required String amount,
+    String? unit,
+    bool warning = false,
+  }) {
+    return MealFoodItem(
+      name: ref.name,
+      amount: amount,
+      unit: unit ?? ref.defaultUnit,
+      warning: warning,
+      caloriesPer100g: ref.caloriesPer100g,
+      proteinPer100g: ref.proteinPer100g,
+      carbsPer100g: ref.carbsPer100g,
+      fatPer100g: ref.fatPer100g,
+      gramsPerServing: ref.gramsPerServing,
+      gramsPerPiece: ref.gramsPerPiece,
+      allergens: ref.allergens,
+    );
+  }
+
+  @override
+  Future<void> close() {
+    _changesSub?.cancel();
+    return super.close();
   }
 }

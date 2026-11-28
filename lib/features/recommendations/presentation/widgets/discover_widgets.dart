@@ -25,8 +25,13 @@ class DiscoverHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
+
     return Container(
       width: double.infinity,
+      height:
+          topInset +
+          AppResponsive.value(context, AppResponsive.standardHeaderHeight),
       decoration: BoxDecoration(
         color: AppColors.green,
         borderRadius: BorderRadius.only(
@@ -35,15 +40,14 @@ class DiscoverHeader extends StatelessWidget {
         ),
       ),
       padding: EdgeInsets.only(
-        top:
-            MediaQuery.paddingOf(context).top +
-            AppResponsive.value(context, 10),
-        bottom: AppResponsive.value(context, 24),
+        top: topInset + AppResponsive.value(context, 8),
+        bottom: AppResponsive.value(context, 12),
         left: AppResponsive.value(context, 20),
         right: AppResponsive.value(context, 20),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -130,31 +134,35 @@ class DiscoverHeader extends StatelessWidget {
                 ),
             ],
           ),
-          SizedBox(height: AppResponsive.value(context, 16)),
+          SizedBox(height: AppResponsive.value(context, 8)),
           Center(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
                   title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: AppResponsive.font(context, 28),
+                    fontSize: AppResponsive.font(context, 25),
                     fontWeight: FontWeight.w800,
-                    height: 1.15,
+                    height: 1.12,
                     letterSpacing: -0.5,
                   ),
                 ),
-                SizedBox(height: AppResponsive.value(context, 6)),
+                SizedBox(height: AppResponsive.value(context, 4)),
                 Text(
                   subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AppColors.softGreen,
-                    fontSize: AppResponsive.font(context, 13),
+                    fontSize: AppResponsive.font(context, 12.5),
                     fontWeight: FontWeight.w400,
-                    height: 1.45,
+                    height: 1.35,
                   ),
                 ),
               ],
@@ -262,7 +270,9 @@ class DiscoverSearchBar extends StatelessWidget {
 
 /// Small preference reassurance banner.
 class PreferenceNotice extends StatelessWidget {
-  const PreferenceNotice({super.key});
+  const PreferenceNotice({super.key, this.summary});
+
+  final String? summary;
 
   @override
   Widget build(BuildContext context) {
@@ -276,7 +286,7 @@ class PreferenceNotice extends StatelessWidget {
         SizedBox(width: AppResponsive.value(context, 8)),
         Expanded(
           child: Text(
-            'Uses your saved food preferences & allergy settings.',
+            summary ?? 'Uses your saved food preferences & allergy settings.',
             style: TextStyle(
               color: AppColors.mutedGreen,
               fontSize: AppResponsive.font(context, 11),
@@ -623,6 +633,7 @@ class RefineRecipesPanel extends StatelessWidget {
     required this.onReset,
     required this.onApply,
     required this.matchesCount,
+    this.pantryItems,
   });
 
   final List<String> selectedIngredients;
@@ -634,6 +645,7 @@ class RefineRecipesPanel extends StatelessWidget {
   final VoidCallback onReset;
   final VoidCallback onApply;
   final int matchesCount;
+  final List<String>? pantryItems;
 
   static const _availablePantry = [
     'Oats',
@@ -704,7 +716,7 @@ class RefineRecipesPanel extends StatelessWidget {
           Wrap(
             spacing: AppResponsive.value(context, 8),
             runSpacing: AppResponsive.value(context, 8),
-            children: _availablePantry.map((item) {
+            children: (pantryItems ?? _availablePantry).map((item) {
               final isSelected = selectedIngredients.contains(item);
               return FilterChip(
                 label: Text(item),

@@ -1,46 +1,204 @@
+import 'dart:async';
+import 'dart:convert';
+
+import '../../../../core/storage/local_key_value_store.dart';
+import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../domain/entities/logged_meal.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../../domain/entities/meal_nutrition.dart';
 import '../../domain/repositories/meals_repository.dart';
 
-/// In-memory placeholder implementation of [MealsRepository].
+/// Persistent local implementation of [MealsRepository].
 ///
-/// Follows Clean Architecture by implementing the domain contract without
-/// locking the presentation layer to any specific backend.
+/// Stores user-scoped logged meals in [LocalKeyValueStore] when provided,
+/// emits change notifications so Home, Progress, and Meal Plan stay synchronized,
+/// and supports standalone unit-test initialization via [initialMeals].
 class InMemoryMealsRepository implements MealsRepository {
-  InMemoryMealsRepository({List<LoggedMeal>? initialMeals})
-    : _meals = initialMeals ?? [_defaultSampleMeal];
+  InMemoryMealsRepository({
+    List<LoggedMeal>? initialMeals,
+    LocalKeyValueStore? store,
+    AuthRepository? authRepository,
+    bool seedDefaultIfEmpty = true,
+  }) : _store = store,
+       _authRepository = authRepository,
+       _seedDefaultIfEmpty = seedDefaultIfEmpty,
+       _meals = initialMeals != null
+           ? List<LoggedMeal>.of(initialMeals)
+           : (seedDefaultIfEmpty
+                 ? [_buildDefaultSampleMeal()]
+                 : <LoggedMeal>[]) {
+    _authSub = _authRepository?.userChanges.listen((_) {
+      unawaited(reloadForCurrentUser());
+    });
+  }
 
+  static const _storageKeySuffix = 'logged_meals_v1';
+
+  final LocalKeyValueStore? _store;
+  final AuthRepository? _authRepository;
+  final bool _seedDefaultIfEmpty;
   final List<LoggedMeal> _meals;
+  bool _initialized = false;
+  StreamSubscription<dynamic>? _authSub;
+  final StreamController<void> _changesController =
+      StreamController<void>.broadcast();
 
-  static const _defaultSampleMeal = LoggedMeal(
-    id: 'sample-chicken-quinoa-bowl',
-    name: 'Chicken & quinoa bowl',
-    category: 'Dinner',
-    timeLabel: 'Today · 6:30 PM',
-    servingLabel: '1 bowl · Logged at 12:30 PM',
-    imageUrl: 'assets/images/Chicken and quinoa bowl.png',
-    nutrition: MealNutrition(
-      calories: 520,
-      protein: '40 g',
-      carbs: '54 g',
-      fat: '16 g',
-    ),
-    foods: [
-      MealFoodItem(name: 'Grilled chicken', amount: '100'),
-      MealFoodItem(name: 'Cooked quinoa', amount: '150'),
-      MealFoodItem(name: 'Avocado', amount: '40', warning: true),
-      MealFoodItem(name: 'Mixed vegetables', amount: '80'),
-    ],
-  );
+  String get _storageKey {
+    final scope = _authRepository?.currentScopeId ?? 'guest';
+    return 'u:$scope:$_storageKeySuffix';
+  }
+
+  static LoggedMeal _buildDefaultSampleMeal() {
+    final now = DateTime.now();
+    const foods = [
+      MealFoodItem(
+        name: 'Grilled chicken',
+        amount: '100',
+        caloriesPer100g: 165,
+        proteinPer100g: 31,
+        carbsPer100g: 0,
+        fatPer100g: 3.6,
+      ),
+      MealFoodItem(
+        name: 'Cooked quinoa',
+        amount: '150',
+        caloriesPer100g: 120,
+        proteinPer100g: 4.4,
+        carbsPer100g: 21.3,
+        fatPer100g: 1.9,
+      ),
+      MealFoodItem(
+        name: 'Avocado',
+        amount: '40',
+        warning: true,
+        caloriesPer100g: 160,
+        proteinPer100g: 2,
+        carbsPer100g: 8.5,
+        fatPer100g: 14.7,
+      ),
+      MealFoodItem(
+        name: 'Mixed vegetables',
+        amount: '80',
+        caloriesPer100g: 45,
+        proteinPer100g: 2.2,
+        carbsPer100g: 8.8,
+        fatPer100g: 0.3,
+      ),
+    ];
+    return LoggedMeal(
+      id: 'sample-chicken-quinoa-bowl',
+      name: 'Chicken & quinoa bowl',
+      category: 'Lunch',
+      timeLabel: 'Today · 12:30 PM',
+      servingLabel: '4 items · Logged at 12:30 PM',
+      imageUrl: 'assets/images/Chicken and quinoa bowl.png',
+      nutrition: MealNutrition.fromItems(foods),
+      foods: foods,
+      loggedAt: DateTime(now.year, now.month, now.day, 12, 30),
+    );
+  }
+
+  @override
+  Stream<void> get changes => _changesController.stream;
+
+  @override
+  Future<void> initialize() async {
+    if (_initialized) return;
+    _initialized = true;
+    await reloadForCurrentUser();
+  }
+
+  Future<void> reloadForCurrentUser() async {
+    final store = _store;
+    if (store == null) {
+      _changesController.add(null);
+      return;
+    }
+
+    final raw = await store.getString(_storageKey);
+    final decoded = SharedPreferencesKeyValueStore.tryDecodeList(raw);
+    _meals.clear();
+    if (decoded != null) {
+      _meals.addAll(
+        decoded.whereType<Map<String, dynamic>>().map(LoggedMeal.fromJson),
+      );
+    } else if (_seedDefaultIfEmpty) {
+      _meals.add(_buildDefaultSampleMeal());
+    }
+    _sortNewestFirst();
+    _changesController.add(null);
+  }
+
+  void _sortNewestFirst() {
+    _meals.sort((a, b) => b.effectiveLoggedAt.compareTo(a.effectiveLoggedAt));
+  }
+
+  Future<void> _ensureInitialized() async {
+    if (!_initialized && _store != null) {
+      await initialize();
+    }
+  }
+
+  Future<void> _persist() async {
+    final store = _store;
+    if (store == null) return;
+    final encoded = jsonEncode(
+      _meals.map((meal) => meal.toJson()).toList(growable: false),
+    );
+    await store.setString(_storageKey, encoded);
+  }
 
   @override
   Future<List<LoggedMeal>> getRecentMeals() async {
+    await _ensureInitialized();
+    _sortNewestFirst();
     return List.unmodifiable(_meals);
   }
 
   @override
+  Future<List<LoggedMeal>> getMealsForDate(DateTime date) async {
+    await _ensureInitialized();
+    return _meals
+        .where((meal) {
+          final dt = meal.effectiveLoggedAt;
+          return dt.year == date.year &&
+              dt.month == date.month &&
+              dt.day == date.day;
+        })
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<LoggedMeal>> getMealsInRange(
+    DateTime startInclusive,
+    DateTime endInclusive,
+  ) async {
+    await _ensureInitialized();
+    final startDay = DateTime(
+      startInclusive.year,
+      startInclusive.month,
+      startInclusive.day,
+    );
+    final endDay = DateTime(
+      endInclusive.year,
+      endInclusive.month,
+      endInclusive.day,
+      23,
+      59,
+      59,
+      999,
+    );
+    return _meals
+        .where((meal) {
+          final dt = meal.effectiveLoggedAt;
+          return !dt.isBefore(startDay) && !dt.isAfter(endDay);
+        })
+        .toList(growable: false);
+  }
+
+  @override
   Future<LoggedMeal?> getMealById(String id) async {
+    await _ensureInitialized();
     try {
       return _meals.firstWhere((meal) => meal.id == id);
     } catch (_) {
@@ -50,16 +208,31 @@ class InMemoryMealsRepository implements MealsRepository {
 
   @override
   Future<void> saveMeal(LoggedMeal meal) async {
-    final index = _meals.indexWhere((m) => m.id == meal.id);
+    await _ensureInitialized();
+    final normalized = meal.loggedAt == null
+        ? meal.copyWith(loggedAt: DateTime.now())
+        : meal;
+    final index = _meals.indexWhere((m) => m.id == normalized.id);
     if (index >= 0) {
-      _meals[index] = meal;
+      _meals[index] = normalized;
     } else {
-      _meals.insert(0, meal);
+      _meals.insert(0, normalized);
     }
+    _sortNewestFirst();
+    await _persist();
+    _changesController.add(null);
   }
 
   @override
   Future<void> deleteMeal(String id) async {
+    await _ensureInitialized();
     _meals.removeWhere((meal) => meal.id == id);
+    await _persist();
+    _changesController.add(null);
+  }
+
+  void dispose() {
+    _authSub?.cancel();
+    _changesController.close();
   }
 }

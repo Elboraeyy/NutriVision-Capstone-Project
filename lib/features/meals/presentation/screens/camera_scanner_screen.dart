@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
+import '../bloc/meals_bloc.dart';
 import '../widgets/camera_scanner_widgets.dart';
 
 /// Thin route screen for scanning a meal using the camera or gallery.
@@ -21,9 +23,16 @@ class CameraScannerScreen extends StatelessWidget {
   final VoidCallback? onChoosePhoto;
   final VoidCallback? onTakePhoto;
 
-  static const double _headerHeight = 165;
+  static const double _headerHeight = AppResponsive.standardHeaderHeight;
 
-  void _openAnalyzing(BuildContext context) {
+  void _openAnalyzing(BuildContext context, String sourceLabel) {
+    try {
+      context.read<MealsBloc>().add(
+        MealScanDraftPrepared(sourceLabel: sourceLabel),
+      );
+    } catch (_) {
+      // Allows isolated widget tests without a MealsBloc provider.
+    }
     GoRouter.maybeOf(context)?.pushNamed('meal-analyzing');
   }
 
@@ -38,8 +47,9 @@ class CameraScannerScreen extends StatelessWidget {
         ),
         body: _CameraScannerBody(
           headerHeight: _headerHeight,
-          onChoosePhoto: onChoosePhoto ?? () => _openAnalyzing(context),
-          onTakePhoto: onTakePhoto ?? () => _openAnalyzing(context),
+          onChoosePhoto:
+              onChoosePhoto ?? () => _openAnalyzing(context, 'gallery'),
+          onTakePhoto: onTakePhoto ?? () => _openAnalyzing(context, 'camera'),
         ),
       ),
     );

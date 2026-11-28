@@ -32,4 +32,56 @@ void main() {
     expect(state.status, AuthSessionStatus.signedIn);
     expect(state.user?.email, 'maya@example.com');
   });
+
+  test('password reset updates stored credentials for sign-in', () async {
+    final repository = InMemoryAuthRepository();
+    final bloc = AuthSessionBloc(
+      repository: repository,
+      signIn: SignIn(repository),
+      signUp: SignUp(repository),
+      signOut: SignOut(repository),
+    );
+    addTearDown(bloc.close);
+
+    final signedUp = bloc.stream.firstWhere(
+      (state) => state.status == AuthSessionStatus.signedIn,
+    );
+    bloc.add(
+      const SignUpRequested(
+        name: 'Maya',
+        email: 'maya@example.com',
+        password: 'Password1',
+      ),
+    );
+    await signedUp;
+
+    final signedOut = bloc.stream.firstWhere(
+      (state) => state.status == AuthSessionStatus.signedOut,
+    );
+    bloc.add(const SignOutRequested());
+    await signedOut;
+
+    final resetDone = bloc.stream.firstWhere(
+      (state) => state.message?.contains('Password updated') ?? false,
+    );
+    bloc.add(
+      const PasswordResetRequested(
+        email: 'maya@example.com',
+        newPassword: 'NewPassword2',
+      ),
+    );
+    await resetDone;
+
+    final signedInAgain = bloc.stream.firstWhere(
+      (state) => state.status == AuthSessionStatus.signedIn,
+    );
+    bloc.add(
+      const SignInRequested(
+        email: 'maya@example.com',
+        password: 'NewPassword2',
+      ),
+    );
+    final finalState = await signedInAgain;
+    expect(finalState.user?.email, 'maya@example.com');
+  });
 }
