@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -54,14 +55,19 @@ class HomeScreen extends StatelessWidget {
         final userName = context.select(
           (AuthSessionBloc bloc) => bloc.state.user?.name,
         );
-        return MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: const TextScaler.linear(1.08)),
+        // Respect the user's text size, capped so the floating dashboard
+        // layout stays usable.
+        return MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
           child: AnnotatedRegion<SystemUiOverlayStyle>(
             value: AppSystemUi.greenHeader,
             child: AppOverlayScaffold(
-              header: _HomeHeader(dashboard: dashboard, userName: userName),
+              // The header has a fixed height behind the floating card, so
+              // its text scales less than the scrollable content.
+              header: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.15,
+                child: _HomeHeader(dashboard: dashboard, userName: userName),
+              ),
               body: _HomeBody(
                 dashboard: dashboard,
                 onScanMeal: () => context.pushNamed('meal-scan'),
@@ -86,16 +92,11 @@ class HomeScreen extends StatelessWidget {
                 },
               ),
               foreground: Positioned(
-                top:
-                    AppOverlayScaffold.contentTop(
-                      context,
-                      AppResponsive.standardHeaderHeight,
-                    ) -
-                    AppResponsive.value(context, 40),
-                left: AppResponsive.value(context, 20),
-                right: AppResponsive.value(context, 20),
+                top: AppOverlayScaffold.contentTop(context, _kNutritionCardTop),
+                left: AppResponsive.value(context, _kHomeSidePadding),
+                right: AppResponsive.value(context, _kHomeSidePadding),
                 child: SizedBox(
-                  height: AppResponsive.value(context, 212),
+                  height: AppResponsive.value(context, _kNutritionCardHeight),
                   child: _NutritionCard(summary: dashboard.nutrition),
                 ),
               ),

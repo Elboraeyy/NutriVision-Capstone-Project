@@ -1,5 +1,17 @@
 part of '../screens/home_screen.dart';
 
+// Layout metrics from the Figma Home frame (206:7848) at the 390 reference
+// width, measured below the system status bar.
+const double _kHomeHeaderHeight = 178;
+const double _kNutritionCardTop = 106;
+const double _kNutritionCardHeight = 244;
+const double _kHomeSidePadding = 20;
+const double _kHomeCardRadius = 30;
+
+final NumberFormat _homeNumberFormat = NumberFormat.decimalPattern();
+
+String _formatNumber(int value) => _homeNumberFormat.format(value);
+
 class _HomeBody extends StatelessWidget {
   const _HomeBody({
     required this.dashboard,
@@ -15,12 +27,13 @@ class _HomeBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final headerHeight = AppOverlayScaffold.contentTop(
-      context,
-      AppResponsive.standardHeaderHeight,
-    );
-    final nutritionHeight = AppResponsive.value(context, 212);
-    final overlap = AppResponsive.value(context, 40);
+    final contentTop =
+        MediaQuery.paddingOf(context).top +
+        AppResponsive.value(
+          context,
+          _kNutritionCardTop + _kNutritionCardHeight,
+        );
+    final navigationBottom = AppFloatingNavigationBar.bottomOffset(context);
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -28,13 +41,15 @@ class _HomeBody extends StatelessWidget {
           child: _HomeContent(
             dashboard: dashboard,
             onScanMeal: onScanMeal,
-            topPadding: headerHeight + nutritionHeight - overlap,
+            topPadding: contentTop,
+            bottomPadding:
+                navigationBottom + AppResponsive.value(context, 60 + 24),
           ),
         ),
         Positioned(
-          left: AppResponsive.value(context, 14),
-          right: AppResponsive.value(context, 14),
-          bottom: AppFloatingNavigationBar.bottomOffset(context),
+          left: AppResponsive.value(context, 10),
+          right: AppResponsive.value(context, 10),
+          bottom: navigationBottom,
           child: _HomeNavigation(
             selectedIndex: selectedTab,
             onSelected: onTabSelected,
@@ -54,99 +69,117 @@ class _HomeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
+    final radius = Radius.circular(AppResponsive.value(context, 64));
+    final name = userName?.trim().isNotEmpty == true
+        ? userName!.trim()
+        : 'there';
+
     return Container(
-      height:
-          MediaQuery.paddingOf(context).top +
-          AppResponsive.value(context, AppResponsive.standardHeaderHeight),
+      height: topInset + AppResponsive.value(context, _kHomeHeaderHeight),
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 22),
-        topInset + AppResponsive.value(context, 14),
-        AppResponsive.value(context, 22),
-        AppResponsive.value(context, 24),
+        AppResponsive.value(context, _kHomeSidePadding),
+        topInset,
+        AppResponsive.value(context, _kHomeSidePadding),
+        0,
       ),
       decoration: BoxDecoration(
         color: AppColors.green,
         borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(AppResponsive.value(context, 38)),
-          bottomRight: Radius.circular(AppResponsive.value(context, 38)),
+          bottomLeft: radius,
+          bottomRight: radius,
         ),
       ),
+      alignment: Alignment.topLeft,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'NutriVision',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: AppResponsive.font(context, 14),
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              InkWell(
-                onTap: () => context.go('/profile'),
-                customBorder: const CircleBorder(),
-                child: Container(
-                  width: AppResponsive.value(context, 40),
-                  height: AppResponsive.value(context, 40),
-                  decoration: BoxDecoration(
-                    color: AppColors.peach,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                  ),
-                  child: Icon(
-                    Icons.person,
-                    color: AppColors.green,
-                    size: AppResponsive.value(context, 22),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 8)),
-          Center(
-            child: Column(
+          SizedBox(
+            height: AppResponsive.value(context, 40),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: RichText(
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    text: TextSpan(
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: AppResponsive.font(context, 28),
-                        fontWeight: FontWeight.w300,
-                        height: 1.1,
-                      ),
-                      children: [
-                        TextSpan(text: dashboard.greetingLabel),
-                        TextSpan(
-                          text: userName?.trim().isNotEmpty == true
-                              ? userName!.trim()
-                              : 'there',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 3)),
                 Text(
-                  dashboard.dayLabel,
-                  textAlign: TextAlign.center,
+                  'NutriVision',
                   style: TextStyle(
-                    color: AppColors.softGreen,
-                    fontSize: AppResponsive.font(context, 11),
+                    color: Colors.white,
+                    fontSize: AppResponsive.font(context, 15),
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
+                _ProfileAvatarButton(onTap: () => context.go('/profile')),
               ],
             ),
           ),
+          SizedBox(height: AppResponsive.value(context, 4)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: dashboard.greetingLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w300),
+                  ),
+                  TextSpan(
+                    text: '$name.',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+              maxLines: 1,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: AppResponsive.font(context, 29),
+                height: 1.13,
+              ),
+            ),
+          ),
+          SizedBox(height: AppResponsive.value(context, 6)),
+          Text(
+            dashboard.dayLabel,
+            style: TextStyle(
+              color: AppColors.softGreen,
+              fontSize: AppResponsive.font(context, 12),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProfileAvatarButton extends StatelessWidget {
+  const _ProfileAvatarButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = AppResponsive.value(context, 40);
+    return Semantics(
+      button: true,
+      label: 'Open profile',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: AppColors.peach,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 2),
+          ),
+          child: Icon(
+            Icons.person_rounded,
+            color: AppColors.green,
+            size: AppResponsive.value(context, 22),
+          ),
+        ),
       ),
     );
   }
@@ -157,31 +190,35 @@ class _HomeContent extends StatelessWidget {
     required this.dashboard,
     required this.onScanMeal,
     required this.topPadding,
+    required this.bottomPadding,
   });
 
   final HomeDashboard dashboard;
   final VoidCallback onScanMeal;
   final double topPadding;
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
     final recentMeal = dashboard.recentMeal;
     final suggestion = dashboard.suggestion;
+    final smallGap = SizedBox(height: AppResponsive.value(context, 8));
+    final sectionGap = SizedBox(height: AppResponsive.value(context, 12));
 
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
-            AppResponsive.value(context, 20),
-            topPadding + AppResponsive.value(context, 16),
-            AppResponsive.value(context, 20),
-            AppResponsive.value(context, 118),
+            AppResponsive.value(context, _kHomeSidePadding),
+            topPadding + AppResponsive.value(context, 8),
+            AppResponsive.value(context, _kHomeSidePadding),
+            bottomPadding,
           ),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
               _ScanMealButton(onPressed: onScanMeal),
-              SizedBox(height: AppResponsive.value(context, 9)),
+              smallGap,
               _ManualLogButton(
                 onPressed: () {
                   context.pushNamed(
@@ -190,15 +227,15 @@ class _HomeContent extends StatelessWidget {
                   );
                 },
               ),
-              SizedBox(height: AppResponsive.value(context, 12)),
+              sectionGap,
               const _WaterCard(),
-              SizedBox(height: AppResponsive.value(context, 16)),
+              sectionGap,
               _SectionHeading(
                 title: 'Recently logged',
                 action: 'Diary',
                 onActionTap: () => context.pushNamed('food-diary'),
               ),
-              SizedBox(height: AppResponsive.value(context, 8)),
+              smallGap,
               if (recentMeal != null)
                 _RecentMealCard(
                   meal: recentMeal,
@@ -213,7 +250,7 @@ class _HomeContent extends StatelessWidget {
               else
                 _EmptyRecentMealCard(onTap: onScanMeal),
               if (suggestion != null) ...[
-                SizedBox(height: AppResponsive.value(context, 14)),
+                sectionGap,
                 _AiSuggestionCard(
                   suggestion: suggestion,
                   onTap: () {
@@ -282,112 +319,87 @@ class _NutritionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final over = summary.overCalories;
     return Container(
-      padding: EdgeInsets.all(AppResponsive.value(context, 16)),
+      padding: EdgeInsets.all(AppResponsive.value(context, 14)),
       decoration: BoxDecoration(
-        color: AppColors.softGreen,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
+        color: AppColors.surfaceGreen,
+        borderRadius: BorderRadius.circular(
+          AppResponsive.value(context, _kHomeCardRadius),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.darkGreen.withValues(alpha: .06),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
                 child: Text(
                   'Today’s nutrition',
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 14),
+                    fontSize: AppResponsive.font(context, 16),
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  'From logged food',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.mutedGreen,
-                    fontSize: AppResponsive.font(context, 10),
-                  ),
+              SizedBox(width: AppResponsive.value(context, 8)),
+              Text(
+                'From logged food',
+                maxLines: 1,
+                style: TextStyle(
+                  color: AppColors.mutedGreen,
+                  fontSize: AppResponsive.font(context, 12),
                 ),
               ),
             ],
           ),
-          SizedBox(height: AppResponsive.value(context, 11)),
+          SizedBox(height: AppResponsive.value(context, 8)),
           Expanded(
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: _CaloriesRing(
-                      consumedCalories: summary.consumedCalories,
-                      progress: summary.caloriesProgress,
-                    ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _CaloriesRing(
+                    consumedCalories: summary.consumedCalories,
+                    progress: summary.caloriesProgress,
                   ),
-                ),
-                Expanded(
-                  flex: 3,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: _NutritionNumber(
-                          value: over > 0
-                              ? '$over'
-                              : '${summary.remainingCalories}',
-                          unit: 'kcal',
-                          label: over > 0 ? 'over goal' : 'remaining',
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: _NutritionNumber(
-                          value: '${summary.goalCalories}',
-                          unit: 'kcal',
-                          label: 'Goal',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                  SizedBox(width: AppResponsive.value(context, 16)),
+                  _CalorieBalance(summary: summary),
+                ],
+              ),
             ),
           ),
-          SizedBox(height: AppResponsive.value(context, 10)),
+          SizedBox(height: AppResponsive.value(context, 8)),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: _MacroPill(
-                  label: summary.protein.label,
-                  value:
-                      '${summary.protein.consumed} / ${summary.protein.goal} g',
-                  color: AppColors.cream,
+                child: _MacroTile(
+                  macro: summary.protein,
+                  color: AppColors.softGreen,
                 ),
               ),
-              const SizedBox(width: 5),
+              SizedBox(width: AppResponsive.value(context, 8)),
               Expanded(
-                child: _MacroPill(
-                  label: summary.carbs.label,
-                  value: '${summary.carbs.consumed} / ${summary.carbs.goal} g',
+                child: _MacroTile(
+                  macro: summary.carbs,
                   color: AppColors.yellow,
                 ),
               ),
-              const SizedBox(width: 5),
+              SizedBox(width: AppResponsive.value(context, 8)),
               Expanded(
-                child: _MacroPill(
-                  label: summary.fat.label,
-                  value: '${summary.fat.consumed} / ${summary.fat.goal} g',
-                  color: AppColors.peach,
-                ),
+                child: _MacroTile(macro: summary.fat, color: AppColors.peach),
               ),
             ],
           ),
@@ -405,154 +417,181 @@ class _CaloriesRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: AppResponsive.value(context, 90),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          SizedBox(
-            width: AppResponsive.value(context, 90),
-            height: AppResponsive.value(context, 90),
-            child: CircularProgressIndicator(
-              value: progress,
-              strokeWidth: AppResponsive.value(context, 4.5),
-              backgroundColor: AppColors.borderGreen.withValues(alpha: .35),
-              color: AppColors.green,
+    final size = AppResponsive.value(context, 118);
+    return Semantics(
+      label:
+          '${_formatNumber(consumedCalories)} kilocalories consumed, '
+          '${(progress * 100).round()} percent of goal',
+      excludeSemantics: true,
+      child: SizedBox(
+        width: AppResponsive.value(context, 144),
+        height: AppResponsive.value(context, 120),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox(
+              width: size,
+              height: size,
+              child: CircularProgressIndicator(
+                value: progress,
+                strokeWidth: AppResponsive.value(context, 6),
+                strokeCap: StrokeCap.round,
+                backgroundColor: AppColors.trackGreen,
+                color: AppColors.green,
+              ),
             ),
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                consumedCalories.toStringAsFixed(0),
-                style: TextStyle(
-                  color: AppColors.green,
-                  fontSize: AppResponsive.font(context, 22),
-                  fontWeight: FontWeight.w800,
+            SizedBox(
+              width: size * .78,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _formatNumber(consumedCalories),
+                      style: TextStyle(
+                        color: AppColors.green,
+                        fontSize: AppResponsive.font(context, 32),
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                      ),
+                    ),
+                    Text(
+                      'kcal consumed',
+                      style: TextStyle(
+                        color: AppColors.mutedGreen,
+                        fontSize: AppResponsive.font(context, 10),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                'kcal consumed',
-                style: TextStyle(
-                  color: AppColors.mutedGreen,
-                  fontSize: AppResponsive.font(context, 9),
-                ),
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _NutritionNumber extends StatelessWidget {
-  const _NutritionNumber({
-    required this.value,
-    required this.unit,
-    required this.label,
-  });
+class _CalorieBalance extends StatelessWidget {
+  const _CalorieBalance({required this.summary});
 
-  final String value;
-  final String unit;
-  final String label;
+  final NutritionSummary summary;
 
   @override
   Widget build(BuildContext context) {
+    final over = summary.overCalories;
+    final value = over > 0 ? over : summary.remainingCalories;
+    final smallText = TextStyle(
+      color: AppColors.mutedGreen,
+      fontSize: AppResponsive.font(context, 12),
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+        Text.rich(
+          TextSpan(
             children: [
-              Text(
-                value,
+              TextSpan(
+                text: _formatNumber(value),
                 style: TextStyle(
-                  color: AppColors.green,
-                  fontSize: AppResponsive.font(context, 22),
+                  fontSize: AppResponsive.font(context, 28),
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              SizedBox(width: AppResponsive.value(context, 3)),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(
-                  unit,
-                  style: TextStyle(
-                    color: AppColors.mutedGreen,
-                    fontSize: AppResponsive.font(context, 10),
-                  ),
+              TextSpan(
+                text: ' kcal',
+                style: TextStyle(
+                  fontSize: AppResponsive.font(context, 12),
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
           ),
+          style: const TextStyle(color: AppColors.green),
         ),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: AppColors.mutedGreen,
-            fontSize: AppResponsive.font(context, 10),
+        SizedBox(height: AppResponsive.value(context, 4)),
+        Text(over > 0 ? 'over goal' : 'remaining', style: smallText),
+        SizedBox(height: AppResponsive.value(context, 4)),
+        Text.rich(
+          TextSpan(
+            children: [
+              const TextSpan(text: 'Goal '),
+              TextSpan(
+                text: '${_formatNumber(summary.goalCalories)} kcal',
+                style: const TextStyle(
+                  color: AppColors.darkGreen,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
+          style: smallText,
         ),
       ],
     );
   }
 }
 
-class _MacroPill extends StatelessWidget {
-  const _MacroPill({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+class _MacroTile extends StatelessWidget {
+  const _MacroTile({required this.macro, required this.color});
 
-  final String label;
-  final String value;
+  final MacroSummary macro;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: AppResponsive.value(context, 8),
-        vertical: AppResponsive.value(context, 7),
-      ),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 8)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: AppColors.mutedGreen,
-              fontSize: AppResponsive.font(context, 10),
-            ),
-          ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
+    final progress = macro.goal > 0
+        ? (macro.consumed / macro.goal).clamp(0.0, 1.0)
+        : 0.0;
+    final textStyle = TextStyle(
+      color: AppColors.darkGreen,
+      fontSize: AppResponsive.font(context, 12),
+    );
+
+    return Semantics(
+      label: '${macro.label} ${macro.consumed} of ${macro.goal} grams',
+      excludeSemantics: true,
+      child: Container(
+        padding: EdgeInsets.all(AppResponsive.value(context, 8)),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(AppResponsive.value(context, 16)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              macro.label,
               maxLines: 1,
-              style: TextStyle(
-                color: AppColors.darkGreen,
-                fontSize: AppResponsive.font(context, 10),
-                fontWeight: FontWeight.w700,
+              overflow: TextOverflow.ellipsis,
+              style: textStyle,
+            ),
+            SizedBox(height: AppResponsive.value(context, 5)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${macro.consumed} / ${macro.goal} g',
+                maxLines: 1,
+                style: textStyle.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
-          ),
-        ],
+            SizedBox(height: AppResponsive.value(context, 5)),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(100),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 3,
+                backgroundColor: AppColors.green.withValues(alpha: .13),
+                color: AppColors.green,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -564,56 +603,62 @@ class _ScanMealButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => _FilledPillButton(
-    label: 'Scan a meal',
-    icon: Icons.center_focus_weak_rounded,
-    onPressed: onPressed,
-  );
-}
-
-class _FilledPillButton extends StatelessWidget {
-  const _FilledPillButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(100),
-        child: Ink(
-          height: AppResponsive.value(context, 50),
-          padding: EdgeInsets.symmetric(
-            horizontal: AppResponsive.value(context, 12),
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.green,
-            borderRadius: BorderRadius.circular(100),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, color: AppColors.lime, size: 18),
-              SizedBox(width: AppResponsive.value(context, 7)),
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: AppColors.lime,
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w800,
+    final circle = AppResponsive.value(context, 36);
+    return Semantics(
+      button: true,
+      label: 'Scan a meal',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(100),
+          child: Ink(
+            height: AppResponsive.value(context, 52),
+            padding: EdgeInsets.only(
+              left: AppResponsive.value(context, 20),
+              right: AppResponsive.value(context, 8),
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.green,
+              borderRadius: BorderRadius.circular(100),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.center_focus_weak_rounded,
+                  color: AppColors.lime,
+                  size: AppResponsive.value(context, 20),
+                ),
+                SizedBox(width: AppResponsive.value(context, 10)),
+                Expanded(
+                  child: Text(
+                    'Scan a meal',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.lime,
+                      fontSize: AppResponsive.font(context, 16),
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-              ),
-              const Icon(Icons.arrow_forward_rounded, color: AppColors.lime),
-            ],
+                Container(
+                  width: circle,
+                  height: circle,
+                  decoration: const BoxDecoration(
+                    color: AppColors.lime,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.north_east_rounded,
+                    color: AppColors.green,
+                    size: AppResponsive.value(context, 20),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -634,20 +679,33 @@ class _ManualLogButton extends StatelessWidget {
         onTap: onPressed,
         borderRadius: BorderRadius.circular(100),
         child: Ink(
-          height: AppResponsive.value(context, 40),
+          height: AppResponsive.value(context, 36),
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.borderGreen),
             borderRadius: BorderRadius.circular(100),
           ),
-          child: Center(
-            child: Text(
-              '+  Log food manually',
-              style: TextStyle(
-                color: AppColors.darkGreen,
-                fontSize: AppResponsive.font(context, 11),
-                fontWeight: FontWeight.w600,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.add_rounded,
+                color: AppColors.green,
+                size: AppResponsive.value(context, 16),
               ),
-            ),
+              SizedBox(width: AppResponsive.value(context, 8)),
+              Flexible(
+                child: Text(
+                  'Log food manually',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.green,
+                    fontSize: AppResponsive.font(context, 12),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -665,105 +723,133 @@ class _WaterCard extends StatelessWidget {
         final consumedMl = state.water.consumedMl;
         final goalMl = state.water.goalMl;
         final filledSegments = (state.water.progress * 8).round();
+        final radius = BorderRadius.circular(
+          AppResponsive.value(context, _kHomeCardRadius),
+        );
+        final buttonSize = AppResponsive.value(context, 54);
 
         return Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: () => context.pushNamed('water-tracker'),
-            borderRadius: BorderRadius.circular(
-              AppResponsive.value(context, 21),
-            ),
+            borderRadius: radius,
             child: Ink(
               padding: EdgeInsets.symmetric(
-                horizontal: AppResponsive.value(context, 12),
-                vertical: AppResponsive.value(context, 13),
+                horizontal: AppResponsive.value(context, 16),
+                vertical: AppResponsive.value(context, 11),
               ),
               decoration: BoxDecoration(
                 color: AppColors.softGreen,
-                borderRadius: BorderRadius.circular(
-                  AppResponsive.value(context, 21),
-                ),
+                borderRadius: radius,
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.water_drop_outlined,
-                    color: AppColors.green,
-                    size: 22,
-                  ),
-                  SizedBox(width: AppResponsive.value(context, 5)),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        RichText(
-                          text: TextSpan(
-                            style: TextStyle(
-                              color: AppColors.darkGreen,
-                              fontSize: AppResponsive.font(context, 9),
-                            ),
+                    child: Semantics(
+                      label:
+                          'Water ${_formatNumber(consumedMl)} of '
+                          '${_formatNumber(goalMl)} millilitres',
+                      excludeSemantics: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              const TextSpan(
-                                text: 'Water ',
-                                style: TextStyle(fontWeight: FontWeight.w800),
+                              Icon(
+                                Icons.water_drop_outlined,
+                                color: AppColors.green,
+                                size: AppResponsive.value(context, 16),
                               ),
-                              TextSpan(text: '$consumedMl / $goalMl ml'),
+                              SizedBox(width: AppResponsive.value(context, 6)),
+                              Text(
+                                'Water',
+                                style: TextStyle(
+                                  color: AppColors.darkGreen,
+                                  fontSize: AppResponsive.font(context, 14),
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              SizedBox(width: AppResponsive.value(context, 6)),
+                              Flexible(
+                                child: Text(
+                                  '${_formatNumber(consumedMl)} / '
+                                  '${_formatNumber(goalMl)} ml',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.green,
+                                    fontSize: AppResponsive.font(context, 12),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 5)),
-                        Row(
-                          children: List.generate(
-                            8,
-                            (index) => Expanded(
-                              child: Container(
-                                height: 6,
-                                margin: EdgeInsets.only(
-                                  right: index == 7
-                                      ? 0
-                                      : AppResponsive.value(context, 3),
+                          SizedBox(height: AppResponsive.value(context, 6)),
+                          Row(
+                            children: [
+                              for (var index = 0; index < 8; index++) ...[
+                                if (index > 0)
+                                  SizedBox(
+                                    width: AppResponsive.value(context, 4),
+                                  ),
+                                Expanded(
+                                  child: Container(
+                                    height: AppResponsive.value(context, 5),
+                                    decoration: BoxDecoration(
+                                      color: index < filledSegments
+                                          ? AppColors.green
+                                          : AppColors.trackGreen,
+                                      borderRadius: BorderRadius.circular(100),
+                                    ),
+                                  ),
                                 ),
-                                decoration: BoxDecoration(
-                                  color: index < filledSegments
-                                      ? AppColors.green
-                                      : AppColors.borderGreen,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                              ),
-                            ),
+                              ],
+                            ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                  SizedBox(width: AppResponsive.value(context, 8)),
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () {
-                        context.read<WaterBloc>().add(const WaterAdded(250));
-                        AppToast.show(
-                          context,
-                          message: 'Added 250 ml water',
-                          type: AppToastType.success,
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(100),
-                      child: Ink(
-                        width: AppResponsive.value(context, 44),
-                        height: AppResponsive.value(context, 44),
-                        decoration: const BoxDecoration(
-                          color: AppColors.green,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: Text(
-                            '+250 ml',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: AppResponsive.font(context, 10),
-                              fontWeight: FontWeight.w800,
+                  SizedBox(width: AppResponsive.value(context, 12)),
+                  Semantics(
+                    button: true,
+                    label: 'Add 250 millilitres of water',
+                    excludeSemantics: true,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () {
+                          context.read<WaterBloc>().add(const WaterAdded(250));
+                          AppToast.show(
+                            context,
+                            message: 'Added 250 ml water',
+                            type: AppToastType.success,
+                          );
+                        },
+                        customBorder: const CircleBorder(),
+                        child: Ink(
+                          width: buttonSize,
+                          height: buttonSize,
+                          padding: EdgeInsets.all(
+                            AppResponsive.value(context, 6),
+                          ),
+                          decoration: const BoxDecoration(
+                            color: AppColors.green,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '+250 ml',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: AppResponsive.font(context, 11),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -796,41 +882,175 @@ class _SectionHeading extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: TextStyle(
-            color: AppColors.darkGreen,
-            fontSize: AppResponsive.font(context, 14),
-            fontWeight: FontWeight.w800,
+        Flexible(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppColors.darkGreen,
+              fontSize: AppResponsive.font(context, 16),
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
-        InkWell(
-          onTap: onActionTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  action,
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 10),
-                    fontWeight: FontWeight.w700,
+        Semantics(
+          button: true,
+          label: 'Open $action',
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: onActionTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppResponsive.value(context, 6),
+                vertical: AppResponsive.value(context, 8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    action,
+                    style: TextStyle(
+                      color: AppColors.green,
+                      fontSize: AppResponsive.font(context, 12),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                SizedBox(width: AppResponsive.value(context, 2)),
-                Icon(
-                  Icons.open_in_new_rounded,
-                  color: AppColors.darkGreen,
-                  size: AppResponsive.value(context, 10),
-                ),
-              ],
+                  SizedBox(width: AppResponsive.value(context, 4)),
+                  Icon(
+                    Icons.north_east_rounded,
+                    color: AppColors.green,
+                    size: AppResponsive.value(context, 14),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Meal or recipe photo with an icon fallback when no image is available.
+class _HomeFoodImage extends StatelessWidget {
+  const _HomeFoodImage({
+    required this.imageUrl,
+    required this.size,
+    required this.fallbackIcon,
+    required this.shape,
+    this.fallbackColor = AppColors.green,
+    this.fallbackBackground,
+  });
+
+  final String imageUrl;
+  final double size;
+  final IconData fallbackIcon;
+  final ShapeBorder shape;
+  final Color fallbackColor;
+  final Color? fallbackBackground;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Container(
+      color: fallbackBackground,
+      alignment: Alignment.center,
+      child: Icon(fallbackIcon, color: fallbackColor, size: size * .42),
+    );
+    Widget child = fallback;
+    if (imageUrl.startsWith('http')) {
+      child = Image.network(
+        imageUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    } else if (imageUrl.startsWith('assets/')) {
+      child = Image.asset(
+        imageUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: ClipPath(
+          clipper: ShapeBorderClipper(shape: shape),
+          child: SizedBox.expand(child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class _MealCardShell extends StatelessWidget {
+  const _MealCardShell({
+    required this.onTap,
+    required this.leading,
+    required this.children,
+    required this.semanticsLabel,
+    this.color = AppColors.yellow,
+  });
+
+  final VoidCallback onTap;
+  final Widget leading;
+  final List<Widget> children;
+  final String semanticsLabel;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(
+      AppResponsive.value(context, _kHomeCardRadius),
+    );
+    final backing = AppResponsive.value(context, 72);
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Ink(
+            padding: EdgeInsets.all(AppResponsive.value(context, 8)),
+            decoration: BoxDecoration(color: color, borderRadius: radius),
+            child: Row(
+              children: [
+                Container(
+                  width: backing,
+                  height: backing,
+                  decoration: BoxDecoration(
+                    color: AppColors.peach,
+                    borderRadius: BorderRadius.circular(
+                      AppResponsive.value(context, 22),
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: leading,
+                ),
+                SizedBox(width: AppResponsive.value(context, 12)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: children,
+                  ),
+                ),
+                SizedBox(width: AppResponsive.value(context, 8)),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.green,
+                  size: AppResponsive.value(context, 18),
+                ),
+                SizedBox(width: AppResponsive.value(context, 8)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -843,66 +1063,51 @@ class _RecentMealCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderRadius = BorderRadius.circular(
-      AppResponsive.value(context, 21),
-    );
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: borderRadius,
-        child: Ink(
-          padding: EdgeInsets.all(AppResponsive.value(context, 15)),
-          decoration: BoxDecoration(
-            color: AppColors.yellow,
-            borderRadius: borderRadius,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: AppResponsive.value(context, 66),
-                height: AppResponsive.value(context, 66),
-                decoration: BoxDecoration(
-                  color: AppColors.peach,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(Icons.restaurant, color: AppColors.green),
-              ),
-              SizedBox(width: AppResponsive.value(context, 9)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      meal.time,
-                      style: TextStyle(
-                        color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(context, 10),
-                      ),
-                    ),
-                    Text(
-                      meal.title,
-                      style: TextStyle(
-                        color: AppColors.darkGreen,
-                        fontSize: AppResponsive.font(context, 14),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      'Est. ${meal.calories} kcal',
-                      style: TextStyle(
-                        color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(context, 10),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.green),
-            ],
-          ),
+    final photo = AppResponsive.value(context, 68);
+    return _MealCardShell(
+      onTap: onTap,
+      semanticsLabel:
+          '${meal.title}, ${meal.time}, estimated '
+          '${_formatNumber(meal.calories)} kilocalories. Open meal details',
+      leading: _HomeFoodImage(
+        imageUrl: meal.imageUrl,
+        size: photo,
+        fallbackIcon: Icons.restaurant_rounded,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppResponsive.value(context, 20)),
         ),
       ),
+      children: [
+        Text(
+          meal.time,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: AppColors.mutedGreen,
+            fontSize: AppResponsive.font(context, 11),
+          ),
+        ),
+        SizedBox(height: AppResponsive.value(context, 3)),
+        Text(
+          meal.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: AppColors.darkGreen,
+            fontSize: AppResponsive.font(context, 14),
+            fontWeight: FontWeight.w800,
+            height: 1.2,
+          ),
+        ),
+        SizedBox(height: AppResponsive.value(context, 3)),
+        Text(
+          'Est. ${_formatNumber(meal.calories)} kcal',
+          style: TextStyle(
+            color: AppColors.green,
+            fontSize: AppResponsive.font(context, 12),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -914,63 +1119,34 @@ class _EmptyRecentMealCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderRadius = BorderRadius.circular(
-      AppResponsive.value(context, 21),
-    );
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: borderRadius,
-        child: Ink(
-          padding: EdgeInsets.all(AppResponsive.value(context, 15)),
-          decoration: BoxDecoration(
-            color: AppColors.yellow.withValues(alpha: 0.7),
-            borderRadius: borderRadius,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: AppResponsive.value(context, 54),
-                height: AppResponsive.value(context, 54),
-                decoration: BoxDecoration(
-                  color: AppColors.peach,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.add_a_photo_outlined,
-                  color: AppColors.green,
-                ),
-              ),
-              SizedBox(width: AppResponsive.value(context, 10)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'No meals logged yet today',
-                      style: TextStyle(
-                        color: AppColors.darkGreen,
-                        fontSize: AppResponsive.font(context, 13),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    SizedBox(height: AppResponsive.value(context, 2)),
-                    Text(
-                      'Scan a meal or log food manually to track calories & macros.',
-                      style: TextStyle(
-                        color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(context, 10.5),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.green),
-            ],
+    return _MealCardShell(
+      onTap: onTap,
+      color: AppColors.yellow.withValues(alpha: .7),
+      semanticsLabel: 'No meals logged yet today. Scan a meal',
+      leading: Icon(
+        Icons.add_a_photo_outlined,
+        color: AppColors.green,
+        size: AppResponsive.value(context, 26),
+      ),
+      children: [
+        Text(
+          'No meals logged yet today',
+          style: TextStyle(
+            color: AppColors.darkGreen,
+            fontSize: AppResponsive.font(context, 14),
+            fontWeight: FontWeight.w800,
+            height: 1.2,
           ),
         ),
-      ),
+        SizedBox(height: AppResponsive.value(context, 3)),
+        Text(
+          'Scan a meal or log food manually to track calories & macros.',
+          style: TextStyle(
+            color: AppColors.mutedGreen,
+            fontSize: AppResponsive.font(context, 11),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -988,111 +1164,186 @@ class _AiSuggestionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderRadius = BorderRadius.circular(
-      AppResponsive.value(context, 24),
+    final radius = BorderRadius.circular(
+      AppResponsive.value(context, _kHomeCardRadius),
     );
+    final photo = AppResponsive.value(context, 100);
+    final gap = SizedBox(height: AppResponsive.value(context, 12));
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: borderRadius,
+        borderRadius: radius,
         child: Ink(
           padding: EdgeInsets.all(AppResponsive.value(context, 20)),
           decoration: BoxDecoration(
             color: AppColors.green,
-            borderRadius: borderRadius,
+            borderRadius: radius,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Stack(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Positioned(
+                top: 0,
+                right: 0,
+                child: _HomeFoodImage(
+                  imageUrl: suggestion.imageUrl,
+                  size: photo,
+                  fallbackIcon: Icons.restaurant_menu_rounded,
+                  shape: const CircleBorder(),
+                  fallbackColor: AppColors.lime,
+                  fallbackBackground: AppColors.darkGreen,
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Padding(
+                    padding: EdgeInsets.only(right: photo + 8),
+                    child: Wrap(
+                      spacing: AppResponsive.value(context, 8),
+                      runSpacing: AppResponsive.value(context, 6),
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          'AI suggestion',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: AppResponsive.font(context, 12),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AppResponsive.value(context, 10),
+                            vertical: AppResponsive.value(context, 5),
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.lime,
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                          child: Text(
+                            suggestion.tag,
+                            style: TextStyle(
+                              color: AppColors.green,
+                              fontSize: AppResponsive.font(context, 11),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  gap,
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: AppResponsive.value(context, 64),
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: AppResponsive.value(context, 96),
+                      ),
+                      child: Text(
+                        suggestion.title,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: AppResponsive.font(context, 22),
+                          fontWeight: FontWeight.w800,
+                          height: 1.15,
+                        ),
+                      ),
+                    ),
+                  ),
+                  gap,
                   Text(
-                    'AI suggestion',
+                    suggestion.description,
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: AppResponsive.font(context, 11),
-                      fontWeight: FontWeight.w700,
+                      fontSize: AppResponsive.font(context, 13),
+                      height: 1.5,
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.lime,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      suggestion.tag,
-                      style: TextStyle(
-                        color: AppColors.green,
-                        fontSize: AppResponsive.font(context, 7),
-                        fontWeight: FontWeight.w800,
-                      ),
+                  gap,
+                  Text(
+                    'Est. ${_formatNumber(suggestion.calories)} kcal · '
+                    '${suggestion.proteinGrams} g protein\n'
+                    '${suggestion.carbsGrams} g carbs · '
+                    '${suggestion.fatGrams} g fat',
+                    style: TextStyle(
+                      color: AppColors.softGreen,
+                      fontSize: AppResponsive.font(context, 12),
+                      height: 1.35,
                     ),
                   ),
-                ],
-              ),
-              SizedBox(height: AppResponsive.value(context, 9)),
-              Text(
-                suggestion.title.replaceFirst(' & ', ' &\n'),
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: AppResponsive.font(context, 22),
-                  fontWeight: FontWeight.w800,
-                  height: 1.05,
-                ),
-              ),
-              SizedBox(height: AppResponsive.value(context, 9)),
-              Text(
-                suggestion.description,
-                style: TextStyle(
-                  color: AppColors.softGreen,
-                  fontSize: AppResponsive.font(context, 10),
-                  height: 1.35,
-                ),
-              ),
-              SizedBox(height: AppResponsive.value(context, 9)),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Est. ${suggestion.calories} kcal · ${suggestion.proteinGrams} g protein\n${suggestion.carbsGrams} g carbs · ${suggestion.fatGrams} g fat',
-                      style: TextStyle(
-                        color: AppColors.softGreen,
-                        fontSize: AppResponsive.font(context, 10),
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: onAddToDiary,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.lime,
-                      foregroundColor: AppColors.green,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: AppResponsive.value(context, 10),
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: const StadiumBorder(),
-                    ),
-                    child: const Text(
-                      'Add to diary ✓',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                  gap,
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: _AddToDiaryButton(onPressed: onAddToDiary),
                   ),
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddToDiaryButton extends StatelessWidget {
+  const _AddToDiaryButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final circle = AppResponsive.value(context, 20);
+    return Semantics(
+      button: true,
+      label: 'Add to diary',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(100),
+          child: Ink(
+            height: AppResponsive.value(context, 36),
+            padding: EdgeInsets.only(
+              left: AppResponsive.value(context, 18),
+              right: AppResponsive.value(context, 8),
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.lime,
+              borderRadius: BorderRadius.circular(100),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Add to diary',
+                  style: TextStyle(
+                    color: AppColors.green,
+                    fontSize: AppResponsive.font(context, 12),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(width: AppResponsive.value(context, 6)),
+                Container(
+                  width: circle,
+                  height: circle,
+                  decoration: const BoxDecoration(
+                    color: AppColors.green,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.check_rounded,
+                    color: AppColors.lime,
+                    size: AppResponsive.value(context, 14),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
