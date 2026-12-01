@@ -180,6 +180,13 @@ another device appears, the first plans after a slow start are applied,
 signed-out memory only; the plan document matches the rules, does not store
 `formattedDate`/`isToday`, stays within the limits, and reads back).
 
+Meal plan recipe links: `test/features/meal_plan_catalog_links_test.dart`
+(with a catalog lacking the sample recipes, today's plan, an AI draft, and
+alternatives link only catalog recipes; templates found in the catalog stay
+linked; an unreachable catalog still gives a plan and alternatives, without
+links). Against the previous repository five cases fail; the "stay linked"
+case guards against dropping valid links.
+
 Phase 7 part B executable tests: `test/features/delete_account_flow_test.dart`
 (`ProfileBloc`: password confirmation for a password account, deletion of the
 data and the account, a wrong password deletes nothing, offline keeps the
@@ -261,6 +268,9 @@ Phase 6:
 1. Device 1, account A: approve an AI plan or add a recipe to today's plan.
    The console shows `users/<uid>/mealPlans/<yyyy-MM-dd>`.
 2. Device 2, account A: the plan appears; account B does not see it.
+3. Generate an AI plan and open each meal in Edit Meal Plan: a meal either
+   opens an existing recipe or is not tappable; none opens a missing
+   recipe.
 
 Phase 7 (after deploying the rules):
 

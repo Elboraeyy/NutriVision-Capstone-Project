@@ -726,6 +726,59 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     );
   }
 
+  /// Longest wait for the recipe catalog when checking a template's recipe.
+  static const _catalogLookupTimeout = Duration(seconds: 3);
+
+  /// Whether each template recipe id exists in the active catalog, once the
+  /// catalog answered. Failed lookups are not remembered and are retried.
+  final Map<String, bool> _catalogHasRecipe = {};
+
+  /// Template meals keep their recipe link only when the active catalog
+  /// (Supabase in the app) has that recipe, so opening a planned meal never
+  /// leads to a missing recipe. When the catalog cannot be reached the meal
+  /// is shown without a link; without a configured catalog it is unchanged.
+  Future<PlannedMeal> _linkToCatalog(PlannedMeal meal) async {
+    final recipeId = meal.recipeId;
+    if (recipeId == null || recipeId.isEmpty) return meal;
+    var exists = _catalogHasRecipe[recipeId];
+    if (exists == null) {
+      final catalog = _recommendationsRepository;
+      // No catalog configured (tests): nothing to check against.
+      if (catalog == null) return meal;
+      try {
+        exists =
+            await catalog
+                .getRecipeById(recipeId)
+                .timeout(_catalogLookupTimeout) !=
+            null;
+        _catalogHasRecipe[recipeId] = exists;
+      } on Object {
+        return _withoutRecipe(meal);
+      }
+    }
+    return exists ? meal : _withoutRecipe(meal);
+  }
+
+  Future<DailyMealPlan> _linkPlanToCatalog(DailyMealPlan plan) async {
+    final meals = [for (final meal in plan.meals) await _linkToCatalog(meal)];
+    return plan.copyWith(meals: meals);
+  }
+
+  static PlannedMeal _withoutRecipe(PlannedMeal meal) => PlannedMeal(
+    id: meal.id,
+    type: meal.type,
+    time: meal.time,
+    title: meal.title,
+    calories: meal.calories,
+    protein: meal.protein,
+    carbs: meal.carbs,
+    fat: meal.fat,
+    imageUrl: meal.imageUrl,
+    allergens: meal.allergens,
+    tileColorHex: meal.tileColorHex,
+    isLogged: meal.isLogged,
+  );
+
   @override
   Future<DailyMealPlan> getMealPlanForDate(DateTime date) async {
     await initialize();
@@ -737,10 +790,12 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     final dayDelta = normalizedDate.difference(normalizedToday).inDays.abs();
     final base =
         stored ??
-        _buildDefaultPlanForDate(
-          date,
-          offset: _sameDay(date, today) ? 0 : dayDelta % 3,
-          preferredFoods: _profile.favoriteFoods.toList(growable: false),
+        await _linkPlanToCatalog(
+          _buildDefaultPlanForDate(
+            date,
+            offset: _sameDay(date, today) ? 0 : dayDelta % 3,
+            preferredFoods: _profile.favoriteFoods.toList(growable: false),
+          ),
         );
     return _decorateWithLiveContext(base, date);
   }
@@ -788,7 +843,9 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
       // logged yet.
       final meals = [
         for (final meal in dayPlan.meals)
-          meal.copyWith(id: '${meal.id}~ai$_draftSequence', isLogged: false),
+          (await _linkToCatalog(
+            meal,
+          )).copyWith(id: '${meal.id}~ai$_draftSequence', isLogged: false),
       ];
       days.add(
         dayPlan.copyWith(
@@ -835,7 +892,15 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     // Also include safe recipes from RecommendationsRepository if available.
     if (_recommendationsRepository != null && pool.isNotEmpty) {
       final base = pool[nextIndex].meal;
-      final recs = await _recommendationsRepository.getRecommendedRecipes();
+      List<Recipe> recs;
+      try {
+        recs = await _recommendationsRepository.getRecommendedRecipes().timeout(
+          _catalogLookupTimeout,
+        );
+      } on Object {
+        // Catalog unreachable (for example offline): use the templates.
+        recs = const [];
+      }
       final matchingRec = recs
           .where((Recipe r) {
             return r.isSafeFor(allergies) &&
@@ -866,7 +931,7 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
       }
     }
 
-    return pool[nextIndex].meal.copyWith(id: mealId);
+    return (await _linkToCatalog(pool[nextIndex].meal)).copyWith(id: mealId);
   }
 
   @override
