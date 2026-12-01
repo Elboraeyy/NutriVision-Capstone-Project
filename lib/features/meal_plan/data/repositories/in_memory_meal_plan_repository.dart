@@ -90,7 +90,7 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
   StreamSubscription<void>? _mealsSub;
 
   final Map<String, DailyMealPlan> _plansByDate = {};
-  final List<DailyMealPlan> _pendingDraftDays = [];
+  int _draftSequence = 0;
   bool _initialized = false;
   String? _loadedScopeId;
 
@@ -114,7 +114,6 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
             'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
         allergens: 'Contains: Dairy',
         tileColorHex: 0xFFF1E6B9,
-        recipeId: 'rec_berry_oats',
       ),
       allergens: {'Dairy'},
       dietaryTags: {'vegetarian', 'high-protein'},
@@ -194,7 +193,7 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
             'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400',
         allergens: 'No declared allergens',
         tileColorHex: 0xFFE1E8D6,
-        recipeId: 'rec_chicken_quinoa',
+        recipeId: 'sample-chicken-quinoa-bowl',
       ),
       allergens: {},
       dietaryTags: {'high-protein'},
@@ -233,7 +232,6 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
             'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=400',
         allergens: 'Contains: Sesame',
         tileColorHex: 0xFFE1E8D6,
-        recipeId: 'rec_green_chickpea_bowl',
       ),
       allergens: {'Sesame'},
       dietaryTags: {'vegan', 'vegetarian', 'pescatarian'},
@@ -275,7 +273,7 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
             'https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=400',
         allergens: 'Contains: Fish, Gluten',
         tileColorHex: 0xFFF2D7C8,
-        recipeId: 'rec_lemon_salmon',
+        recipeId: 'sample-lemon-salmon-couscous',
       ),
       allergens: {'Fish', 'Gluten'},
       dietaryTags: {'pescatarian', 'high-protein'},
@@ -355,6 +353,7 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
             'https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?w=400',
         allergens: 'No declared allergens',
         tileColorHex: 0xFFF1E6B9,
+        recipeId: 'sample-roasted-chickpea-crunch',
       ),
       allergens: {},
       dietaryTags: {'vegan', 'vegetarian', 'pescatarian'},
@@ -374,7 +373,6 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
             'https://images.unsplash.com/photo-1488477181946-6428a0291777?w=400',
         allergens: 'Contains: Dairy',
         tileColorHex: 0xFFE1E8D6,
-        recipeId: 'rec_greek_yogurt_parfait',
       ),
       allergens: {'Dairy'},
       dietaryTags: {'vegetarian', 'high-protein'},
@@ -573,6 +571,13 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     );
   }
 
+  /// `m1_alt1` → `m1_alt1@2026-11-30#0`. Re-scoping an already scoped id
+  /// keeps only its template part.
+  static String _scopedMealId(String id, String dayKey, int slotIndex) {
+    final base = id.split('@').first;
+    return '$base@$dayKey#$slotIndex';
+  }
+
   DailyMealPlan _buildDefaultPlanForDate(
     DateTime date, {
     int offset = 0,
@@ -616,6 +621,14 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
       meals.addAll([b, l, d, s]);
     }
 
+    // Template ids repeat across days; scope each meal to its date and slot so
+    // replacing or logging one meal can never touch another day or slot. The
+    // `m1`…`m4` prefix is kept because alternatives are chosen by it.
+    final dayKey = _dateKey(date);
+    for (var i = 0; i < meals.length; i++) {
+      meals[i] = meals[i].copyWith(id: _scopedMealId(meals[i].id, dayKey, i));
+    }
+
     final targets = _targets;
     return DailyMealPlan(
       date: DateTime(date.year, date.month, date.day),
@@ -653,14 +666,15 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
   }
 
   @override
-  Future<DailyMealPlan> generateAiPlan({
+  Future<List<DailyMealPlan>> generateAiPlan({
     required String goal,
+    required DateTime startDate,
     required int durationDays,
     required List<String> availableFoods,
     required String mealPattern,
   }) async {
     await initialize();
-    _pendingDraftDays.clear();
+    _draftSequence++;
 
     final baseOffset =
         (_breakfastIdx + _lunchIdx + _dinnerIdx + _snackIdx + 1) % 4;
@@ -670,29 +684,41 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     _snackIdx = (_snackIdx + 1) % _snackPool.length;
 
     final daysCount = durationDays < 1 ? 1 : durationDays;
-    final startDate = DateTime.now();
+    final preferredFoods = availableFoods.isNotEmpty
+        ? availableFoods
+        : _profile.favoriteFoods.toList(growable: false);
 
+    final days = <DailyMealPlan>[];
     for (var i = 0; i < daysCount; i++) {
-      final dayDate = startDate.add(Duration(days: i));
-      var dayPlan = _buildDefaultPlanForDate(
+      // Calendar arithmetic (not Duration) keeps consecutive dates correct
+      // across daylight-saving changes.
+      final dayDate = DateTime(
+        startDate.year,
+        startDate.month,
+        startDate.day + i,
+      );
+      final dayPlan = _buildDefaultPlanForDate(
         dayDate,
         offset: baseOffset + i,
-        preferredFoods: availableFoods.isNotEmpty
-            ? availableFoods
-            : _profile.favoriteFoods.toList(growable: false),
+        preferredFoods: preferredFoods,
         mealPattern: mealPattern,
-        statusNote: 'AI $daysCount-day draft',
       );
-      dayPlan = await _decorateWithLiveContext(dayPlan, dayDate);
-      _pendingDraftDays.add(
+      // Draft ids get a generation marker so they never collide with meals
+      // already planned or logged for the same date. Nothing in a draft is
+      // logged yet.
+      final meals = [
+        for (final meal in dayPlan.meals)
+          meal.copyWith(id: '${meal.id}~ai$_draftSequence', isLogged: false),
+      ];
+      days.add(
         dayPlan.copyWith(
+          meals: meals,
           statusNote:
-              'AI $daysCount-day draft · ${dayPlan.meals.length} meals/day',
+              'AI $daysCount-day draft · Day ${i + 1} · ${meals.length} meals',
         ),
       );
     }
-
-    return _pendingDraftDays.first;
+    return List.unmodifiable(days);
   }
 
   @override
@@ -705,15 +731,18 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     List<_MealTemplate> pool;
     int nextIndex;
 
-    if (mealId.startsWith('m1') || mealId.contains('breakfast')) {
+    // Slot is inferred from the id: template ids start with m1…m4 and ids
+    // added from Discover end with the slot name.
+    final lowerId = mealId.toLowerCase();
+    if (mealId.startsWith('m1') || lowerId.contains('breakfast')) {
       pool = _filterTemplates(_breakfastPool, preferredFoods: preferred);
       _breakfastIdx = (_breakfastIdx + 1) % pool.length;
       nextIndex = _breakfastIdx;
-    } else if (mealId.startsWith('m2') || mealId.contains('lunch')) {
+    } else if (mealId.startsWith('m2') || lowerId.contains('lunch')) {
       pool = _filterTemplates(_lunchPool, preferredFoods: preferred);
       _lunchIdx = (_lunchIdx + 1) % pool.length;
       nextIndex = _lunchIdx;
-    } else if (mealId.startsWith('m3') || mealId.contains('dinner')) {
+    } else if (mealId.startsWith('m3') || lowerId.contains('dinner')) {
       pool = _filterTemplates(_dinnerPool, preferredFoods: preferred);
       _dinnerIdx = (_dinnerIdx + 1) % pool.length;
       nextIndex = _dinnerIdx;
@@ -761,39 +790,26 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
   }
 
   @override
-  Future<void> replaceMeal(String mealId, PlannedMeal newMeal) async {
+  Future<void> replaceMeal(
+    DateTime date,
+    String mealId,
+    PlannedMeal newMeal,
+  ) async {
     await initialize();
-    final todayKey = _dateKey(DateTime.now());
-    final targetKey = _plansByDate.keys.firstWhere((k) {
-      return _plansByDate[k]!.meals.any((m) => m.id == mealId);
-    }, orElse: () => todayKey);
+    final existing = await getMealPlanForDate(date);
+    if (!existing.meals.any((m) => m.id == mealId)) {
+      throw StateError('Meal $mealId is not planned for ${_dateKey(date)}.');
+    }
 
-    final targetDate =
-        _plansByDate[targetKey]?.date ??
-        DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
-    final existing = await getMealPlanForDate(targetDate);
-
+    // Only the selected meal changes; other meals of the same type stay.
     final updatedMeals = existing.meals
-        .map((m) {
-          if (m.id == mealId || m.type == newMeal.type) {
-            return newMeal.copyWith(id: mealId);
-          }
-          return m;
-        })
+        .map((m) => m.id == mealId ? newMeal.copyWith(id: mealId) : m)
         .toList(growable: false);
 
-    final targets = _targets;
-    final updatedPlan = existing.copyWith(
+    _plansByDate[_dateKey(date)] = existing.copyWith(
       meals: updatedMeals,
-      nutrition: PlanNutrition.fromMeals(
-        updatedMeals,
-        targetCalories: targets.calories,
-        targetProteinGrams: targets.proteinGrams,
-        targetCarbsGrams: targets.carbsGrams,
-        targetFatGrams: targets.fatGrams,
-      ),
+      nutrition: _nutritionFor(updatedMeals),
     );
-    _plansByDate[targetKey] = updatedPlan;
     await _persistToStore();
     _notifyChanges();
   }
@@ -821,35 +837,28 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
   }
 
   @override
-  Future<void> approvePlan(DailyMealPlan plan) async {
+  Future<void> approvePlan(List<DailyMealPlan> days) async {
     await initialize();
-    final key = _dateKey(plan.date);
-    final targets = _targets;
-    final approvedPlan = plan.copyWith(
-      nutrition: PlanNutrition.fromMeals(
-        plan.meals,
-        targetCalories: targets.calories,
-        targetProteinGrams: targets.proteinGrams,
-        targetCarbsGrams: targets.carbsGrams,
-        targetFatGrams: targets.fatGrams,
-      ),
-      statusNote: '${plan.meals.length} planned meals · Approved',
-    );
-    _plansByDate[key] = approvedPlan;
-
-    // Persist any remaining days from a multi-day AI draft batch.
-    if (_pendingDraftDays.length > 1) {
-      for (final extraDay in _pendingDraftDays.skip(1)) {
-        final extraKey = _dateKey(extraDay.date);
-        _plansByDate[extraKey] = extraDay.copyWith(
-          statusNote: '${extraDay.meals.length} planned meals · Approved',
-        );
-      }
+    if (days.isEmpty) return;
+    for (final day in days) {
+      _plansByDate[_dateKey(day.date)] = day.copyWith(
+        nutrition: _nutritionFor(day.meals),
+        statusNote: '${day.meals.length} planned meals · Approved',
+      );
     }
-    _pendingDraftDays.clear();
-
     await _persistToStore();
     _notifyChanges();
+  }
+
+  PlanNutrition _nutritionFor(List<PlannedMeal> meals) {
+    final targets = _targets;
+    return PlanNutrition.fromMeals(
+      meals,
+      targetCalories: targets.calories,
+      targetProteinGrams: targets.proteinGrams,
+      targetCarbsGrams: targets.carbsGrams,
+      targetFatGrams: targets.fatGrams,
+    );
   }
 
   void dispose() {

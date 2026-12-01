@@ -157,7 +157,7 @@ void main() {
           recommendationsRepository: recs,
         );
         final todayPlan = await mealPlan.getMealPlanForDate(DateTime.now());
-        await mealPlan.approvePlan(todayPlan);
+        await mealPlan.approvePlan([todayPlan]);
 
         final profileRepo = InMemoryProfileRepository(
           store: store,
