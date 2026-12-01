@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../../../../core/storage/local_key_value_store.dart';
+import '../../../../core/storage/user_scope_gate.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../meals/domain/repositories/meals_repository.dart';
 import '../../../onboarding/domain/repositories/onboarding_repository.dart';
@@ -43,31 +44,35 @@ class InMemoryProfileRepository implements ProfileRepository {
 
   StreamSubscription<dynamic>? _authSub;
   ProfileSettings _settings = const ProfileSettings();
-  bool _initialized = false;
-  String? _loadedScope;
+  late final UserScopeGate _gate = UserScopeGate(
+    () => _authRepository?.currentScopeId ?? 'guest',
+  );
 
-  String get _scopeKey =>
-      '${_storagePrefix}_${_authRepository?.currentScopeId ?? 'guest'}';
+  static String _keyFor(String scope) => '${_storagePrefix}_$scope';
 
   @override
   Stream<ProfileSettings> get changes => _changesController.stream;
 
   @override
-  Future<void> initialize() async {
-    final scope = _authRepository?.currentScopeId ?? 'guest';
-    if (_initialized && _loadedScope == scope) return;
-    _loadedScope = scope;
+  Future<void> initialize() => _ready();
+
+  /// Ensures [_settings] belongs to the signed-in account (waiting for a
+  /// reload in flight) and returns its scope.
+  Future<String> _ready() => _gate.ensureLoaded(_load);
+
+  Future<void Function()> _load(String scope) async {
     final raw = SharedPreferencesKeyValueStore.tryDecodeMap(
-      await _store?.getString(_scopeKey),
+      await _store?.getString(_keyFor(scope)),
     );
-    _settings = raw != null
-        ? ProfileSettings.fromJson(raw)
-        : const ProfileSettings();
-    _initialized = true;
+    return () {
+      _settings = raw != null
+          ? ProfileSettings.fromJson(raw)
+          : const ProfileSettings();
+    };
   }
 
   Future<void> _reloadFromStore() async {
-    _initialized = false;
+    _gate.invalidate();
     await initialize();
     if (!_changesController.isClosed) {
       _changesController.add(_settings);
@@ -82,9 +87,9 @@ class InMemoryProfileRepository implements ProfileRepository {
 
   @override
   Future<void> saveSettings(ProfileSettings settings) async {
-    await initialize();
+    final scope = await _ready();
     _settings = settings;
-    await _store?.setString(_scopeKey, jsonEncode(_settings.toJson()));
+    await _store?.setString(_keyFor(scope), jsonEncode(_settings.toJson()));
     if (!_changesController.isClosed) {
       _changesController.add(_settings);
     }

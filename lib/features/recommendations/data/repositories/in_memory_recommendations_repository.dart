@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../../../../core/storage/local_key_value_store.dart';
+import '../../../../core/storage/user_scope_gate.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../onboarding/domain/repositories/onboarding_repository.dart';
 import '../../domain/entities/recipe.dart';
@@ -35,16 +36,15 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
   final AuthRepository? _authRepository;
   final OnboardingRepository? _onboardingRepository;
   final Set<String> _savedRecipeIds = {};
-  bool _initialized = false;
+  late final UserScopeGate _gate = UserScopeGate(
+    () => _authRepository?.currentScopeId ?? 'guest',
+  );
   StreamSubscription<dynamic>? _authSub;
   StreamSubscription<dynamic>? _profileSub;
   final StreamController<void> _changesController =
       StreamController<void>.broadcast();
 
-  String get _storageKey {
-    final scope = _authRepository?.currentScopeId ?? 'guest';
-    return 'u:$scope:$_storageKeySuffix';
-  }
+  static String _storageKeyFor(String scope) => 'u:$scope:$_storageKeySuffix';
 
   static final List<Recipe> _defaultRecipes = [
     const Recipe(
@@ -354,37 +354,48 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
 
   @override
   Future<void> initialize() async {
-    if (_initialized) return;
-    _initialized = true;
-    await reloadSavedForCurrentUser();
+    if (_gate.isCurrent) return;
+    await _gate.ensureLoaded(_loadSaved);
+    _notify();
   }
 
+  /// Reloads the saved recipes of the signed-in account (on account changes).
   Future<void> reloadSavedForCurrentUser() async {
+    _gate.invalidate();
+    await _gate.ensureLoaded(_loadSaved);
+    _notify();
+  }
+
+  Future<void Function()> _loadSaved(String scope) async {
     final store = _store;
-    if (store == null) {
-      _changesController.add(null);
-      return;
-    }
-    final raw = await store.getString(_storageKey);
+    if (store == null) return () {};
+    final raw = await store.getString(_storageKeyFor(scope));
     final decoded = SharedPreferencesKeyValueStore.tryDecodeList(raw);
-    _savedRecipeIds.clear();
-    if (decoded != null) {
-      _savedRecipeIds.addAll(decoded.map((e) => e.toString()));
-    }
-    _changesController.add(null);
+    return () {
+      _savedRecipeIds.clear();
+      if (decoded != null) {
+        _savedRecipeIds.addAll(decoded.map((e) => e.toString()));
+      }
+    };
   }
 
-  Future<void> _ensureInitialized() async {
-    if (!_initialized && _store != null) {
-      await initialize();
-    }
+  void _notify() {
+    if (!_changesController.isClosed) _changesController.add(null);
   }
 
-  Future<void> _persistSaved() async {
+  /// Ensures [_savedRecipeIds] belongs to the signed-in account and returns
+  /// its scope. Callers must change the set before their next `await`.
+  Future<String> _ensureInitialized() async {
+    if (_store != null && !_gate.isCurrent) await initialize();
+    return _gate.ensureLoaded(_loadSaved);
+  }
+
+  /// Saves the ids under [scope]; the set is encoded before any `await`.
+  Future<void> _persistSaved(String scope) async {
     final store = _store;
     if (store == null) return;
     await store.setString(
-      _storageKey,
+      _storageKeyFor(scope),
       jsonEncode(_savedRecipeIds.toList(growable: false)),
     );
   }
@@ -518,14 +529,14 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
 
   @override
   Future<void> toggleSaveRecipe(String id) async {
-    await _ensureInitialized();
+    final scope = await _ensureInitialized();
     if (_savedRecipeIds.contains(id)) {
       _savedRecipeIds.remove(id);
     } else {
       _savedRecipeIds.add(id);
     }
-    await _persistSaved();
-    _changesController.add(null);
+    await _persistSaved(scope);
+    _notify();
   }
 
   @override

@@ -20,7 +20,7 @@ Each phase adds its executable tests and updates the status below.
 | Phase | Status |
 | --- | --- |
 | 0 Documentation | Done |
-| 1 Local isolation and race fixes | Planned |
+| 1 Local isolation and race fixes | Partly done: meals, saved recipes, profile settings, onboarding, water. AI chat and meal plans wait until the owner's local changes in those repositories are committed. Favorite foods already capture the scope per operation. |
 | 2 Rules and emulator tests | Planned |
 | 3 Saved recipes, favorite foods | Planned |
 | 4 Unified preferences, onboarding | Planned |
@@ -36,6 +36,16 @@ Each phase adds its executable tests and updates the status below.
    flight never writes A's data under B's scope, and B never sees A's data.
 2. The water goal applied after an account switch belongs to the new account.
 3. Results of a reload from a previous session generation are discarded.
+
+Executable tests: `test/features/user_data_isolation_test.dart`
+(`UserScopeGate` in `lib/core/storage/user_scope_gate.dart`; a store whose
+reads can be held reproduces the account switch). Against the pre-Phase-1
+code, the meals, saved recipes, onboarding, and water cases fail; the profile
+settings case guards against regressions. Water operations fix their account
+(id, session generation, storage scope) when they start; the "water operation
+interrupted by an account switch" cases switch accounts exactly between the
+goal read and the goal write, during an add, and before a queued profile
+event is delivered, and fail against the earlier Phase 1 water repository.
 
 ### Security rules (Phase 2)
 
