@@ -504,6 +504,32 @@ Phase 5 as implemented:
   device's additions show the next time water is read (Water screen, Home).
 - `lib/main.dart` passes both to `NutriVisionApp`.
 
+Phase 7 part A as implemented (part B, the UI, follows once the owner's
+profile screen changes are committed; the local cleanup of D7 follows Phase
+6, because meal plans are still read from the device):
+
+- `AuthRepository`: `reauthMethod` (`ReauthMethod.password` / `google`),
+  `reauthenticate({password})`, `prepareAccountDeletion()` (pauses and
+  discards queued profile writes so `users/{uid}` is not recreated), and
+  `deleteAccount()` (deletes the Authentication account, clears its local
+  auth state, signs out of Google). `AuthErrorCode.requiresRecentLogin` is
+  mapped from `requires-recent-login`.
+- `ProfileRepository`: `deleteAllUserData()` (records
+  `account.pending_deletion_uid`, deletes the cloud data through
+  `AccountDataRemoteDataSource`, then the account's device keys through
+  `AccountLocalData`), `pendingAccountDeletion()`, and
+  `clearPendingAccountDeletion()`. `exportUserData()` now adds `cloudData`
+  (every document under `users/{uid}`, timestamps as ISO strings), `aiChat`,
+  and `mealPlansOnDevice`; the earlier summary keys are unchanged.
+- `FirestoreAccountDataRemoteDataSource` deletes each subcollection in
+  batches of 400 from server reads, then `users/{uid}` last, with a 20 s limit
+  per step (offline fails instead of waiting); its subcollection list is
+  checked against the rules.
+- Use case `DeleteAccount`: re-authenticate → prepare → delete data → delete
+  account → clear the pending marker. A failure keeps the account and can be
+  retried.
+- Rules: the owner may delete `users/{uid}` (deployed by the owner).
+
 ## 12. Known risks
 
 - Orphan documents written by another device after account deletion

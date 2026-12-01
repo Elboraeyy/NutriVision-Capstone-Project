@@ -19,6 +19,10 @@ enum AuthErrorCode {
 
   /// The saved session is no longer valid; the user must sign in again.
   sessionExpired,
+
+  /// A sensitive action (deleting the account) needs a recent sign-in: the
+  /// user must confirm their identity again first.
+  requiresRecentLogin,
   unknown,
 }
 

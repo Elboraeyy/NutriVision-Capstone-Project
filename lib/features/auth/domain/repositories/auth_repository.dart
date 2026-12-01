@@ -1,5 +1,6 @@
 import '../entities/auth_sign_in_result.dart';
 import '../entities/auth_user.dart';
+import '../entities/reauth_method.dart';
 
 /// Authentication contract. Implementations throw `AuthException` (from
 /// `auth_exception.dart`) with a user-safe message when an action fails.
@@ -54,4 +55,26 @@ abstract interface class AuthRepository {
   /// never deleted) and [userChanges] emits null. Offline or other errors
   /// keep the session. Checks may be skipped when one ran recently.
   Future<void> revalidateSession();
+
+  // --- Account deletion (docs/user-data-architecture.md, section 9) -------
+
+  /// How the signed-in user confirms their identity again; null when
+  /// signed out.
+  ReauthMethod? get reauthMethod;
+
+  /// Confirms the signed-in user's identity again, which account deletion
+  /// requires shortly beforehand. [password] is needed for
+  /// [ReauthMethod.password]. A wrong password throws `AuthException` with
+  /// `invalidCredentials`.
+  Future<void> reauthenticate({String? password});
+
+  /// Stops this device's background writes for the signed-in account (queued
+  /// profile writes), so nothing recreates its data while it is deleted.
+  Future<void> prepareAccountDeletion();
+
+  /// Deletes the signed-in account from Authentication and ends the session
+  /// ([userChanges] emits null). Call after the account's data is deleted.
+  /// Throws `AuthException` with `requiresRecentLogin` when the sign-in is
+  /// too old; [reauthenticate] and call again.
+  Future<void> deleteAccount();
 }

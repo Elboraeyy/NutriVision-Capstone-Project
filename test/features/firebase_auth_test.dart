@@ -18,6 +18,7 @@ import 'package:nutrivision_capstone_project/features/auth/data/repositories/fir
 import 'package:nutrivision_capstone_project/features/auth/data/repositories/user_profile_sync.dart';
 import 'package:nutrivision_capstone_project/features/auth/domain/entities/auth_exception.dart';
 import 'package:nutrivision_capstone_project/features/auth/domain/entities/auth_user.dart';
+import 'package:nutrivision_capstone_project/features/auth/domain/entities/reauth_method.dart';
 import 'package:nutrivision_capstone_project/features/auth/domain/usecases/sign_in.dart';
 import 'package:nutrivision_capstone_project/features/auth/domain/usecases/sign_out.dart';
 import 'package:nutrivision_capstone_project/features/auth/domain/usecases/sign_up.dart';
@@ -32,8 +33,11 @@ import 'package:nutrivision_capstone_project/features/onboarding/data/repositori
 import 'package:nutrivision_capstone_project/features/onboarding/domain/entities/onboarding_profile.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/goal_screen.dart';
 import 'package:nutrivision_capstone_project/features/welcome/presentation/screens/welcome_screen.dart';
+import 'package:nutrivision_capstone_project/features/profile/data/repositories/in_memory_profile_repository.dart';
+import 'package:nutrivision_capstone_project/features/profile/domain/usecases/delete_account.dart';
 import 'package:nutrivision_capstone_project/main.dart';
 
+import 'fakes/account_data_remote_fake.dart';
 import 'fakes/preferences_remote_fakes.dart';
 
 // Firebase Authentication + Firestore user profiles, with hand-written fakes
@@ -132,9 +136,44 @@ class FakeAuthDataSource implements FirebaseAuthRemoteDataSource {
     resetEmails.add(email);
   }
 
+  /// Thrown by [deleteCurrentAccount], when set (for example
+  /// `requires-recent-login`).
+  AuthException? deleteError;
+
   @override
   Future<void> deleteCurrentAccount() async {
+    final error = deleteError;
+    if (error != null) throw error;
     deletedAccounts++;
+  }
+
+  /// Provider ids of the signed-in account.
+  List<String> providerIds = const ['password'];
+  final List<String> reauths = [];
+
+  /// Thrown by the next re-authentication, when set.
+  AuthException? reauthError;
+
+  @override
+  List<String> get currentProviderIds =>
+      current == null ? const [] : providerIds;
+
+  @override
+  Future<void> reauthenticateWithPassword(String password) async {
+    final error = reauthError;
+    if (error != null) throw error;
+    final entry = _accounts[current?.email];
+    if (entry != null && entry.$1 != password) {
+      throw FirebaseAuthErrorMapper.fromFirebaseCode('wrong-password');
+    }
+    reauths.add('password');
+  }
+
+  @override
+  Future<void> reauthenticateWithGoogle() async {
+    final error = reauthError;
+    if (error != null) throw error;
+    reauths.add('google');
   }
 
   /// Thrown by the next server checks of the session, when set.
@@ -683,7 +722,12 @@ void main() {
     expect(rules, contains('request.auth.uid == userId'));
     expect(rules, contains('data.email == request.auth.token.email'));
     expect(rules, contains('allow list: if false;'));
-    expect(rules, contains('allow delete: if false;'));
+    // Only the owner deletes users/{uid} (account deletion, Phase 7).
+    final profileRule = rules.substring(
+      rules.indexOf('match /users/{userId}'),
+      rules.indexOf('// --- Shared validators'),
+    );
+    expect(profileRule, contains('allow delete: if isOwner();'));
     expect(rules, contains('match /{document=**}'));
   });
 
@@ -2171,6 +2215,135 @@ void main() {
 
       expect(s.auth.signOuts, 1);
       expect(s.repository.currentUser, isNull);
+      s.repository.dispose();
+    });
+  });
+
+  // Phase 7 (part A): client-side account deletion.
+  group('FirebaseAuthRepository: account deletion', () {
+    test('the confirmation method follows the account provider', () async {
+      final s = _setUp();
+      await s.repository.initialize();
+      expect(s.repository.reauthMethod, isNull, reason: 'signed out');
+
+      await _signUpMaya(s.repository);
+      expect(s.repository.reauthMethod, ReauthMethod.password);
+
+      s.auth.providerIds = const ['google.com'];
+      expect(s.repository.reauthMethod, ReauthMethod.google);
+      s.repository.dispose();
+    });
+
+    test('re-authentication checks the password or asks Google', () async {
+      final s = _setUp();
+      await s.repository.initialize();
+      await _signUpMaya(s.repository);
+
+      await expectLater(
+        s.repository.reauthenticate(),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.code,
+            'code',
+            AuthErrorCode.invalidCredentials,
+          ),
+        ),
+        reason: 'a password account needs the password',
+      );
+      await expectLater(
+        s.repository.reauthenticate(password: 'wrong'),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.code,
+            'code',
+            AuthErrorCode.invalidCredentials,
+          ),
+        ),
+      );
+      await s.repository.reauthenticate(password: 'Password1');
+
+      s.auth.providerIds = const ['google.com'];
+      await s.repository.reauthenticate();
+      expect(s.auth.reauths, ['password', 'google']);
+      s.repository.dispose();
+    });
+
+    test('deleting the account ends the session', () async {
+      final s = _setUp();
+      await s.repository.initialize();
+      await _signUpMaya(s.repository);
+      final signedOut = s.repository.userChanges.firstWhere((u) => u == null);
+
+      await s.repository.deleteAccount();
+
+      expect(s.auth.deletedAccounts, 1);
+      expect(await signedOut, isNull);
+      expect(s.repository.currentUser, isNull);
+      expect(s.repository.currentScopeId, 'guest');
+      s.repository.dispose();
+    });
+
+    test('an old sign-in must be confirmed again; the account stays', () async {
+      final s = _setUp();
+      await s.repository.initialize();
+      await _signUpMaya(s.repository);
+      s.auth.deleteError = FirebaseAuthErrorMapper.fromFirebaseCode(
+        'requires-recent-login',
+      );
+
+      await expectLater(
+        s.repository.deleteAccount(),
+        throwsA(
+          isA<AuthException>().having(
+            (e) => e.code,
+            'code',
+            AuthErrorCode.requiresRecentLogin,
+          ),
+        ),
+      );
+      expect(s.auth.deletedAccounts, 0);
+      expect(s.repository.currentUser, isNotNull);
+      s.repository.dispose();
+    });
+
+    test('DeleteAccount: data first, the account last; a failed last step '
+        'is retried after confirming again', () async {
+      final s = _setUp();
+      await s.repository.initialize();
+      await _signUpMaya(s.repository);
+      final uid = s.repository.currentScopeId;
+      final remote = FakeAccountDataRemote();
+      final profile = InMemoryProfileRepository(
+        store: s.store,
+        authRepository: s.repository,
+        accountDataRemote: remote,
+      );
+      addTearDown(profile.dispose);
+      await s.store.setString('ai_chat_v1_$uid', '[]');
+      final deleteAccount = DeleteAccount(
+        authRepository: s.repository,
+        profileRepository: profile,
+      );
+      s.auth.deleteError = FirebaseAuthErrorMapper.fromFirebaseCode(
+        'requires-recent-login',
+      );
+
+      await expectLater(
+        deleteAccount(password: 'Password1'),
+        throwsA(isA<AuthException>()),
+      );
+      // The data is gone, the account is kept, and the deletion is pending.
+      expect(remote.deleted, [uid]);
+      expect(await s.store.getString('ai_chat_v1_$uid'), isNull);
+      expect(s.repository.currentUser, isNotNull);
+      expect(await profile.pendingAccountDeletion(), uid);
+
+      s.auth.deleteError = null;
+      await deleteAccount(password: 'Password1');
+
+      expect(s.auth.deletedAccounts, 1);
+      expect(s.repository.currentUser, isNull);
+      expect(await profile.pendingAccountDeletion(), isNull);
       s.repository.dispose();
     });
   });

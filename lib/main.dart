@@ -16,6 +16,7 @@ import 'features/auth/data/repositories/firebase_auth_repository.dart';
 import 'features/meals/data/datasources/meal_logs_remote_data_source.dart';
 import 'features/nutrition/data/datasources/favorite_foods_remote_data_source.dart';
 import 'features/onboarding/data/datasources/onboarding_remote_data_source.dart';
+import 'features/profile/data/datasources/account_data_remote_data_source.dart';
 import 'features/profile/data/datasources/profile_settings_remote_data_source.dart';
 import 'features/recommendations/data/datasources/saved_recipes_remote_data_source.dart';
 import 'features/recommendations/data/datasources/supabase_meal_catalog_remote_data_source.dart';
@@ -94,6 +95,9 @@ Future<void> main() async {
       waterDataSource: FirestoreWaterDataSource(
         firestore,
         () => authRepository.currentScopeId,
+      ),
+      accountDataRemoteDataSource: FirestoreAccountDataRemoteDataSource(
+        firestore,
       ),
     ),
   );

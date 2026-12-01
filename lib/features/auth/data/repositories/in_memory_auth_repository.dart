@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/entities/auth_exception.dart';
 import '../../domain/entities/auth_sign_in_result.dart';
 import '../../domain/entities/auth_user.dart';
+import '../../domain/entities/reauth_method.dart';
 import '../../domain/repositories/auth_repository.dart';
 
 /// In-memory [AuthRepository] for tests and for running the app without
@@ -137,6 +138,40 @@ class InMemoryAuthRepository implements AuthRepository {
   /// Local accounts cannot be disabled remotely.
   @override
   Future<void> revalidateSession() async {}
+
+  /// Local accounts always use a password.
+  @override
+  ReauthMethod? get reauthMethod =>
+      _currentUser == null ? null : ReauthMethod.password;
+
+  @override
+  Future<void> reauthenticate({String? password}) async {
+    final user = _currentUser;
+    if (user == null) {
+      throw const AuthException(
+        'Your session has expired. Please sign in again.',
+        code: AuthErrorCode.sessionExpired,
+      );
+    }
+    final digest = _accounts[user.email]?['digest'];
+    if (password == null || _hashPassword(user.email, password) != digest) {
+      throw const AuthException(
+        'Incorrect email or password.',
+        code: AuthErrorCode.invalidCredentials,
+      );
+    }
+  }
+
+  @override
+  Future<void> prepareAccountDeletion() async {}
+
+  @override
+  Future<void> deleteAccount() async {
+    final user = _currentUser;
+    if (user == null) return;
+    _accounts.remove(user.email);
+    await signOut();
+  }
 
   Future<AuthUser> _startSession(String email, String name) async {
     _currentUser = AuthUser(id: email, name: name, email: email);

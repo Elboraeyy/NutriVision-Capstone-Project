@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../../../../core/storage/account_local_data.dart';
 import '../../../../core/storage/local_key_value_store.dart';
 import '../../../../core/storage/user_scope_gate.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
@@ -10,6 +11,7 @@ import '../../../recommendations/domain/repositories/recommendations_repository.
 import '../../../water_tracker/domain/repositories/water_repository.dart';
 import '../../domain/entities/profile_settings.dart';
 import '../../domain/repositories/profile_repository.dart';
+import '../datasources/account_data_remote_data_source.dart';
 import '../datasources/profile_settings_remote_data_source.dart';
 import '../models/settings_preferences_section.dart';
 
@@ -30,6 +32,7 @@ class InMemoryProfileRepository implements ProfileRepository {
     WaterRepository? waterRepository,
     RecommendationsRepository? recommendationsRepository,
     ProfileSettingsRemoteDataSource? settingsRemote,
+    AccountDataRemoteDataSource? accountDataRemote,
     this.firstSnapshotTimeout = const Duration(seconds: 10),
   }) : _store = store,
        _authRepository = authRepository,
@@ -37,7 +40,8 @@ class InMemoryProfileRepository implements ProfileRepository {
        _mealsRepository = mealsRepository,
        _waterRepository = waterRepository,
        _recommendationsRepository = recommendationsRepository,
-       _settingsRemote = settingsRemote {
+       _settingsRemote = settingsRemote,
+       _accountDataRemote = accountDataRemote {
     _authSub = _authRepository?.userChanges.listen((_) {
       unawaited(_reloadFromStore());
     });
@@ -52,6 +56,9 @@ class InMemoryProfileRepository implements ProfileRepository {
   final WaterRepository? _waterRepository;
   final RecommendationsRepository? _recommendationsRepository;
   final ProfileSettingsRemoteDataSource? _settingsRemote;
+
+  /// All of the account's cloud data, for export and account deletion.
+  final AccountDataRemoteDataSource? _accountDataRemote;
 
   /// Longest wait for the first remote settings of an account; after it the
   /// defaults are used until Firestore answers.
@@ -201,6 +208,8 @@ class InMemoryProfileRepository implements ProfileRepository {
     final savedRecipes =
         await _recommendationsRepository?.getSavedRecipes() ?? const [];
 
+    final scope = _authRepository?.currentScopeId ?? _guestScope;
+    final accountRemote = _accountDataRemote;
     return {
       'exportedAt': DateTime.now().toIso8601String(),
       'user': user == null
@@ -213,8 +222,49 @@ class InMemoryProfileRepository implements ProfileRepository {
       'loggedMealsCount': meals.length,
       'loggedMeals': meals.map((m) => m.toJson()).toList(growable: false),
       'savedRecipesCount': savedRecipes.length,
+      // Everything stored for the account in the cloud (all meals, every
+      // water day, saved recipes, favorites, preferences).
+      if (accountRemote != null && scope != _guestScope)
+        'cloudData': await accountRemote.exportAll(scope),
+      // Kept only on this device.
+      'aiChat': await _localJson('ai_chat_v1_$scope'),
+      'mealPlansOnDevice': await _localJson('meal_plans_v1_$scope'),
     };
   }
+
+  Future<Object?> _localJson(String key) async {
+    final raw = await _store?.getString(key);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return jsonDecode(raw);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Device-wide marker of an account deletion that has not finished.
+  static const pendingDeletionKey = 'account.pending_deletion_uid';
+
+  @override
+  Future<void> deleteAllUserData() async {
+    final scope = _authRepository?.currentScopeId ?? _guestScope;
+    if (scope == _guestScope) return;
+    await _store?.setString(pendingDeletionKey, scope);
+    // Stop following the account's settings before they disappear.
+    await _remoteSub?.cancel();
+    _remoteSub = null;
+    await _accountDataRemote?.deleteAll(scope);
+    final store = _store;
+    if (store != null) await AccountLocalData.remove(store, scope);
+  }
+
+  @override
+  Future<String?> pendingAccountDeletion() async =>
+      _store?.getString(pendingDeletionKey);
+
+  @override
+  Future<void> clearPendingAccountDeletion() async =>
+      _store?.remove(pendingDeletionKey);
 
   @override
   Future<void> clearAllUserLogs() async {
