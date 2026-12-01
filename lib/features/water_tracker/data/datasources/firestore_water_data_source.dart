@@ -78,6 +78,11 @@ class FirestoreWaterDataSource implements WaterLocalDataSource {
         data = null;
       }
     }
+    return _model(uid, date, data);
+  }
+
+  /// The day's values in [data] (null when the day has no document yet).
+  WaterIntakeModel _model(String uid, String date, Map<String, dynamic>? data) {
     final goal =
         (data?[WaterDayDocument.goalField] as num?)?.toInt() ??
         _lastGoal[uid] ??
@@ -111,6 +116,25 @@ class FirestoreWaterDataSource implements WaterLocalDataSource {
           )
           .catchError((Object _) {}),
     );
+  }
+
+  /// Snapshots with this device's unsent writes are skipped (the write
+  /// methods already returned those values), and so are snapshots whose
+  /// values did not change, such as the server confirming this device's
+  /// write.
+  @override
+  Stream<WaterIntakeModel> watchDay({
+    required String scope,
+    required String date,
+  }) {
+    if (scope == _guestScope) return const Stream<WaterIntakeModel>.empty();
+    return _day(scope, date)
+        .snapshots()
+        .where((snapshot) => !snapshot.metadata.hasPendingWrites)
+        .map((snapshot) => _model(scope, date, snapshot.data()))
+        .distinct(
+          (a, b) => a.consumedMl == b.consumedMl && a.goalMl == b.goalMl,
+        );
   }
 
   @override

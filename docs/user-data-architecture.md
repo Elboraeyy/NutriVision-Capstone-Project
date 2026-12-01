@@ -475,7 +475,11 @@ Phase 3 as implemented (the pattern for later phases):
   are ordered on the device: an unconfirmed save counts as the newest.
 - Firestore persistence is set explicitly in `lib/main.dart` (D9).
 - Favorite foods have no change stream (D8): another device's change shows
-  the next time they are read (when Add Food opens).
+  the next time they are read (when Add Food opens). The repository already
+  follows them live; the only screen showing them, Add Food, reads
+  `NutritionRepository` directly (deferred violation 1 in
+  `agents/skills/architecture-audit-refactor.md`), so a stream waits until
+  the owner approves repairing that screen (owner decision, 2026-12-01).
 
 Phase 4 as implemented:
 
@@ -519,8 +523,15 @@ Phase 5 as implemented:
   that day's total and goal; additions use `FieldValue.increment`; the goal
   is always written so an addition can create the day; an addition over the
   rules' daily limit (50 L) is ignored; reads use the server and fall back to
-  the cache (which includes unsent writes). Water has no live stream: another
-  device's additions show the next time water is read (Water screen, Home).
+  the cache (which includes unsent writes).
+- Live water (follow-up, 2026-12-01): `WaterLocalDataSource.watchDay`
+  follows today's document of the signed-in account (`snapshots()`, skipping
+  this device's unsent writes and unchanged values). `WaterRepositoryImpl`
+  follows the day its last read or write returned, changes to the new day
+  after midnight on the next read, stops on account changes, and announces a
+  server value that differs from the last known one on `changes`, which
+  `WaterBloc` and Home already reload from. The device-only data source never
+  emits.
 - `lib/main.dart` passes both to `NutriVisionApp`.
 
 Phase 6 (and the rest of Phase 1) as implemented:

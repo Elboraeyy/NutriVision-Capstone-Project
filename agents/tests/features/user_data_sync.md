@@ -131,7 +131,13 @@ back to the recent list, account isolation, a meal from another device
 appears, updates for a previous account are ignored, the first list after a
 slow start is applied, deletes, signed-out memory only, meal and water
 documents match the rules' field lists and limits, and a stored meal reads
-back unchanged). The Firestore water data source
+back unchanged). Live water: `test/features/water_live_sync_test.dart`
+(water or a goal changed on another device updates the open Water screen;
+the server confirming this device's write reloads nothing; after an account
+switch only the new account is followed; a new day follows that day's
+document; device-only storage never emits). Against the previous repository
+the four update and following cases fail; the confirmation case guards
+against extra reloads. The Firestore water data source
 (`FirestoreWaterDataSource`) has no unit tests (it needs Firestore); its
 increments, per-day goal, daily limit, and offline reads are covered by the
 manual checks, and the repository's account-switch handling by
@@ -245,6 +251,10 @@ Phase 5:
    turn the network on: both reach the console and device 2.
 5. Edit and delete a meal: the console follows; `createdAt` does not change.
 6. Account B: none of A's meals or water.
+7. Live water: keep the Water screen open on device 2 (account A) and add
+   250 ml on device 1: device 2 shows the new total within seconds without
+   reopening the screen, and so does Home. Adding on device 2 itself shows
+   at once with no flicker.
 
 Phase 6:
 

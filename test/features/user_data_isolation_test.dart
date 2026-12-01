@@ -464,6 +464,12 @@ class _FakeWaterSource implements WaterLocalDataSource {
     _consumed[s] = 0;
     return _model(s);
   }
+
+  @override
+  Stream<WaterIntakeModel> watchDay({
+    required String scope,
+    required String date,
+  }) => const Stream<WaterIntakeModel>.empty();
 }
 
 /// Onboarding whose loaded profile always belongs to the signed-in account;
