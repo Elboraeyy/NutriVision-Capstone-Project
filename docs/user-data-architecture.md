@@ -108,15 +108,16 @@ Document id is the constant `current`.
 | Field | Type | R/O | Source / limits |
 | --- | --- | --- | --- |
 | schemaVersion | int | R | `1` |
-| onboarding | map | R | `OnboardingProfile.toJson()` |
+| onboarding | map | O until the onboarding feature first writes it | `OnboardingProfile.toJson()` |
 | onboarding.goal, gender, activityLevel | string? | O | ≤ 100 |
-| onboarding.age | int? | O | 10–120 |
-| onboarding.heightCm, weightKg | number? | O | sane ranges |
-| onboarding.dietaryPreferences, favoriteFoods, excludedIngredients, allergies | list<string> | R (may be empty) | ≤ 50 items, each ≤ 100 |
+| onboarding.age | int? | O | 1–150 (rules); the app checks 13–110 |
+| onboarding.heightCm | number? | O | 1–400 (rules); the app checks 90–250 |
+| onboarding.weightKg | number? | O | 1–1000 (rules); the app checks 25–300 |
+| onboarding.dietaryPreferences, favoriteFoods, excludedIngredients, allergies | list<string> | R (may be empty) | ≤ 50 items (rules); each ≤ 100 (data layer) |
 | onboarding.noAllergies | bool | R | |
-| onboarding.customTargets | map? | O | `NutritionTargets.toJson()` |
+| onboarding.customTargets | map? | O | `NutritionTargets.toJson()`: calories 0–20000, macros 0–5000, waterMl 0–20000 (ints) |
 | onboarding.isCompleted | bool | R | drives Splash routing |
-| settings | map | R | `ProfileSettings.toJson()` without `pushPermissionStatus` |
+| settings | map | O until the profile feature first writes it | `ProfileSettings.toJson()` without `pushPermissionStatus` |
 | settings.mealReminders, waterReminders, weeklyInsights, shareAnonymousAnalytics, allowAiContext | bool | R | |
 | settings.reminderHour | int | R | 0–23 |
 | settings.reminderMinute | int | R | 0–59 |
@@ -130,6 +131,16 @@ Only the inputs of nutrition goals are stored (body metrics and
 Each feature replaces only its own section:
 `SetOptions(mergeFields: ['onboarding', 'updatedAt', 'schemaVersion'])` for
 onboarding and `['settings', 'updatedAt', 'schemaVersion']` for settings.
+Because each feature writes its section first on its own, the rules accept a
+document with either section absent and validate a section whenever it is
+present.
+
+Rules ranges are sanity limits, wider than the app's input checks. The data
+layer must validate values (and list item lengths, which rules cannot check)
+before writing, because a write rejected by the rules after going offline is
+lost. Note for Phase 4: the Goals & Preferences screen parses age, height, and
+weight without range checks
+(`lib/features/profile/presentation/screens/goals_preferences_screen.dart`).
 
 ### `users/{uid}/savedRecipes/{recipeId}`
 
@@ -169,14 +180,21 @@ Document id is the existing `LoggedMeal.id` (created as
 | createdAt | timestamp | R, server, write-once |
 | updatedAt | timestamp | R, server |
 
+A new meal is written with a full `set` that includes `createdAt` and
+`updatedAt` (server time). An edit merges the fields without `createdAt`, so
+the stored value is kept; the rules reject any change to it. If the meal was
+deleted on another device, that edit becomes a create without `createdAt`
+and is rejected instead of restoring the meal. Nutrition values: calories
+0–20000; protein, carbs, fat strings ≤ 50.
+
 ### `users/{uid}/mealPlans/{yyyy-MM-dd}`
 
 | Field | Type | R/O |
 | --- | --- | --- |
 | date | string | R, `== docId` |
 | meals | list<map> (`PlannedMeal.toJson()`) | R, ≤ 12 |
-| nutrition | map (`PlanNutrition.toJson()`) | R |
-| statusNote | string | R |
+| nutrition | map (`PlanNutrition.toJson()`) | R; calories 0–50000, macros 0–5000 (ints), note string? ≤ 500 |
+| statusNote | string | R, ≤ 500 |
 | updatedAt | timestamp | R, server |
 
 `formattedDate` and `isToday` are not stored; the data-layer mapper derives
@@ -187,8 +205,8 @@ them when reading. The `DailyMealPlan` entity is unchanged.
 | Field | Type | R/O |
 | --- | --- | --- |
 | date | string | R, `== docId` |
-| consumedMl | int | R, 0–20000, added with `FieldValue.increment` |
-| goalMl | int | R, 1–10000, the goal for that day |
+| consumedMl | int | R, 0–50000, added with `FieldValue.increment` (the rules check the resulting value) |
+| goalMl | int | R, 1–20000, the goal for that day |
 | updatedAt | timestamp | R, server |
 
 ### Relationships
@@ -298,6 +316,9 @@ applies the same rule to the current local storage.
 
 ## 8. Security rules design
 
+Implemented in Phase 2 in [`firestore.rules`](../firestore.rules); the outline
+below shows the shape.
+
 ```text
 match /users/{userId} {
   function isOwner() { return request.auth != null && request.auth.uid == userId; }
@@ -331,11 +352,17 @@ Principles:
 1. Subcollection rules never call `exists()` on the parent document, so
    deletion order and retries do not matter and no extra reads are billed.
 2. `list` stays denied on `users`; owners may list their own subcollections.
-3. A test compares each rule's field list with its DTO, like the existing
-   `allowedFields` test.
+3. Each phase that adds a DTO adds a test comparing the DTO's fields with the
+   rule's field list, like the existing `allowedFields` test.
 4. No composite indexes are needed.
-5. Rules tests follow `test/firestore_rules/users_rules.test.mjs` (Node fetch
-   against the emulator, no npm packages).
+5. Rules tests: `test/firestore_rules/users_rules.test.mjs` (profile) and
+   `test/firestore_rules/user_data_rules.test.mjs` (subcollections), using Node
+   fetch against the emulator and no npm packages. Run them with
+   `--test-concurrency=1`, because each file clears the emulator.
+6. Rules check list sizes but not each element (rules have no loops), and
+   cannot cap the number of documents.
+7. Collection group queries and any other path under `users/{uid}` (for
+   example AI chat) stay denied.
 
 ## 9. Account deletion (client-side)
 

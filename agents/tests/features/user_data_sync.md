@@ -21,7 +21,7 @@ Each phase adds its executable tests and updates the status below.
 | --- | --- |
 | 0 Documentation | Done |
 | 1 Local isolation and race fixes | Partly done: meals, saved recipes, profile settings, onboarding, water. AI chat and meal plans wait until the owner's local changes in those repositories are committed. Favorite foods already capture the scope per operation. |
-| 2 Rules and emulator tests | Planned |
+| 2 Rules and emulator tests | Done (emulator only); the owner deploys `firestore.rules` before Phase 3 ships |
 | 3 Saved recipes, favorite foods | Planned |
 | 4 Unified preferences, onboarding | Planned |
 | 5 Meal logs, water | Planned |
@@ -58,6 +58,22 @@ event is delivered, and fail against the earlier Phase 1 water repository.
    `users` stays denied.
 7. Each rule's field list matches its DTO (like the existing `allowedFields`
    test); existing `users_rules.test.mjs` cases still pass.
+
+Executable tests: `test/firestore_rules/user_data_rules.test.mjs` (20 cases:
+P1–P6 preferences, S1–S3 saved recipes, F1 favorite foods, M1–M3 meal logs,
+MP1–MP2 meal plans, W1–W2 water days, X1–X3 collection group queries, no
+dependency on the profile document, closed paths such as AI chat). Run both
+rules files in one emulator session:
+
+```text
+firebase emulators:exec --only firestore --project demo-nutrivision \
+  "node --test --test-concurrency=1 test/firestore_rules/users_rules.test.mjs test/firestore_rules/user_data_rules.test.mjs"
+```
+
+Result (2026-12-01): 34/34 pass. Against the previous rules 15 of the 20 new
+cases fail (every allowed write was denied), and against owner-only rules
+without validation 10 fail (every schema case), so the cases depend on the
+new rules. Case 7 (DTO comparison) is added with each DTO in Phases 3–6.
 
 ### Sync features (Phases 3–6)
 
