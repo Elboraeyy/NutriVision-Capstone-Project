@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../nutrition/data/repositories/in_memory_nutrition_repository.dart';
 import '../../../nutrition/domain/entities/food_nutrition_item.dart';
-import '../../../nutrition/domain/repositories/nutrition_repository.dart';
+import '../../../nutrition/domain/usecases/find_best_food_match.dart';
 import '../../../onboarding/domain/repositories/onboarding_repository.dart';
 import '../../domain/entities/logged_meal.dart';
 import '../../domain/entities/meal_draft.dart';
@@ -180,11 +179,10 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     required this.saveMeal,
     required this.deleteMeal,
     MealsRepository? mealsRepository,
-    NutritionRepository? nutritionRepository,
+    FindBestFoodMatch? findBestFoodMatch,
     OnboardingRepository? onboardingRepository,
   }) : _mealsRepository = mealsRepository,
-       _nutritionRepository =
-           nutritionRepository ?? InMemoryNutritionRepository(),
+       _findBestFoodMatch = findBestFoodMatch,
        _onboardingRepository = onboardingRepository,
        super(const MealsState()) {
     on<MealsStarted>(_onStarted);
@@ -214,7 +212,10 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
   final SaveMeal saveMeal;
   final DeleteMeal deleteMeal;
   final MealsRepository? _mealsRepository;
-  final NutritionRepository _nutritionRepository;
+
+  /// Matches food names to reference nutrition; without it, names stay
+  /// unmatched.
+  final FindBestFoodMatch? _findBestFoodMatch;
   final OnboardingRepository? _onboardingRepository;
   StreamSubscription<void>? _changesSub;
 
@@ -290,7 +291,7 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
 
     final foods = <MealFoodItem>[];
     for (final foodName in candidateNames) {
-      final ref = await _nutritionRepository.findBestMatch(foodName);
+      final ref = await _findBestFoodMatch?.call(foodName);
       if (ref == null) continue;
       final hasAllergyConflict = ref.allergens.any(
         (a) => allergies.any((u) => u.toLowerCase() == a.toLowerCase()),
@@ -407,7 +408,7 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
         resolved.proteinPer100g == 10 &&
         resolved.carbsPer100g == 15 &&
         resolved.fatPer100g == 4) {
-      final ref = await _nutritionRepository.findBestMatch(resolved.name);
+      final ref = await _findBestFoodMatch?.call(resolved.name);
       if (ref != null) {
         resolved = _itemFromReference(
           ref,
@@ -453,7 +454,7 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     );
 
     if (event.name != null && event.name!.trim() != existing.name.trim()) {
-      final ref = await _nutritionRepository.findBestMatch(event.name!);
+      final ref = await _findBestFoodMatch?.call(event.name!);
       if (ref != null) {
         updated = _itemFromReference(
           ref,

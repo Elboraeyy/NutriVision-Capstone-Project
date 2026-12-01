@@ -8,8 +8,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
-import '../../../nutrition/data/repositories/in_memory_nutrition_repository.dart';
-import '../../../nutrition/domain/entities/food_nutrition_item.dart';
+import '../../../nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
@@ -676,6 +675,7 @@ class _MealReviewBody extends StatelessWidget {
 
   Future<void> _showFoodPickerSheet(BuildContext context) async {
     final mealsBloc = context.read<MealsBloc>();
+    final catalogBloc = context.read<FoodCatalogBloc>();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -683,11 +683,14 @@ class _MealReviewBody extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetContext) => _FoodPickerSheet(
-        onFoodPicked: (food) {
-          mealsBloc.add(MealDraftFoodAdded(food));
-          Navigator.pop(sheetContext);
-        },
+      builder: (sheetContext) => BlocProvider.value(
+        value: catalogBloc,
+        child: _FoodPickerSheet(
+          onFoodPicked: (food) {
+            mealsBloc.add(MealDraftFoodAdded(food));
+            Navigator.pop(sheetContext);
+          },
+        ),
       ),
     );
   }
@@ -704,7 +707,12 @@ class _FoodPickerSheet extends StatefulWidget {
 
 class _FoodPickerSheetState extends State<_FoodPickerSheet> {
   final TextEditingController _queryController = TextEditingController();
-  List<FoodNutritionItem> _results = InMemoryNutritionRepository.catalog;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<FoodCatalogBloc>().add(const FoodCatalogStarted());
+  }
 
   @override
   void dispose() {
@@ -712,22 +720,8 @@ class _FoodPickerSheetState extends State<_FoodPickerSheet> {
     super.dispose();
   }
 
-  void _onSearch(String query) {
-    final clean = query.trim().toLowerCase();
-    setState(() {
-      if (clean.isEmpty) {
-        _results = InMemoryNutritionRepository.catalog;
-      } else {
-        _results = InMemoryNutritionRepository.catalog
-            .where(
-              (f) =>
-                  f.name.toLowerCase().contains(clean) ||
-                  f.category.toLowerCase().contains(clean),
-            )
-            .toList(growable: false);
-      }
-    });
-  }
+  void _onSearch(String query) =>
+      context.read<FoodCatalogBloc>().add(FoodCatalogSearched(query));
 
   @override
   Widget build(BuildContext context) {
@@ -772,86 +766,94 @@ class _FoodPickerSheetState extends State<_FoodPickerSheet> {
               ),
               const SizedBox(height: 12),
               Expanded(
-                child: _results.isEmpty
-                    ? Center(
-                        child: TextButton.icon(
-                          onPressed: () {
-                            final customName = _queryController.text.trim();
-                            if (customName.isEmpty) return;
-                            widget.onFoodPicked(
-                              MealFoodItem(
-                                name: customName,
-                                amount: '100',
-                                caloriesPer100g: 150,
-                                proteinPer100g: 8,
-                                carbsPer100g: 18,
-                                fatPer100g: 5,
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.add_circle_outline),
-                          label: Text(
-                            'Add "${_queryController.text.trim()}" (150 kcal / 100g)',
-                          ),
-                        ),
-                      )
-                    : ListView.separated(
-                        controller: scrollController,
-                        itemCount: _results.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (_, index) {
-                          final ref = _results[index];
-                          final preview = ref.calculateFor(
-                            ref.defaultAmount,
-                            ref.defaultUnit,
-                          );
-                          return ListTile(
-                            tileColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              side: const BorderSide(
-                                color: AppColors.softGreen,
+                child: BlocBuilder<FoodCatalogBloc, FoodCatalogState>(
+                  builder: (context, catalog) {
+                    final results = catalog.foods;
+                    return results.isEmpty
+                        ? Center(
+                            child: TextButton.icon(
+                              onPressed: () {
+                                final customName = _queryController.text.trim();
+                                if (customName.isEmpty) return;
+                                widget.onFoodPicked(
+                                  MealFoodItem(
+                                    name: customName,
+                                    amount: '100',
+                                    caloriesPer100g: 150,
+                                    proteinPer100g: 8,
+                                    carbsPer100g: 18,
+                                    fatPer100g: 5,
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.add_circle_outline),
+                              label: Text(
+                                'Add "${_queryController.text.trim()}" (150 kcal / 100g)',
                               ),
                             ),
-                            title: Text(
-                              ref.name,
-                              style: const TextStyle(
-                                color: AppColors.darkGreen,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            subtitle: Text(
-                              '${ref.defaultAmount.toStringAsFixed(0)} ${ref.defaultUnit} · '
-                              '${preview.calories} kcal · '
-                              '${preview.protein.round()}g P',
-                              style: const TextStyle(
-                                color: AppColors.mutedGreen,
-                                fontSize: 12,
-                              ),
-                            ),
-                            trailing: const Icon(
-                              Icons.add_circle_rounded,
-                              color: AppColors.green,
-                            ),
-                            onTap: () {
-                              widget.onFoodPicked(
-                                MealFoodItem(
-                                  name: ref.name,
-                                  amount: ref.defaultAmount.toStringAsFixed(0),
-                                  unit: ref.defaultUnit,
-                                  caloriesPer100g: ref.caloriesPer100g,
-                                  proteinPer100g: ref.proteinPer100g,
-                                  carbsPer100g: ref.carbsPer100g,
-                                  fatPer100g: ref.fatPer100g,
-                                  gramsPerServing: ref.gramsPerServing,
-                                  gramsPerPiece: ref.gramsPerPiece,
-                                  allergens: ref.allergens,
+                          )
+                        : ListView.separated(
+                            controller: scrollController,
+                            itemCount: results.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (_, index) {
+                              final ref = results[index];
+                              final preview = ref.calculateFor(
+                                ref.defaultAmount,
+                                ref.defaultUnit,
+                              );
+                              return ListTile(
+                                tileColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side: const BorderSide(
+                                    color: AppColors.softGreen,
+                                  ),
                                 ),
+                                title: Text(
+                                  ref.name,
+                                  style: const TextStyle(
+                                    color: AppColors.darkGreen,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${ref.defaultAmount.toStringAsFixed(0)} ${ref.defaultUnit} · '
+                                  '${preview.calories} kcal · '
+                                  '${preview.protein.round()}g P',
+                                  style: const TextStyle(
+                                    color: AppColors.mutedGreen,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                trailing: const Icon(
+                                  Icons.add_circle_rounded,
+                                  color: AppColors.green,
+                                ),
+                                onTap: () {
+                                  widget.onFoodPicked(
+                                    MealFoodItem(
+                                      name: ref.name,
+                                      amount: ref.defaultAmount.toStringAsFixed(
+                                        0,
+                                      ),
+                                      unit: ref.defaultUnit,
+                                      caloriesPer100g: ref.caloriesPer100g,
+                                      proteinPer100g: ref.proteinPer100g,
+                                      carbsPer100g: ref.carbsPer100g,
+                                      fatPer100g: ref.fatPer100g,
+                                      gramsPerServing: ref.gramsPerServing,
+                                      gramsPerPiece: ref.gramsPerPiece,
+                                      allergens: ref.allergens,
+                                    ),
+                                  );
+                                },
                               );
                             },
                           );
-                        },
-                      ),
+                  },
+                ),
               ),
             ],
           ),

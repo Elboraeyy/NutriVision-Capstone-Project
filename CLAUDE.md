@@ -19,8 +19,10 @@ These stay in force until the project owner revokes them:
 
 - Preserve the feature-first Clean Architecture exactly; no refactors of
   existing features.
-- Do not fix the known deferred architecture violations listed in
-  `agents/skills/architecture-audit-refactor.md`; report them as deferred.
+- The three known architecture violations in
+  `agents/skills/architecture-audit-refactor.md` were repaired with the
+  owner's approval on 2026-12-01; none is deferred. Do not fix other
+  existing violations without approval; report them.
 - Backends are limited to the approved ones: Firebase Authentication and
   Cloud Firestore for accounts and per-user data, and Supabase for the
   read-only recipe catalog, as specified in

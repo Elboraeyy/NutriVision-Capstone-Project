@@ -31,21 +31,22 @@ finding duplication, or repairing code that drifted from the architecture.
 
 ## Known deferred violations
 
-The project owner has deferred the following inherited violations. Report them
-as "deferred" during audits; do not fix them until the owner approves a repair:
+The project owner deferred three inherited violations and approved repairing
+all of them on 2026-12-01. None is deferred any more; new code must not
+bring these patterns back:
 
-1. Repaired on 2026-12-01 with the owner's approval:
-   `add_food_entry_screen.dart` no longer reads `NutritionRepository`; it
-   uses `FoodCatalogBloc` (nutrition) with the `SearchFoods`,
-   `GetFavoriteFoods`, and `ToggleFavoriteFood` use cases.
-2. `lib/features/meals/presentation/bloc/meals_bloc.dart` imports the data-layer
-   `InMemoryNutritionRepository` as a default and calls
-   `NutritionRepository.findBestMatch` without a use case;
-   `meal_screen.dart` also imports from `data/`.
-3. `lib/features/auth/presentation/bloc/auth_session_bloc.dart` calls
-   `markWelcomeSeen` and `resetPassword` on the repository without use cases.
+1. Repaired: `add_food_entry_screen.dart` no longer reads
+   `NutritionRepository`; it uses `FoodCatalogBloc` (nutrition) with the
+   `SearchFoods`, `GetFavoriteFoods`, and `ToggleFavoriteFood` use cases.
+2. Repaired: `MealsBloc` no longer imports the data-layer
+   `InMemoryNutritionRepository`; it takes the `FindBestFoodMatch` use case
+   (without it, food names stay unmatched), and `meal_screen.dart`'s food
+   picker uses `FoodCatalogBloc` instead of the static catalog.
+3. Repaired: `AuthSessionBloc` runs `RestoreSession` and `MarkWelcomeSeen`
+   use cases (the reset email already used `SendPasswordResetEmail`).
 
-New code must not copy these patterns.
+Tests: `test/features/architecture_repairs_test.dart` and the Add Food tests
+(`add_food_entry_test.dart`, `favorite_foods_live_test.dart`).
 
 ## Review result format
 

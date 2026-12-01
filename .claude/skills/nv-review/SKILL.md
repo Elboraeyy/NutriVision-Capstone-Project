@@ -10,7 +10,7 @@ argument-hint: [arch|ux|code|all]
 Rules — read the ones for the chosen scope:
 
 - **arch:** [architecture-audit-refactor.md](../../../agents/skills/architecture-audit-refactor.md)
-  (including its known deferred violations), [state-management.md](../../../agents/skills/state-management.md),
+  (including the history of its repaired violations), [state-management.md](../../../agents/skills/state-management.md),
   Gate 2 of [quality-gates.md](../../../agents/tests/quality-gates.md).
 - **ux:** [ui-implementation.md](../../../agents/skills/ui-implementation.md),
   [performance-accessibility.md](../../../agents/skills/performance-accessibility.md),
@@ -36,8 +36,9 @@ Rules — read the ones for the chosen scope:
    `git diff --check`. Optionally suggest the built-in `/code-review` for a
    deeper bug hunt.
 5. Report findings in the format from the audit guide (Finding · Priority P0–P3 ·
-   Location · Risk · Repair · Test). Report the known deferred violations as
-   "deferred", not as new findings, and do not fix them.
+   Location · Risk · Repair · Test). The three formerly deferred violations
+   were repaired on 2026-12-01; report any other existing violation as a
+   finding and do not fix it without owner approval.
 
 ## Never
 
