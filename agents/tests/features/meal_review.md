@@ -9,7 +9,7 @@ data, `MealsBloc`, routing and the draft events are unchanged.
 
 The screen header now reuses the shared `AppFlowHeader` (same height as Camera
 Scanner and Analyzing Meal, which share the 177 Figma flow header). The primary
-button reuses `MealPrimaryPillButton` from Meal Details (made public; no
+button reuses `AppPrimaryPillButton` from Meal Details (made public; no
 behaviour change there).
 
 The screen has three modes:

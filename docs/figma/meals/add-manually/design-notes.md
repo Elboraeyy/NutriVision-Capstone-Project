@@ -85,7 +85,7 @@ Primary CTA reads "Edit entry" on an add screen. **Decided (owner,
   above white fields, live kcal and macros, allergen notice.
 - Date 15 Bold; "Meal" and "Time eaten" labels above white outlined fields
   (radius 16). Dropdown text is based on the theme so it keeps the app font.
-- Primary action reuses `MealPrimaryPillButton`; footnote 13, left aligned.
+- Primary action reuses `AppPrimaryPillButton`; footnote 13, left aligned.
 - Save (log mode): each entry gets its own id (a second save in one visit no
   longer replaces the first); the action is disabled while saving; the
   meal-saved sheet opens only after the save succeeds; a failure shows an

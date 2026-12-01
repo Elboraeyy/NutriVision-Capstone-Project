@@ -69,7 +69,7 @@ Announce the title when the sheet opens; buttons ≥ 48 high.
   P `softGreen`, C `yellow`, F `peach` labels; 6 high `lime` progress bar.
   Rows use `Wrap`, so on narrow widths the chips move under the total.
 - Status line: `lime` check icon, 13 `mutedGreen`. "View in diary" reuses
-  `MealPrimaryPillButton`; "Return Home" 52 outline pill, 15 Bold. Footnote 13.
+  `AppPrimaryPillButton`; "Return Home" 52 outline pill, 15 Bold. Footnote 13.
 - `_formatComma` replaced by `NumberFormat.decimalPattern()`; all fixed sizes
   wrapped in `AppResponsive`.
 

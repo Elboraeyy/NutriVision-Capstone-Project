@@ -10,7 +10,7 @@ function signature, the callers, routing, domain and data are unchanged.
 
 The sheet is shared by five callers: Edit Entry (`MealScreen`), Meal Details
 scan review, Add Food, Food Diary, and Home "Log suggestion". "View in diary"
-reuses `MealPrimaryPillButton`.
+reuses `AppPrimaryPillButton`.
 
 ## Verification Cases
 

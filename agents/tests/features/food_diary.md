@@ -19,9 +19,14 @@ layout are unchanged; only the names and locations changed:
 | `DiaryDateSwitcher` | `AppDateSwitcher` (`app_date_switcher.dart`) | meal_plan |
 | `DiaryAiSuggestionCard` | `AppMealSuggestionCard` (`app_meal_suggestion_card.dart`) | ai_assistant |
 | `DiaryFoodImage` | `AppFoodImage` (`app_food_image.dart`) | used by the two above |
+| `MealPrimaryPillButton` (`meal_details_widgets.dart`) | `AppPrimaryPillButton` (`app_primary_pill_button.dart`) | meal_plan |
 
 No feature imports another feature's presentation widgets for these any
-more. Existing widget tests (food diary, AI conversation, meal plan, full
+more. The one remaining case is intended: `showMealSavedConfirmation`
+(`meals/presentation/widgets/meal_saved_sheet.dart`), opened by Home and AI
+Conversation after they log a meal, stays in the meals feature because it
+reads `MealsBloc`, `OnboardingBloc`, and the `LoggedMeal` entity, and
+`lib/core/` must not depend on features. Existing widget tests (food diary, AI conversation, meal plan, full
 flow) cover them unchanged apart from the names.
 
 ## Owner decisions applied (2026-11-29)

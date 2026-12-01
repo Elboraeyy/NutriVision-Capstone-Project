@@ -7,7 +7,7 @@ frame `206:7112` "Add Manually" (see
 `docs/figma/meals/add-manually/design-notes.md`), plus two save fixes in log
 mode. Sections moved to `presentation/widgets/add_food_entry_widgets.dart`;
 the header reuses `AppFlowHeader` and the primary action reuses
-`MealPrimaryPillButton`. Domain, data, `MealsBloc`, routing and callers are
+`AppPrimaryPillButton`. Domain, data, `MealsBloc`, routing and callers are
 unchanged.
 
 **Deferred, not changed:** the screen still reads `NutritionRepository`

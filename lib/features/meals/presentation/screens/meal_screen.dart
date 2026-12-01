@@ -14,7 +14,7 @@ import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../bloc/meals_bloc.dart';
-import '../widgets/meal_details_widgets.dart';
+import '../../../../core/widgets/app_primary_pill_button.dart';
 import '../../../../core/widgets/app_flow_header.dart';
 import '../widgets/meal_prompt_dialogs.dart';
 import '../widgets/meal_review_widgets.dart';
@@ -471,7 +471,7 @@ class _MealReviewBody extends StatelessWidget {
             ),
           ),
           SizedBox(height: AppResponsive.value(context, 16)),
-          MealPrimaryPillButton(
+          AppPrimaryPillButton(
             label: draft.isEditing ? 'Update meal' : 'Review meal details',
             icon: draft.isEditing
                 ? Icons.check_rounded

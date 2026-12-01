@@ -11,7 +11,7 @@ import '../../../../core/widgets/app_toast.dart';
 import '../../../meals/domain/entities/logged_meal.dart';
 import '../../../meals/presentation/bloc/meals_bloc.dart';
 import '../../../../core/widgets/app_date_switcher.dart';
-import '../../../meals/presentation/widgets/meal_details_widgets.dart';
+import '../../../../core/widgets/app_primary_pill_button.dart';
 import '../../domain/entities/daily_meal_plan.dart';
 import '../../domain/entities/planned_meal.dart';
 import '../bloc/meal_plan_bloc.dart';
@@ -284,7 +284,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
             onDateTap: () => _pickDate(selectedDate),
           ),
           SizedBox(height: v(21)),
-          MealPrimaryPillButton(
+          AppPrimaryPillButton(
             label: 'Generate plan',
             icon: Icons.arrow_outward_rounded,
             onPressed: () => _push('ai-plan-generate'),

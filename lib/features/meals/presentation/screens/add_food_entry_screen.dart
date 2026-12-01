@@ -20,7 +20,7 @@ import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../bloc/meals_bloc.dart';
 import '../widgets/add_food_entry_widgets.dart';
-import '../widgets/meal_details_widgets.dart';
+import '../../../../core/widgets/app_primary_pill_button.dart';
 import '../../../../core/widgets/app_flow_header.dart';
 import 'food_search_results_screen.dart';
 
@@ -591,7 +591,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
             ],
           ),
           SizedBox(height: v(25)),
-          MealPrimaryPillButton(
+          AppPrimaryPillButton(
             label: 'Edit entry',
             icon: Icons.arrow_outward_rounded,
             onPressed: _saveEntry,
