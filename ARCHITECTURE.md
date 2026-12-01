@@ -44,10 +44,8 @@ offline behavior, account deletion, and the migration phases are specified in
 API client, database, or backend should be added unless the product owner
 explicitly requests it.
 
-The repository includes an intentionally empty scaffold for the planned
-nutrition, meals, AI assistant, and recommendations features. The scaffold
-documents where future code belongs without pretending that a backend or AI
-provider has already been selected.
+No AI provider has been selected yet: the AI assistant answers on the device
+from the user's own data (see section 4), and its chat history stays local.
 
 ## 3. High-level dependency flow
 
@@ -97,29 +95,34 @@ lib/features/<feature>/
     widgets/             # reusable feature-specific widgets
 ```
 
-The planned feature boundaries are:
+The current feature boundaries are:
 
 ```text
 lib/features/
-  auth/             # session, sign in, sign up, sign out
-  onboarding/       # goals, dietary preferences, allergies
+  auth/             # Firebase sign in/up (email, Google), sign out, profile doc
+  onboarding/       # goals, body metrics, diets, allergies, nutrition targets
   home/             # dashboard composition and summaries
-  profile/          # user profile and account settings
-  nutrition/        # food lookup and normalized nutrition facts
-  meals/            # meal logging, history, and daily summaries
-  ai_assistant/     # AI analysis and nutrition questions
-  recommendations/  # recipes and healthier alternatives
+  profile/          # settings, goals & preferences, privacy, export, deletion
+  nutrition/        # food catalog lookup and favorite foods
+  meals/            # meal logging, food diary, and meal history
+  meal_plan/        # daily meal plans, AI plan drafts, edits, approval
+  water_tracker/    # daily water intake and goal
+  progress/         # progress and insights from logged data
+  ai_assistant/     # on-device nutrition assistant chat (local history)
+  recommendations/  # Supabase recipe catalog, discover, search, saved recipes
   splash/           # presentation-only startup screen
   welcome/          # presentation-only entry screen
 ```
 
-`auth`, `onboarding`, and `home` are implemented workflows. `profile` has a
-presentation entry point and a ready data/domain scaffold. `nutrition`,
-`meals`, `ai_assistant`, and `recommendations` have documented empty layers so
-the next agent can add contracts first and then implementations. `splash` and
-`welcome` remain presentation-only until they gain business behavior; adding
-empty domain layers to static screens would create noise rather than improve
-the architecture.
+Every feature except `splash` and `welcome` has data, domain, and
+presentation layers. Per-user data is stored in Firestore under
+`users/{uid}` (see [`docs/user-data-architecture.md`](docs/user-data-architecture.md)),
+the recipe catalog is read from Supabase, and the AI assistant chat stays on
+the device. `nutrition` has no state manager of its own; its repository is
+used by the `meals` feature. `splash` and `welcome` remain
+presentation-only until they gain business behavior; adding empty domain
+layers to static screens would create noise rather than improve the
+architecture.
 
 Shared application code belongs outside a feature:
 
@@ -145,6 +148,9 @@ lib/
     profile/
     nutrition/
     meals/
+    meal_plan/
+    water_tracker/
+    progress/
     ai_assistant/
     recommendations/
     splash/
