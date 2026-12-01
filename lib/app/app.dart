@@ -46,6 +46,7 @@ import '../features/onboarding/domain/repositories/onboarding_repository.dart';
 import '../features/onboarding/domain/usecases/complete_onboarding.dart';
 import '../features/onboarding/domain/usecases/save_onboarding_draft.dart';
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../features/profile/data/datasources/account_data_remote_data_source.dart';
 import '../features/profile/data/datasources/profile_settings_remote_data_source.dart';
 import '../features/profile/data/repositories/in_memory_profile_repository.dart';
 import '../features/profile/domain/repositories/profile_repository.dart';
@@ -92,6 +93,7 @@ class NutriVisionApp extends StatelessWidget {
     this.profileSettingsRemoteDataSource,
     this.mealLogsRemoteDataSource,
     this.waterDataSource,
+    this.accountDataRemoteDataSource,
   });
 
   /// Remote meal catalog used for recommendations. `main.dart` passes the
@@ -129,6 +131,11 @@ class NutriVisionApp extends StatelessWidget {
   /// one document per day) in production; when null (widget tests), water
   /// is stored on the device.
   final WaterLocalDataSource? waterDataSource;
+
+  /// All of the account's cloud data, for the full export and account
+  /// deletion. `main.dart` passes the Firestore data source in production;
+  /// when null (widget tests), only device data is exported and deleted.
+  final AccountDataRemoteDataSource? accountDataRemoteDataSource;
 
   @override
   Widget build(BuildContext context) {
@@ -227,6 +234,7 @@ class NutriVisionApp extends StatelessWidget {
             store: context.read<LocalKeyValueStore>(),
             authRepository: context.read<AuthRepository>(),
             settingsRemote: profileSettingsRemoteDataSource,
+            accountDataRemote: accountDataRemoteDataSource,
             onboardingRepository: context.read<OnboardingRepository>(),
             mealsRepository: context.read<MealsRepository>(),
             waterRepository: context.read<WaterRepository>(),

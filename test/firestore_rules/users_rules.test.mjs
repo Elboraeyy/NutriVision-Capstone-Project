@@ -225,13 +225,23 @@ test('06 listing users is denied', async () => {
   );
 });
 
-test('07 deleting a user document is denied', async () => {
+test('07 only the owner can delete their user document', async () => {
   expectAllowed(await newProfile(alice), 'setup');
   expectDenied(
-    await call('DELETE', `${BASE}/users/${alice.uid}`, { token: tokenFor(alice) }),
-    'delete own',
+    await call('DELETE', `${BASE}/users/${alice.uid}`, { token: tokenFor(bob) }),
+    'bob deletes alice',
+  );
+  expectDenied(
+    await call('DELETE', `${BASE}/users/${alice.uid}`),
+    'anonymous delete',
   );
   assert.equal((await adminGet(alice.uid)).status, 200, 'still exists');
+  // Account deletion (Phase 7) deletes the document last.
+  expectAllowed(
+    await call('DELETE', `${BASE}/users/${alice.uid}`, { token: tokenFor(alice) }),
+    'owner deletes',
+  );
+  assert.equal((await adminGet(alice.uid)).status, 404, 'deleted');
 });
 
 test('08 a mismatched email is denied', async () => {

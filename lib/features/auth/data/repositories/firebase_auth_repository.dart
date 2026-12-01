@@ -6,6 +6,7 @@ import '../../../../core/storage/local_key_value_store.dart';
 import '../../domain/entities/auth_exception.dart';
 import '../../domain/entities/auth_sign_in_result.dart';
 import '../../domain/entities/auth_user.dart';
+import '../../domain/entities/reauth_method.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/firebase_auth_remote_data_source.dart';
 import '../datasources/user_profile_remote_data_source.dart';
@@ -442,6 +443,70 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<void> _clearPendingKeys() async {
     await _store.remove(pendingTermsKey);
     await _store.remove(pendingTermsNewKey);
+  }
+
+  // --- Account deletion ---------------------------------------------------
+
+  @override
+  ReauthMethod? get reauthMethod {
+    if (_currentUser == null) return null;
+    final providers = _auth.currentProviderIds;
+    if (providers.contains('password')) return ReauthMethod.password;
+    if (providers.contains('google.com')) return ReauthMethod.google;
+    return null;
+  }
+
+  @override
+  Future<void> reauthenticate({String? password}) async {
+    if (_currentUser == null) {
+      throw const AuthException(
+        'Your session has expired. Please sign in again.',
+        code: AuthErrorCode.sessionExpired,
+      );
+    }
+    switch (reauthMethod) {
+      case ReauthMethod.password:
+        if (password == null || password.isEmpty) {
+          throw const AuthException(
+            'Enter your password to continue.',
+            code: AuthErrorCode.invalidCredentials,
+          );
+        }
+        await _auth.reauthenticateWithPassword(password);
+      case ReauthMethod.google:
+        await _auth.reauthenticateWithGoogle();
+      case null:
+        throw const AuthException(
+          'This account cannot be confirmed on this device.',
+          code: AuthErrorCode.unavailable,
+        );
+    }
+  }
+
+  @override
+  Future<void> prepareAccountDeletion() async {
+    final user = _currentUser;
+    _profileSync.pause();
+    if (user != null) await _profileSync.discard(user.id);
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final user = _currentUser;
+    if (user == null) return;
+    // Throws requiresRecentLogin when the sign-in is too old.
+    await _auth.deleteCurrentAccount();
+    // The account is gone: clear its queued work and the cached Google
+    // account; Firebase has already ended the session.
+    await _profileSync.discard(user.id);
+    await _clearPendingKeys();
+    _pendingRegistration = null;
+    try {
+      await _auth.signOut();
+    } on Object {
+      // Already signed out.
+    }
+    _setUser(null);
   }
 
   void dispose() {

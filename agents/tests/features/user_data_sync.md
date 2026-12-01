@@ -26,7 +26,7 @@ Each phase adds its executable tests and updates the status below.
 | 4 Unified preferences, onboarding | Done in code and tests; manual new-device check pending (see Manual checks) |
 | 5 Meal logs, water | Done in code and tests; manual two-device check pending (see Manual checks) |
 | 6 Meal plans | Planned |
-| 7 Account deletion, export, cleanup | Planned |
+| 7 Account deletion, export, cleanup | Part A done (auth, data layer, `DeleteAccount` use case, full export, rules; the owner deploys the rules). Part B (UI: ProfileBloc events, privacy screen, re-authentication prompt, resume on launch) waits until the owner's profile UI changes are committed. Local cleanup (D7) waits until Phase 6. |
 
 ## Verification Cases
 
@@ -150,6 +150,21 @@ manual checks, and the repository's account-switch handling by
     copying `pushPermissionStatus`; `auth.*`, `migrations.*`, `ai_chat_v1_*`,
     `device.*`, and unknown keys are kept.
 
+Phase 7 part A executable tests: `test/features/account_deletion_test.dart`
+(`DeleteAccount` deletes the cloud data, then this device's data for the
+account only, then the account; a wrong password deletes nothing; offline the
+account is kept, the deletion stays pending, and a retry finishes it; the
+full export includes the cloud data and the device-only AI chat; the device
+keys of one account; the deleted subcollections equal the ones in the rules,
+each owner-deletable) and `test/features/firebase_auth_test.dart` ("account
+deletion": the confirmation method follows the provider; password and Google
+re-authentication; deleting ends the session; `requires-recent-login` keeps
+the account; `DeleteAccount` with a failed last step leaves the data deleted
+and the deletion pending, and finishes on retry). Rules: test 07 of
+`users_rules.test.mjs` now checks that only the owner deletes `users/{uid}`
+(34/34 in the emulator). Case 17's resume on launch and case 18 in the UI
+are part B; `UserProfileSync` is discarded by `prepareAccountDeletion()`.
+
 Executable tests: added per phase (fake data sources under `test/`, rules
 tests under `test/firestore_rules/`).
 
@@ -202,3 +217,6 @@ Phase 5:
    turn the network on: both reach the console and device 2.
 5. Edit and delete a meal: the console follows; `createdAt` does not change.
 6. Account B: none of A's meals or water.
+
+Phase 7 part A (after deploying the rules; the delete button is wired in
+part B): covered by unit and emulator tests until then.

@@ -40,8 +40,18 @@ abstract class FirebaseAuthRemoteDataSource {
   Future<void> sendPasswordResetEmail({required String email});
 
   /// Deletes the signed-in account (a registration the user cancelled right
-  /// after creating it).
+  /// after creating it, or the user deleting their account).
   Future<void> deleteCurrentAccount();
+
+  /// Firebase provider ids of the signed-in account, for example
+  /// `password` or `google.com`; empty when signed out.
+  List<String> get currentProviderIds;
+
+  /// Confirms the signed-in email account with its [password].
+  Future<void> reauthenticateWithPassword(String password);
+
+  /// Confirms the signed-in Google account by choosing it again.
+  Future<void> reauthenticateWithGoogle();
 
   /// Checks the signed-in account with the server. Throws [AuthException]
   /// when it was disabled or deleted, or its session was revoked.
@@ -164,6 +174,65 @@ class FirebaseAuthRemoteDataSourceImpl implements FirebaseAuthRemoteDataSource {
   @override
   Future<void> deleteCurrentAccount() => _guard(() async {
     await _auth.currentUser?.delete();
+  });
+
+  @override
+  List<String> get currentProviderIds => [
+    for (final info in _auth.currentUser?.providerData ?? const <UserInfo>[])
+      info.providerId,
+  ];
+
+  User _signedInUser() {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthException(
+        'Your session has expired. Please sign in again.',
+        code: AuthErrorCode.sessionExpired,
+      );
+    }
+    return user;
+  }
+
+  @override
+  Future<void> reauthenticateWithPassword(String password) => _guard(() async {
+    final user = _signedInUser();
+    final email = user.email;
+    if (email == null) {
+      throw const AuthException(
+        'This account does not use a password.',
+        code: AuthErrorCode.unavailable,
+      );
+    }
+    await user.reauthenticateWithCredential(
+      EmailAuthProvider.credential(email: email, password: password),
+    );
+  });
+
+  @override
+  Future<void> reauthenticateWithGoogle() => _guard(() async {
+    final user = _signedInUser();
+    if (kIsWeb) {
+      await user.reauthenticateWithPopup(GoogleAuthProvider());
+      return;
+    }
+    if (!_supportsNativeGoogle) {
+      throw const AuthException(
+        'Google sign-in is not available on this device.',
+        code: AuthErrorCode.unavailable,
+      );
+    }
+    await _ensureGoogleReady();
+    final account = await _google.authenticate();
+    final idToken = account.authentication.idToken;
+    if (idToken == null) {
+      throw const AuthException(
+        'Google sign-in failed. Please try again.',
+        code: AuthErrorCode.unknown,
+      );
+    }
+    await user.reauthenticateWithCredential(
+      GoogleAuthProvider.credential(idToken: idToken),
+    );
   });
 
   @override

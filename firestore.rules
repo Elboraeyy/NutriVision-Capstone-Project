@@ -9,7 +9,8 @@ service cloud.firestore {
     // users/{uid}: a signed-in user can read and write only their own
     // profile document. Field names, types, and sizes are validated, the
     // email must be the signed-in account's email, and createdAt /
-    // termsAcceptedAt cannot change once set. Listing and deletes are denied.
+    // termsAcceptedAt cannot change once set. Listing is denied; the owner may
+    // delete it (account deletion, after the subcollections).
     // Keep the field list in sync with UserProfileDocument.allowedFields.
     match /users/{userId} {
       function isOwner() {
@@ -73,7 +74,7 @@ service cloud.firestore {
         && hasValidValues(request.resource.data)
         && keepsWriteOnceFields();
 
-      allow delete: if false;
+      allow delete: if isOwner();
 
       // --- Shared validators for the subcollections below -----------------
       // Subcollection rules never read the parent document (no exists()),

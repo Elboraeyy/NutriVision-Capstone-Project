@@ -72,7 +72,7 @@ abstract final class FirebaseAuthErrorMapper {
       case 'requires-recent-login':
         return const AuthException(
           'Please sign in again to continue.',
-          code: AuthErrorCode.unknown,
+          code: AuthErrorCode.requiresRecentLogin,
         );
       case 'user-token-expired':
       case 'invalid-user-token':
