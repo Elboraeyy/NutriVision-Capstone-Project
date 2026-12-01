@@ -521,9 +521,18 @@ Phase 6 (and the rest of Phase 1) as implemented:
   one batch, not awaited. `formattedDate` and `isToday` are derived when
   reading. The plan generation logic is unchanged.
 
-Phase 7 part A as implemented (part B, the UI, follows once the owner's
-profile screen changes are committed; the local cleanup of D7 follows Phase
-6, because meal plans are still read from the device):
+Phase 7 part B as implemented: Privacy & data management shows "Delete
+account" below "Clear food & water logs" (owner decision), with the same
+inline confirmation. A password account then enters its password in a
+dialog; a Google account chooses itself again. `ProfileBloc` runs
+`DeleteAccount` (`ProfileAccountDeletionRequested`, `isDeletingAccount`) and
+reports failures with `AppToast.error`. When the account is deleted,
+`AuthSessionBloc` reports `AuthSignOutReason.accountDeleted` (from
+`AuthRepository.lastSessionEndWasAccountDeletion`) and `AuthSessionGuard`
+opens Welcome with a success toast. The clear-logs texts now say "water
+history", matching what it deletes.
+
+Phase 7 part A as implemented:
 
 - `AuthRepository`: `reauthMethod` (`ReauthMethod.password` / `google`),
   `reauthenticate({password})`, `prepareAccountDeletion()` (pauses and

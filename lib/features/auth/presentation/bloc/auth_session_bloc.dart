@@ -32,6 +32,9 @@ enum AuthSignOutReason {
   /// The session ended outside the app's own actions: the account was
   /// disabled or deleted, or its session was revoked.
   sessionEnded,
+
+  /// The user deleted their account in the app.
+  accountDeleted,
 }
 
 class AuthSessionState {
@@ -211,6 +214,10 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
   /// revoked, outside the app.
   static const sessionEndedMessage =
       'Your session ended. Please sign in again.';
+
+  /// Shown after the user deleted their account.
+  static const accountDeletedMessage =
+      'Your account and all of its data were deleted.';
 
   /// Shown after signing out while some changes had not synced (offline).
   static const unsyncedChangesMessage =
@@ -520,12 +527,15 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
     Emitter<AuthSessionState> emit,
   ) {
     if (event.user == null && _ownActions == 0 && state.user != null) {
+      final deleted = _repository.lastSessionEndWasAccountDeletion;
       emit(
         AuthSessionState(
           status: AuthSessionStatus.signedOut,
           hasSeenWelcome: _repository.hasSeenWelcome,
-          message: sessionEndedMessage,
-          signOutReason: AuthSignOutReason.sessionEnded,
+          message: deleted ? accountDeletedMessage : sessionEndedMessage,
+          signOutReason: deleted
+              ? AuthSignOutReason.accountDeleted
+              : AuthSignOutReason.sessionEnded,
         ),
       );
     }

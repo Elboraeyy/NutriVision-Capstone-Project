@@ -53,6 +53,7 @@ import '../features/profile/data/datasources/profile_settings_remote_data_source
 import '../features/profile/data/repositories/in_memory_profile_repository.dart';
 import '../features/profile/domain/repositories/profile_repository.dart';
 import '../features/profile/domain/usecases/clear_user_data.dart';
+import '../features/profile/domain/usecases/delete_account.dart';
 import '../features/profile/domain/usecases/export_user_data.dart';
 import '../features/profile/domain/usecases/get_profile_settings.dart';
 import '../features/profile/domain/usecases/save_profile_settings.dart';
@@ -363,6 +364,10 @@ class NutriVisionApp extends StatelessWidget {
                 saveSettings: SaveProfileSettings(repository),
                 exportUserData: ExportUserData(repository),
                 clearUserData: ClearUserData(repository),
+                deleteAccount: DeleteAccount(
+                  authRepository: context.read<AuthRepository>(),
+                  profileRepository: repository,
+                ),
                 repository: repository,
               )..add(const ProfileStarted());
             },

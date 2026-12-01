@@ -136,6 +136,7 @@ class FirebaseAuthRepository implements AuthRepository {
 
   void _setUser(AuthUser? user) {
     final changed = user?.id != _currentUser?.id;
+    if (user != null) _endingByDeletion = false;
     _currentUser = user;
     if (changed && !_userController.isClosed) _userController.add(user);
   }
@@ -498,12 +499,25 @@ class FirebaseAuthRepository implements AuthRepository {
     if (user != null) await _profileSync.discard(user.id);
   }
 
+  bool _endingByDeletion = false;
+
+  @override
+  bool get lastSessionEndWasAccountDeletion => _endingByDeletion;
+
   @override
   Future<void> deleteAccount() async {
     final user = _currentUser;
     if (user == null) return;
-    // Throws requiresRecentLogin when the sign-in is too old.
-    await _auth.deleteCurrentAccount();
+    // Set before deleting: Firebase may report the ended session before the
+    // call returns.
+    _endingByDeletion = true;
+    try {
+      // Throws requiresRecentLogin when the sign-in is too old.
+      await _auth.deleteCurrentAccount();
+    } on Object {
+      _endingByDeletion = false;
+      rethrow;
+    }
     // The account is gone: clear its queued work and the cached Google
     // account; Firebase has already ended the session.
     await _profileSync.discard(user.id);

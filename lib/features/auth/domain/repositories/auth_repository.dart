@@ -83,4 +83,8 @@ abstract interface class AuthRepository {
   /// Throws `AuthException` with `requiresRecentLogin` when the sign-in is
   /// too old; [reauthenticate] and call again.
   Future<void> deleteAccount();
+
+  /// Whether the session most recently ended because [deleteAccount]
+  /// deleted the account (false again after the next sign-in).
+  bool get lastSessionEndWasAccountDeletion;
 }

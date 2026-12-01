@@ -293,8 +293,9 @@ class PrivacyAndAiDataCard extends StatelessWidget {
   }
 }
 
-/// "Manage account data": data export and clearing logs, with an inline
-/// confirmation that needs the acknowledgement checkbox.
+/// "Manage account data": data export, clearing logs, and deleting the
+/// account, each destructive action with an inline confirmation that needs
+/// the acknowledgement checkbox.
 class ManageAccountDataCard extends StatelessWidget {
   const ManageAccountDataCard({
     super.key,
@@ -306,6 +307,13 @@ class ManageAccountDataCard extends StatelessWidget {
     required this.onCancelDeletion,
     required this.onConfirmDeleteLogs,
     this.isExporting = false,
+    this.showAccountDeleteConfirm = false,
+    this.isAccountDeletionConfirmed = false,
+    this.isDeletingAccount = false,
+    this.onToggleAccountDeleteConfirm,
+    this.onAccountDeletionConfirmationChanged,
+    this.onCancelAccountDeletion,
+    this.onConfirmDeleteAccount,
   });
 
   final bool showDeleteConfirm;
@@ -316,6 +324,16 @@ class ManageAccountDataCard extends StatelessWidget {
   final VoidCallback onCancelDeletion;
   final VoidCallback onConfirmDeleteLogs;
   final bool isExporting;
+
+  /// Account deletion; the section is shown only when
+  /// [onConfirmDeleteAccount] is set.
+  final bool showAccountDeleteConfirm;
+  final bool isAccountDeletionConfirmed;
+  final bool isDeletingAccount;
+  final VoidCallback? onToggleAccountDeleteConfirm;
+  final ValueChanged<bool>? onAccountDeletionConfirmationChanged;
+  final VoidCallback? onCancelAccountDeletion;
+  final VoidCallback? onConfirmDeleteAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -337,51 +355,14 @@ class ManageAccountDataCard extends StatelessWidget {
             onTap: isExporting ? () {} : onRequestDataExport,
           ),
           _divider(context),
-          Semantics(
-            button: true,
+          _DangerRow(
+            icon: Icons.delete_outline_rounded,
+            title: 'Clear food & water logs',
+            body:
+                'Permanently removes your logged meals and water history '
+                'while keeping your account. This cannot be undone.',
             expanded: showDeleteConfirm,
-            label:
-                'Clear food & water logs. Permanently removes your logged '
-                'meals and today’s hydration while keeping your account.',
-            excludeSemantics: true,
-            child: InkWell(
-              onTap: onToggleDeleteConfirm,
-              borderRadius: BorderRadius.circular(v(20)),
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: v(4)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.delete_outline_rounded,
-                          color: AppColors.errorRed,
-                          size: v(20),
-                        ),
-                        SizedBox(width: v(8)),
-                        Expanded(
-                          child: Text(
-                            'Clear food & water logs',
-                            style: _rowTitleStyle(
-                              context,
-                              color: AppColors.errorRed,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: v(6)),
-                    Text(
-                      'Permanently removes your logged meals and today’s '
-                      'hydration while keeping your account. This cannot be '
-                      'undone.',
-                      style: _bodyStyle(context),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            onTap: onToggleDeleteConfirm,
           ),
           if (showDeleteConfirm) ...[
             SizedBox(height: v(16)),
@@ -392,7 +373,91 @@ class ManageAccountDataCard extends StatelessWidget {
               onDelete: onConfirmDeleteLogs,
             ),
           ],
+          if (onConfirmDeleteAccount != null) ...[
+            _divider(context),
+            _DangerRow(
+              icon: Icons.person_remove_outlined,
+              title: 'Delete account',
+              body:
+                  'Permanently deletes your account and all of its data on '
+                  'every device. This cannot be undone.',
+              expanded: showAccountDeleteConfirm,
+              onTap: onToggleAccountDeleteConfirm ?? () {},
+            ),
+            if (showAccountDeleteConfirm) ...[
+              SizedBox(height: v(16)),
+              _DeleteConfirmBox(
+                title: 'Confirm account deletion',
+                message:
+                    'Your account, profile, goals, meals, water, plans, '
+                    'saved recipes, and chat on this device would be '
+                    'permanently deleted. You will need to confirm it’s you.',
+                deleteLabel: 'Delete account',
+                busy: isDeletingAccount,
+                acknowledged: isAccountDeletionConfirmed,
+                onAcknowledgedChanged:
+                    onAccountDeletionConfirmationChanged ?? (_) {},
+                onCancel: onCancelAccountDeletion ?? () {},
+                onDelete: onConfirmDeleteAccount!,
+              ),
+            ],
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// A red, tappable row for a destructive action that expands its
+/// confirmation box.
+class _DangerRow extends StatelessWidget {
+  const _DangerRow({
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      label: '$title. $body',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(v(20)),
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: v(4)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, color: AppColors.errorRed, size: v(20)),
+                  SizedBox(width: v(8)),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: _rowTitleStyle(context, color: AppColors.errorRed),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: v(6)),
+              Text(body, style: _bodyStyle(context)),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -406,12 +471,25 @@ class _DeleteConfirmBox extends StatelessWidget {
     required this.onAcknowledgedChanged,
     required this.onCancel,
     required this.onDelete,
+    this.title = 'Confirm log deletion',
+    this.message =
+        'Your diary meals and water history would be permanently cleared. '
+        'Confirm only if you want to clear them.',
+    this.deleteLabel = 'Delete',
+    this.busy = false,
   });
 
   final bool acknowledged;
   final ValueChanged<bool> onAcknowledgedChanged;
   final VoidCallback onCancel;
   final VoidCallback onDelete;
+  final String title;
+  final String message;
+  final String deleteLabel;
+
+  /// While the action runs: both buttons are disabled and Delete shows
+  /// progress.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -432,14 +510,10 @@ class _DeleteConfirmBox extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text('Confirm log deletion', style: _rowTitleStyle(context)),
+            child: Text(title, style: _rowTitleStyle(context)),
           ),
           SizedBox(height: v(10)),
-          Text(
-            'Your diary meals and today’s hydration count would be '
-            'permanently cleared. Confirm only if you want to clear them.',
-            style: _bodyStyle(context),
-          ),
+          Text(message, style: _bodyStyle(context)),
           SizedBox(height: v(10)),
           MergeSemantics(
             child: InkWell(
@@ -479,7 +553,7 @@ class _DeleteConfirmBox extends StatelessWidget {
                 child: SizedBox(
                   height: v(50),
                   child: OutlinedButton(
-                    onPressed: onCancel,
+                    onPressed: busy ? null : onCancel,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.darkGreen,
                       side: const BorderSide(color: AppColors.borderGreen),
@@ -494,7 +568,7 @@ class _DeleteConfirmBox extends StatelessWidget {
                 child: SizedBox(
                   height: v(50),
                   child: OutlinedButton(
-                    onPressed: acknowledged ? onDelete : null,
+                    onPressed: acknowledged && !busy ? onDelete : null,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.errorRed,
                       disabledForegroundColor: AppColors.errorRed.withValues(
@@ -510,7 +584,19 @@ class _DeleteConfirmBox extends StatelessWidget {
                       ),
                       shape: const StadiumBorder(),
                     ),
-                    child: Text('Delete', style: buttonText),
+                    child: busy
+                        ? SizedBox.square(
+                            dimension: v(20),
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.errorRed,
+                              semanticsLabel: 'Deleting',
+                            ),
+                          )
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(deleteLabel, style: buttonText),
+                          ),
                   ),
                 ),
               ),
@@ -518,6 +604,106 @@ class _DeleteConfirmBox extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Asks for the account password before the account is deleted; returns
+/// the password, or null when cancelled.
+class DeleteAccountPasswordDialog extends StatefulWidget {
+  const DeleteAccountPasswordDialog({super.key});
+
+  @override
+  State<DeleteAccountPasswordDialog> createState() =>
+      _DeleteAccountPasswordDialogState();
+}
+
+class _DeleteAccountPasswordDialogState
+    extends State<DeleteAccountPasswordDialog> {
+  final _controller = TextEditingController();
+  bool _obscured = true;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final password = _controller.text;
+    if (password.isEmpty) return;
+    Navigator.of(context).pop(password);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    return AlertDialog(
+      backgroundColor: AppColors.cream,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(v(24))),
+      title: Text(
+        'Confirm it’s you',
+        style: TextStyle(
+          color: AppColors.darkGreen,
+          fontSize: AppResponsive.font(context, 18),
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Enter your password to permanently delete your account and all '
+            'of its data.',
+            style: _bodyStyle(context),
+          ),
+          SizedBox(height: v(14)),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            obscureText: _obscured,
+            autofillHints: const [AutofillHints.password],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Password',
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(v(14)),
+              ),
+              suffixIcon: IconButton(
+                tooltip: _obscured ? 'Show password' : 'Hide password',
+                icon: Icon(
+                  _obscured
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: () => setState(() => _obscured = !_obscured),
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AppColors.darkGreen),
+          ),
+        ),
+        FilledButton(
+          onPressed: _controller.text.isEmpty ? null : _submit,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.errorRed,
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('Delete account'),
+        ),
+      ],
     );
   }
 }

@@ -26,7 +26,7 @@ Each phase adds its executable tests and updates the status below.
 | 4 Unified preferences, onboarding | Done; manual new-device check passed (owner, 2026-12-01) |
 | 5 Meal logs, water | Done; manual two-device and offline checks passed (owner, 2026-12-01) |
 | 6 Meal plans | Done in code and tests; manual two-device check pending (see Manual checks) |
-| 7 Account deletion, export, cleanup | Part A done (auth, data layer, `DeleteAccount` use case, full export, rules). Local cleanup (D7) and the sign-out warning (D5) done. Part B (the delete-account UI) waits for the owner's design decision: the privacy screen now offers "Clear food & water logs" instead of the Figma "Delete account & data". |
+| 7 Account deletion, export, cleanup | Done in code and tests: part A (auth, data layer, `DeleteAccount`, full export, rules), part B ("Delete account" below "Clear food & water logs" in Privacy & data management, as the owner decided), local cleanup (D7), and the sign-out warning (D5). Manual check pending (see Manual checks). |
 
 ## Verification Cases
 
@@ -174,6 +174,13 @@ another device appears, the first plans after a slow start are applied,
 signed-out memory only; the plan document matches the rules, does not store
 `formattedDate`/`isToday`, stays within the limits, and reads back).
 
+Phase 7 part B executable tests: `test/features/delete_account_flow_test.dart`
+(`ProfileBloc`: password confirmation for a password account, deletion of the
+data and the account, a wrong password deletes nothing, offline keeps the
+account; Privacy & data management: the section sits below clearing logs, the
+full flow ends on Welcome with the confirmation, and a wrong password keeps
+the account with a message).
+
 D5 and D7 executable tests: `test/features/firebase_auth_test.dart` ("the
 user is warned only when changes were left unsynced": the offline sign-out
 shows `unsyncedChangesMessage` as a warning; an online one shows nothing) and
@@ -245,5 +252,15 @@ Phase 6:
    The console shows `users/<uid>/mealPlans/<yyyy-MM-dd>`.
 2. Device 2, account A: the plan appears; account B does not see it.
 
-Phase 7 part A (after deploying the rules; the delete button is wired in
-part B): covered by unit and emulator tests until then.
+Phase 7 (after deploying the rules):
+
+1. Account A (email): Profile → Privacy & data management → "Delete
+   account" → tick the box → "Delete account" → enter the password. The app
+   opens Welcome with "Your account and all of its data were deleted."; the
+   console shows no `users/<uid>` and Authentication no longer lists A.
+2. A Google account: the same, choosing the Google account again instead of
+   a password.
+3. A wrong password, or airplane mode: the account stays, with an error
+   message.
+4. Sign out in airplane mode after a change: a warning says the change will
+   sync at the next sign-in on this device.

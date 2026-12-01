@@ -109,10 +109,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             );
             return;
           }
+          // Signing out while offline leaves recent changes queued on the
+          // device: say so instead of the plain confirmation.
+          final unsynced =
+              state.message == AuthSessionBloc.unsyncedChangesMessage;
           AppToast.show(
             context,
-            message: 'You have been logged out.',
-            type: AppToastType.success,
+            message: unsynced ? state.message! : 'You have been logged out.',
+            type: unsynced ? AppToastType.warning : AppToastType.success,
           );
           GoRouter.maybeOf(context)?.go('/sign-in');
         },

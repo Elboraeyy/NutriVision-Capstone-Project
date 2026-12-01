@@ -11,6 +11,7 @@ import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../auth/domain/entities/reauth_method.dart';
 import '../../../meals/presentation/widgets/meal_flow_header.dart';
 import '../bloc/profile_bloc.dart';
 import '../widgets/privacy_data_widgets.dart';
@@ -35,6 +36,8 @@ class PrivacyDataScreen extends StatefulWidget {
 class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
   bool _showDeleteConfirm = false;
   bool _acknowledgeDelete = false;
+  bool _showAccountDeleteConfirm = false;
+  bool _acknowledgeAccountDelete = false;
   bool _exporting = false;
 
   @override
@@ -70,6 +73,36 @@ class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
     _showDeleteConfirm = false;
     _acknowledgeDelete = false;
   });
+
+  void _closeAccountDeleteConfirm() => setState(() {
+    _showAccountDeleteConfirm = false;
+    _acknowledgeAccountDelete = false;
+  });
+
+  /// Confirms the user's identity, then deletes the account: a password
+  /// account enters its password; a Google account chooses itself again in
+  /// the Google sign-in that the deletion opens.
+  Future<void> _confirmDeleteAccount() async {
+    final bloc = _maybeBloc();
+    if (bloc == null) return;
+    switch (bloc.reauthMethod) {
+      case ReauthMethod.password:
+        final password = await showDialog<String>(
+          context: context,
+          builder: (_) => const DeleteAccountPasswordDialog(),
+        );
+        if (password == null || password.isEmpty) return;
+        bloc.add(ProfileAccountDeletionRequested(password: password));
+      case ReauthMethod.google:
+        bloc.add(const ProfileAccountDeletionRequested());
+      case null:
+        AppToast.show(
+          context,
+          message: 'Sign in again to delete your account.',
+          type: AppToastType.warning,
+        );
+    }
+  }
 
   Future<void> _showExportDialog(Map<String, dynamic> snapshot) async {
     final pretty = const JsonEncoder.withIndent('  ').convert(snapshot);
@@ -250,7 +283,11 @@ class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
                   isExporting: _exporting,
                   onToggleDeleteConfirm: () => _showDeleteConfirm
                       ? _closeDeleteConfirm()
-                      : setState(() => _showDeleteConfirm = true),
+                      : setState(() {
+                          _showDeleteConfirm = true;
+                          _showAccountDeleteConfirm = false;
+                          _acknowledgeAccountDelete = false;
+                        }),
                   onRequestDataExport: () {
                     setState(() => _exporting = true);
                     bloc?.add(const ProfileExportRequested());
@@ -262,6 +299,22 @@ class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
                     bloc?.add(const ProfileClearDataRequested());
                     _closeDeleteConfirm();
                   },
+                  showAccountDeleteConfirm: _showAccountDeleteConfirm,
+                  isAccountDeletionConfirmed: _acknowledgeAccountDelete,
+                  isDeletingAccount: state.isDeletingAccount,
+                  onToggleAccountDeleteConfirm: () => _showAccountDeleteConfirm
+                      ? _closeAccountDeleteConfirm()
+                      : setState(() {
+                          _showAccountDeleteConfirm = true;
+                          _showDeleteConfirm = false;
+                          _acknowledgeDelete = false;
+                        }),
+                  onAccountDeletionConfirmationChanged: (value) =>
+                      setState(() => _acknowledgeAccountDelete = value),
+                  onCancelAccountDeletion: _closeAccountDeleteConfirm,
+                  onConfirmDeleteAccount: bloc?.deleteAccount == null
+                      ? null
+                      : _confirmDeleteAccount,
                 ),
               ],
             ),
