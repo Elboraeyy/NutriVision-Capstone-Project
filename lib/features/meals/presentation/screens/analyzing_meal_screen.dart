@@ -9,6 +9,7 @@ import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../bloc/meals_bloc.dart';
 import '../widgets/analyzing_meal_widgets.dart';
+import '../widgets/meal_flow_header.dart';
 
 /// Thin route screen shown while an uploaded or captured meal photo is analyzed.
 class AnalyzingMealScreen extends StatefulWidget {
@@ -17,7 +18,7 @@ class AnalyzingMealScreen extends StatefulWidget {
   final VoidCallback? onCancel;
   final VoidCallback? onContinue;
 
-  static const double _headerHeight = AppResponsive.standardHeaderHeight;
+  static const double _headerHeight = MealFlowHeader.height;
 
   @override
   State<AnalyzingMealScreen> createState() => _AnalyzingMealScreenState();
@@ -56,9 +57,10 @@ class _AnalyzingMealScreenState extends State<AnalyzingMealScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
-        header: AnalyzingHeader(
-          headerHeight: AnalyzingMealScreen._headerHeight,
-          onCancel: () => _handleCancel(context),
+        header: MealFlowHeader(
+          title: 'A closer look',
+          subtitle: 'Getting to know your meal.',
+          onBack: () => _handleCancel(context),
         ),
         body: _AnalyzingBody(
           headerHeight: AnalyzingMealScreen._headerHeight,
@@ -85,7 +87,9 @@ class _AnalyzingBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final topPadding =
         AppOverlayScaffold.contentTop(context, headerHeight) +
-        AppResponsive.value(context, 14);
+        AppResponsive.value(context, 20);
+    final radius = BorderRadius.circular(AppResponsive.value(context, 30));
+    final imageHeight = AppResponsive.value(context, 260);
     String imageUrl =
         'https://images.unsplash.com/photo-1547592180-85f173990554'
         '?auto=format&fit=crop&w=900&q=85';
@@ -100,99 +104,55 @@ class _AnalyzingBody extends StatelessWidget {
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 18),
+        AppResponsive.value(context, 20),
         topPadding,
-        AppResponsive.value(context, 18),
+        AppResponsive.value(context, 20),
         AppResponsive.value(context, 32),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(
-                AppResponsive.value(context, 24),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.darkGreen.withValues(alpha: 0.08),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(
-                AppResponsive.value(context, 24),
-              ),
-              child: Image.network(
-                imageUrl,
-                width: double.infinity,
-                height: AppResponsive.value(context, 260),
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) {
-                  return Container(
-                    height: AppResponsive.value(context, 260),
-                    color: AppColors.softGreen,
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.restaurant_rounded,
-                      size: AppResponsive.value(context, 54),
-                      color: AppColors.green,
-                    ),
-                  );
-                },
-              ),
+          ClipRRect(
+            borderRadius: radius,
+            child: Image.network(
+              imageUrl,
+              width: double.infinity,
+              height: imageHeight,
+              fit: BoxFit.cover,
+              semanticLabel: 'Meal photo being analyzed',
+              errorBuilder: (_, _, _) {
+                return Container(
+                  height: imageHeight,
+                  color: AppColors.softGreen,
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.restaurant_rounded,
+                    size: AppResponsive.value(context, 54),
+                    color: AppColors.green,
+                  ),
+                );
+              },
             ),
           ),
-          SizedBox(height: AppResponsive.value(context, 18)),
+          SizedBox(height: AppResponsive.value(context, 24)),
           const AnalyzingStatusCard(),
-          SizedBox(height: AppResponsive.value(context, 22)),
-          SizedBox(
-            width: double.infinity,
-            height: AppResponsive.value(context, 48),
-            child: ElevatedButton(
-              onPressed:
-                  onContinue ??
-                  () => GoRouter.maybeOf(context)?.pushNamed(
-                    'meal-details',
-                    queryParameters: const {'mode': 'scan'},
-                  ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.green,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: const StadiumBorder(),
-              ),
-              child: Text(
-                'Continue to review',
-                style: TextStyle(
-                  fontSize: AppResponsive.font(context, 14),
-                  fontWeight: FontWeight.w700,
+          SizedBox(height: AppResponsive.value(context, 24)),
+          // Not in Figma (which shows only the in-progress state): there is
+          // no real analysis to finish, so this keeps the flow moving.
+          AnalyzingActionButton(
+            label: 'Continue to review',
+            primary: true,
+            onPressed:
+                onContinue ??
+                // Figma flow: review and correct the AI results first.
+                () => GoRouter.maybeOf(context)?.pushNamed(
+                  'meal-review',
+                  queryParameters: const {'mode': 'scan'},
                 ),
-              ),
-            ),
           ),
           SizedBox(height: AppResponsive.value(context, 12)),
-          SizedBox(
-            width: double.infinity,
-            height: AppResponsive.value(context, 46),
-            child: OutlinedButton(
-              onPressed: onCancel,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.darkGreen,
-                side: const BorderSide(color: AppColors.borderGreen),
-                shape: const StadiumBorder(),
-              ),
-              child: Text(
-                'Cancel analysis',
-                style: TextStyle(
-                  fontSize: AppResponsive.font(context, 13),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 16)),
+          AnalyzingActionButton(label: 'Cancel analysis', onPressed: onCancel),
+          SizedBox(height: AppResponsive.value(context, 12)),
           Text(
             'Nothing has been added to your diary.',
             textAlign: TextAlign.center,

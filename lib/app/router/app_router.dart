@@ -8,11 +8,12 @@ import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/meal_plan/presentation/screens/ai_plan_generate_screen.dart';
 import '../../features/meal_plan/presentation/screens/edit_meal_plan_screen.dart';
 import '../../features/meal_plan/presentation/screens/meal_plan_screen.dart';
-import '../../features/meal_plan/presentation/screens/weekly_meal_plan_screen.dart';
+import '../../features/meals/domain/entities/logged_meal.dart';
 import '../../features/meals/presentation/screens/add_food_entry_screen.dart';
 import '../../features/meals/presentation/screens/analyzing_meal_screen.dart';
 import '../../features/meals/presentation/screens/camera_scanner_screen.dart';
 import '../../features/meals/presentation/screens/food_diary_screen.dart';
+import '../../features/meals/presentation/screens/food_search_results_screen.dart';
 import '../../features/meals/presentation/screens/meal_details_screen.dart';
 import '../../features/meals/presentation/screens/meal_screen.dart';
 import '../../features/onboarding/presentation/screens/allergies_screen.dart';
@@ -164,9 +165,20 @@ abstract final class AppRouter {
         pageBuilder: (context, state) => _smoothPage(
           key: state.pageKey,
           child: AddFoodEntryScreen(
-            mode: state.uri.queryParameters['mode'] ?? 'log',
             initialCategory: state.uri.queryParameters['category'],
             dateIso: state.uri.queryParameters['date'],
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/meals/add-food/results',
+        name: 'food-search-results',
+        pageBuilder: (context, state) => _smoothPage(
+          key: state.pageKey,
+          child: FoodSearchResultsScreen(
+            args: state.extra is FoodSearchResultsArgs
+                ? state.extra! as FoodSearchResultsArgs
+                : null,
           ),
         ),
       ),
@@ -194,6 +206,9 @@ abstract final class AppRouter {
           child: MealDetailsScreen(
             mealId: state.uri.queryParameters['id'],
             mode: state.uri.queryParameters['mode'],
+            plannedMeal: state.extra is LoggedMeal
+                ? state.extra! as LoggedMeal
+                : null,
           ),
         ),
       ),
@@ -246,14 +261,6 @@ abstract final class AppRouter {
           key: state.pageKey,
           tabIndex: 1,
           child: const MealPlanScreen(),
-        ),
-      ),
-      GoRoute(
-        path: '/meal-plan/weekly',
-        name: 'weekly-meal-plan',
-        pageBuilder: (context, state) => _smoothPage(
-          key: state.pageKey,
-          child: const WeeklyMealPlanScreen(),
         ),
       ),
       GoRoute(

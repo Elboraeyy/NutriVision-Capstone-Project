@@ -1,0 +1,63 @@
+# Food Diary Test Plan
+
+## Scope
+
+Presentation alignment of `FoodDiaryScreen` (route `food-diary`) with Figma
+frame `206:7319` "View In diary" (see
+`docs/figma/meals/view-in-diary/design-notes.md`). Domain, data, `MealsBloc`,
+`HomeBloc` and routing are unchanged. New presentation code:
+`meals/presentation/widgets/food_diary_widgets.dart`; `MealFlowHeader` gained
+an optional `bodyHeight` (default unchanged).
+
+## Owner decisions applied (2026-11-29)
+
+- The header "Scan meal" button and the old per-section "Add food" buttons are
+  removed. Every slot keeps a working add path: an "Add food" action beside
+  each section title, and the empty-slot message is also tappable. Both open
+  `food-entry` with the slot's category and the selected day.
+- The suggestion card has no refresh button (Home has none and there is no
+  refresh event).
+- The calorie ring matches Home (progress arc on the track).
+
+## Verification Cases
+
+1. The screen shows "Your food diary", the date switcher with "Today", the
+   Daily intake card ("Logged food only"), the four sections, logged meal cards
+   ("Est. … kcal", macro line) and the footnote with the eaten-entry count.
+   No "Scan meal" action.
+2. Previous/next day changes the date label, the listed meals and the totals;
+   "Today" shows only on today.
+3. Tapping a meal card dispatches `MealSelected` and opens `meal-details` for
+   that meal.
+4. Each of Breakfast, Lunch, Dinner and Snacks opens `food-entry` with
+   `mode=log`, its category (`Snack` for Snacks) and the selected date,
+   including a past date.
+5. Tapping an empty-slot message opens `food-entry` for that slot and day.
+6. The AI suggestion appears only when the selected day is today, under the
+   slot its tag names ("For breakfast/lunch/dinner", "Smart snack"), and only
+   while that slot has no entry. It never appears on other days.
+7. "Add to diary" saves one entry with a stable id
+   `diary-suggestion-<yyyy-MM-dd>-<slot>`, in that slot, dated the selected day
+   (today). The action is disabled while saving and the card disappears once
+   the slot has an entry, so repeated taps cannot add duplicates; a repeated
+   save with the same id updates the same entry (repository upsert).
+8. A successful add opens the existing "Meal saved to diary" sheet (no extra
+   toast). Every failed save shows an `AppToast` error and re-enables the
+   action, including consecutive failures (the bloc stays in `failure`, so the
+   screen compares against the state captured when the save started rather
+   than waiting for a status change). The user can retry on the same date
+   without leaving the screen.
+9. No overflow at 320×568, 390×844, 430×932 and text scale 1.3.
+10. Accessibility: date buttons labelled "Previous day"/"Next day" with 48 px
+    targets; each "Add food to <slot>" action, meal card and empty slot is one
+    labelled button; section titles are headers; card colour is decorative.
+
+## Executable Proof
+
+- [`test/features/food_diary_test.dart`](../../../test/features/food_diary_test.dart)
+  covers cases 1–8. The case 8 regression test uses a repository that fails
+  twice, checks the error and the enabled action after each failure, then
+  checks that the third attempt saves exactly one dinner for today.
+- [`test/features/full_figma_flow_test.dart`](../../../test/features/full_figma_flow_test.dart)
+  covers the saved sheet's "View in diary" → diary navigation.
+- Cases 9 and 10 are checked in review and the visual comparison.

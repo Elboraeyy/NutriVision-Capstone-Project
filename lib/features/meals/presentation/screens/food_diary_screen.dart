@@ -8,31 +8,81 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
+import '../../../../core/widgets/app_toast.dart';
+import '../../../home/domain/entities/home_dashboard.dart';
 import '../../../home/presentation/bloc/home_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../recommendations/presentation/bloc/recommendations_bloc.dart';
 import '../../domain/entities/logged_meal.dart';
+import '../../domain/entities/meal_draft.dart';
+import '../../domain/entities/meal_food_item.dart';
+import '../../domain/entities/meal_nutrition.dart';
 import '../bloc/meals_bloc.dart';
+import '../widgets/food_diary_widgets.dart';
+import '../widgets/meal_flow_header.dart';
+import '../widgets/meal_saved_sheet.dart';
 
-/// Daily grouped food log screen matching Figma `NutriVision · Food Diary` (`185:3865`).
+/// Meal slot shown as a section of the diary.
+typedef _DiarySlot = ({
+  String category,
+  String title,
+  IconData icon,
+  Color color,
+});
+
+/// Daily food diary grouped by meal slot, matching the Figma "View In diary"
+/// frame (206:7319).
 class FoodDiaryScreen extends StatefulWidget {
   const FoodDiaryScreen({super.key, this.initialDateIso});
 
   final String? initialDateIso;
+
+  /// Flow header height below the status bar at the 390 reference width.
+  static const double headerHeight = 140;
 
   @override
   State<FoodDiaryScreen> createState() => _FoodDiaryScreenState();
 }
 
 class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
-  static const _groups = [
-    (category: 'Breakfast', title: 'Breakfast', icon: Icons.wb_sunny_outlined),
-    (category: 'Lunch', title: 'Lunch', icon: Icons.lunch_dining_outlined),
-    (category: 'Dinner', title: 'Dinner', icon: Icons.dinner_dining_outlined),
-    (category: 'Snack', title: 'Snacks', icon: Icons.cookie_outlined),
+  static const List<_DiarySlot> _slots = [
+    (
+      category: 'Breakfast',
+      title: 'Breakfast',
+      icon: Icons.ramen_dining_outlined,
+      color: AppColors.softGreen,
+    ),
+    (
+      category: 'Lunch',
+      title: 'Lunch',
+      icon: Icons.lunch_dining_outlined,
+      color: AppColors.yellow,
+    ),
+    (
+      category: 'Dinner',
+      title: 'Dinner',
+      icon: Icons.dinner_dining_outlined,
+      color: AppColors.surfaceGreen,
+    ),
+    (
+      category: 'Snack',
+      title: 'Snacks',
+      icon: Icons.cookie_outlined,
+      color: AppColors.peach,
+    ),
   ];
 
+  static final DateFormat _timeFormat = DateFormat('h:mm a');
+
   late DateTime _selectedDate;
+
+  /// Id of the AI suggestion currently being saved; blocks repeated taps.
+  String? _savingSuggestionId;
+
+  /// Meals state when the current save was dispatched. Any later state is the
+  /// result of this attempt, so a failure is caught even when the previous
+  /// attempt already left the bloc in the failure status.
+  MealsState? _stateAtSaveStart;
 
   @override
   void initState() {
@@ -44,680 +94,363 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
     _selectedDate = DateTime(base.year, base.month, base.day);
   }
 
-  bool get _isToday {
-    final now = DateTime.now();
-    return _selectedDate.year == now.year &&
-        _selectedDate.month == now.month &&
-        _selectedDate.day == now.day;
+  bool get _isToday => DateUtils.isSameDay(_selectedDate, DateTime.now());
+
+  String get _selectedDateIso => DateFormat('yyyy-MM-dd').format(_selectedDate);
+
+  void _changeDay(int days) {
+    setState(() {
+      _selectedDate = DateUtils.addDaysToDate(_selectedDate, days);
+      _savingSuggestionId = null;
+      _stateAtSaveStart = null;
+    });
   }
 
-  String get _selectedDateIso =>
-      '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
+  void _goBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/home');
+    }
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    final topInset = MediaQuery.paddingOf(context).top;
-    final headerHeight = AppOverlayScaffold.contentTop(
-      context,
-      AppResponsive.standardHeaderHeight,
+  void _openAddFood(String category) {
+    context.pushNamed(
+      'food-entry',
+      queryParameters: {'category': category, 'date': _selectedDateIso},
     );
+  }
 
-    var goalCal = 2000;
-    var goalP = 120;
-    var goalC = 220;
-    var goalF = 65;
+  void _openMeal(LoggedMeal meal) {
+    context.read<MealsBloc>().add(MealSelected(meal.id));
+    context.pushNamed('meal-details', queryParameters: {'id': meal.id});
+  }
+
+  void _openSuggestion(MealSuggestion suggestion) {
+    if (suggestion.recipeId.isNotEmpty) {
+      try {
+        context.read<RecommendationsBloc>().add(
+          RecipeDetailsRequested(suggestion.recipeId),
+        );
+      } catch (_) {}
+    }
+    context.pushNamed(
+      'recipe-details',
+      queryParameters: suggestion.recipeId.isNotEmpty
+          ? {'id': suggestion.recipeId}
+          : const <String, String>{},
+    );
+  }
+
+  String _suggestionId(String category) =>
+      'diary-suggestion-$_selectedDateIso-${category.toLowerCase()}';
+
+  /// Logs the suggestion to [category] on the selected day. The id is stable
+  /// per day and slot, so a repeated save updates the same entry instead of
+  /// adding another one.
+  void _addSuggestion(MealSuggestion suggestion, String category) {
+    final now = DateTime.now();
+    final loggedAt = DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+      now.hour,
+      now.minute,
+    );
+    final id = _suggestionId(category);
+    final meal = LoggedMeal(
+      id: id,
+      name: suggestion.title,
+      category: category,
+      timeLabel: _timeFormat.format(loggedAt),
+      servingLabel: '1 serving · Added from AI suggestion',
+      imageUrl: suggestion.imageUrl,
+      nutrition: MealNutrition.fromTotals(
+        calories: suggestion.calories,
+        proteinGrams: suggestion.proteinGrams,
+        carbsGrams: suggestion.carbsGrams,
+        fatGrams: suggestion.fatGrams,
+      ),
+      foods: [
+        MealFoodItem(
+          name: suggestion.title,
+          amount: '1',
+          unit: 'serving',
+          caloriesPer100g: suggestion.calories.toDouble(),
+          proteinPer100g: suggestion.proteinGrams.toDouble(),
+          carbsPer100g: suggestion.carbsGrams.toDouble(),
+          fatPer100g: suggestion.fatGrams.toDouble(),
+          gramsPerServing: 100,
+        ),
+      ],
+      loggedAt: loggedAt,
+      recipeId: suggestion.recipeId.isEmpty ? null : suggestion.recipeId,
+    );
+    final bloc = context.read<MealsBloc>();
+    setState(() {
+      _savingSuggestionId = id;
+      _stateAtSaveStart = bloc.state;
+    });
+    bloc.add(MealSaveRequested(meal));
+  }
+
+  /// Only states emitted after a suggestion save started are of interest.
+  bool _listenForSaveResult(MealsState previous, MealsState current) =>
+      _savingSuggestionId != null && !identical(current, _stateAtSaveStart);
+
+  void _onMealsChanged(BuildContext context, MealsState state) {
+    final savingId = _savingSuggestionId;
+    final start = _stateAtSaveStart;
+    if (savingId == null || start == null) return;
+    final saved =
+        state.saveCounter > start.saveCounter &&
+        state.lastSavedMeal?.id == savingId;
+    if (saved) {
+      _finishSave();
+      showMealSavedConfirmation(context, savedMeal: state.lastSavedMeal!);
+    } else if (state.status == MealsStatus.failure) {
+      // Re-enables "Add to diary" so the user can retry right away.
+      _finishSave();
+      AppToast.show(
+        context,
+        message: 'Couldn’t add the suggestion to your diary. Try again.',
+        type: AppToastType.error,
+      );
+    }
+  }
+
+  void _finishSave() {
+    setState(() {
+      _savingSuggestionId = null;
+      _stateAtSaveStart = null;
+    });
+  }
+
+  /// Home's suggestion targets one meal slot ("For dinner", "Smart snack"…).
+  static String _suggestionSlot(MealSuggestion suggestion) {
+    final tag = suggestion.tag.toLowerCase();
+    if (tag.contains('breakfast')) return 'Breakfast';
+    if (tag.contains('lunch')) return 'Lunch';
+    if (tag.contains('dinner')) return 'Dinner';
+    if (tag.contains('snack')) return 'Snack';
+    return MealDraft.inferCategoryForTime(DateTime.now());
+  }
+
+  /// The AI suggestion is shown only on today, under the slot it was made
+  /// for, while that slot has nothing logged.
+  MealSuggestion? _suggestionFor(String category, List<LoggedMeal> slotMeals) {
+    if (!_isToday || slotMeals.isNotEmpty) return null;
+    MealSuggestion? suggestion;
+    try {
+      suggestion = BlocProvider.of<HomeBloc>(
+        context,
+        listen: true,
+      ).state.dashboard?.suggestion;
+    } catch (_) {
+      return null;
+    }
+    if (suggestion == null || _suggestionSlot(suggestion) != category) {
+      return null;
+    }
+    return suggestion;
+  }
+
+  DiaryIntake _intakeFor(List<LoggedMeal> eaten) {
+    var goalCalories = 2000;
+    var goalProtein = 120;
+    var goalCarbs = 220;
+    var goalFat = 65;
     try {
       final targets = BlocProvider.of<OnboardingBloc>(
         context,
         listen: true,
       ).state.targets;
-      goalCal = targets.calories;
-      goalP = targets.proteinGrams;
-      goalC = targets.carbsGrams;
-      goalF = targets.fatGrams;
+      goalCalories = targets.calories;
+      goalProtein = targets.proteinGrams;
+      goalCarbs = targets.carbsGrams;
+      goalFat = targets.fatGrams;
     } catch (_) {}
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: AppSystemUi.greenHeader,
-      child: AppOverlayScaffold(
-        header: Container(
-          width: double.infinity,
-          constraints: BoxConstraints(
-            minHeight:
-                topInset +
-                AppResponsive.value(
-                  context,
-                  AppResponsive.standardHeaderHeight,
-                ),
-          ),
-          padding: EdgeInsets.fromLTRB(
-            AppResponsive.value(context, 20),
-            topInset + AppResponsive.value(context, 10),
-            AppResponsive.value(context, 20),
-            AppResponsive.value(context, 18),
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.green,
-            borderRadius: BorderRadius.only(
-              bottomLeft: Radius.circular(AppResponsive.value(context, 38)),
-              bottomRight: Radius.circular(AppResponsive.value(context, 38)),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  InkWell(
-                    onTap: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go('/home');
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(20),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            color: Colors.white,
-                            size: 16,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Home',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: AppResponsive.font(context, 13),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () => context.pushNamed('meal-scan'),
-                    icon: const Icon(Icons.center_focus_weak_rounded, size: 15),
-                    label: const Text(
-                      'Scan meal',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.lime,
-                      foregroundColor: AppColors.darkGreen,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: const StadiumBorder(),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: AppResponsive.value(context, 10)),
-              Text(
-                'Food diary',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: AppResponsive.font(context, 26),
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              SizedBox(height: AppResponsive.value(context, 4)),
-              Text(
-                'Every logged meal across your day.',
-                style: TextStyle(
-                  color: AppColors.softGreen,
-                  fontSize: AppResponsive.font(context, 13),
-                ),
-              ),
-            ],
-          ),
-        ),
-        body: BlocBuilder<MealsBloc, MealsState>(
-          builder: (context, mealsState) {
-            final dayMeals = mealsState.meals
-                .where((m) => m.dateKey == _selectedDateIso)
-                .toList(growable: false);
-            var consumedCal = 0;
-            var consumedP = 0;
-            var consumedC = 0;
-            var consumedF = 0;
-            for (final meal in dayMeals) {
-              if (!meal.isEaten) continue;
-              consumedCal += meal.nutrition.calories;
-              consumedP += meal.nutrition.proteinGrams;
-              consumedC += meal.nutrition.carbsGrams;
-              consumedF += meal.nutrition.fatGrams;
-            }
-            final remainingCal = goalCal > consumedCal
-                ? goalCal - consumedCal
-                : 0;
-
-            return SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                AppResponsive.value(context, 20),
-                headerHeight + AppResponsive.value(context, 14),
-                AppResponsive.value(context, 20),
-                AppResponsive.value(context, 36),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Date navigation row
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppResponsive.value(context, 8),
-                      vertical: AppResponsive.value(context, 6),
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.softGreen),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        IconButton(
-                          onPressed: () {
-                            setState(() {
-                              _selectedDate = _selectedDate.subtract(
-                                const Duration(days: 1),
-                              );
-                            });
-                          },
-                          icon: const Icon(
-                            Icons.chevron_left_rounded,
-                            color: AppColors.darkGreen,
-                          ),
-                        ),
-                        Column(
-                          children: [
-                            Text(
-                              DateFormat('EEEE, MMM d').format(_selectedDate),
-                              style: TextStyle(
-                                color: AppColors.darkGreen,
-                                fontSize: AppResponsive.font(context, 14.5),
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            if (_isToday)
-                              Text(
-                                'Today',
-                                style: TextStyle(
-                                  color: AppColors.green,
-                                  fontSize: AppResponsive.font(context, 11),
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                          ],
-                        ),
-                        IconButton(
-                          onPressed: () {
-                            setState(() {
-                              _selectedDate = _selectedDate.add(
-                                const Duration(days: 1),
-                              );
-                            });
-                          },
-                          icon: const Icon(
-                            Icons.chevron_right_rounded,
-                            color: AppColors.darkGreen,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 14)),
-                  // Daily intake summary card
-                  Container(
-                    padding: EdgeInsets.all(AppResponsive.value(context, 16)),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: AppColors.softGreen),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Daily intake',
-                              style: TextStyle(
-                                color: AppColors.darkGreen,
-                                fontSize: AppResponsive.font(context, 16),
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            Text(
-                              '${dayMeals.length} ${dayMeals.length == 1 ? 'entry' : 'entries'}',
-                              style: TextStyle(
-                                color: AppColors.mutedGreen,
-                                fontSize: AppResponsive.font(context, 11.5),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 12)),
-                        Row(
-                          children: [
-                            Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: AppResponsive.value(context, 16),
-                                vertical: AppResponsive.value(context, 14),
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.softGreen,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Column(
-                                children: [
-                                  Text(
-                                    '$consumedCal',
-                                    style: TextStyle(
-                                      color: AppColors.green,
-                                      fontSize: AppResponsive.font(context, 24),
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  Text(
-                                    'kcal eaten',
-                                    style: TextStyle(
-                                      color: AppColors.mutedGreen,
-                                      fontSize: AppResponsive.font(
-                                        context,
-                                        10.5,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SizedBox(width: AppResponsive.value(context, 16)),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '$remainingCal kcal left',
-                                    style: TextStyle(
-                                      color: AppColors.darkGreen,
-                                      fontSize: AppResponsive.font(context, 20),
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    height: AppResponsive.value(context, 3),
-                                  ),
-                                  Text(
-                                    'Daily target: $goalCal kcal',
-                                    style: TextStyle(
-                                      color: AppColors.mutedGreen,
-                                      fontSize: AppResponsive.font(context, 12),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 14)),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _DiaryMacroTile(
-                                label: 'Protein',
-                                consumed: consumedP,
-                                goal: goalP,
-                                color: AppColors.cream,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _DiaryMacroTile(
-                                label: 'Carbs',
-                                consumed: consumedC,
-                                goal: goalC,
-                                color: AppColors.yellow,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _DiaryMacroTile(
-                                label: 'Fat',
-                                consumed: consumedF,
-                                goal: goalF,
-                                color: AppColors.peach,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 18)),
-                  // Meal occasion groups
-                  ..._groups.map((g) {
-                    final groupMeals = dayMeals
-                        .where(
-                          (m) =>
-                              m.category.toLowerCase() ==
-                              g.category.toLowerCase(),
-                        )
-                        .toList(growable: false);
-                    return _buildOccasionSection(
-                      context,
-                      category: g.category,
-                      title: g.title,
-                      icon: g.icon,
-                      meals: groupMeals,
-                    );
-                  }),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOccasionSection(
-    BuildContext context, {
-    required String category,
-    required String title,
-    required IconData icon,
-    required List<LoggedMeal> meals,
-  }) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: AppResponsive.value(context, 18)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, size: 19, color: AppColors.green),
-                  const SizedBox(width: 6),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: AppColors.darkGreen,
-                      fontSize: AppResponsive.font(context, 17),
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              TextButton.icon(
-                onPressed: () {
-                  context.pushNamed(
-                    'food-entry',
-                    queryParameters: {
-                      'mode': 'log',
-                      'category': category,
-                      'date': _selectedDateIso,
-                    },
-                  );
-                },
-                icon: const Icon(Icons.add_rounded, size: 17),
-                label: const Text(
-                  'Add food',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                style: TextButton.styleFrom(foregroundColor: AppColors.green),
-              ),
-            ],
-          ),
-          if (meals.isEmpty) ...[
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.all(AppResponsive.value(context, 14)),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.softGreen),
-              ),
-              child: Text(
-                'Nothing logged for $title yet.',
-                style: TextStyle(
-                  color: AppColors.mutedGreen,
-                  fontSize: AppResponsive.font(context, 12.5),
-                ),
-              ),
-            ),
-            if (category == 'Dinner' && _isToday)
-              _buildDinnerSuggestion(context),
-          ] else
-            ...meals.map(
-              (meal) => Padding(
-                padding: EdgeInsets.only(top: AppResponsive.value(context, 8)),
-                child: InkWell(
-                  onTap: () {
-                    context.read<MealsBloc>().add(MealSelected(meal.id));
-                    context.pushNamed(
-                      'meal-details',
-                      queryParameters: {'id': meal.id},
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(18),
-                  child: Container(
-                    padding: EdgeInsets.all(AppResponsive.value(context, 14)),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.softGreen),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: AppResponsive.value(context, 48),
-                          height: AppResponsive.value(context, 48),
-                          decoration: BoxDecoration(
-                            color: AppColors.yellow,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            Icons.restaurant_rounded,
-                            color: AppColors.green,
-                          ),
-                        ),
-                        SizedBox(width: AppResponsive.value(context, 12)),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                meal.name,
-                                style: TextStyle(
-                                  color: AppColors.darkGreen,
-                                  fontSize: AppResponsive.font(context, 14.5),
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              SizedBox(height: AppResponsive.value(context, 2)),
-                              Text(
-                                '${meal.timeLabel} · ${meal.nutrition.protein} P · ${meal.nutrition.carbs} C · ${meal.nutrition.fat} F',
-                                style: TextStyle(
-                                  color: AppColors.mutedGreen,
-                                  fontSize: AppResponsive.font(context, 11.5),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          '${meal.nutrition.calories} kcal',
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 13.5),
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDinnerSuggestion(BuildContext context) {
-    try {
-      final suggestion = BlocProvider.of<HomeBloc>(
-        context,
-        listen: true,
-      ).state.dashboard?.suggestion;
-      if (suggestion == null) return const SizedBox.shrink();
-
-      return Padding(
-        padding: EdgeInsets.only(top: AppResponsive.value(context, 10)),
-        child: InkWell(
-          onTap: () {
-            if (suggestion.recipeId.isNotEmpty) {
-              try {
-                context.read<RecommendationsBloc>().add(
-                  RecipeDetailsRequested(suggestion.recipeId),
-                );
-              } catch (_) {}
-            }
-            context.pushNamed(
-              'recipe-details',
-              queryParameters: suggestion.recipeId.isNotEmpty
-                  ? {'id': suggestion.recipeId}
-                  : const <String, String>{},
-            );
-          },
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: EdgeInsets.all(AppResponsive.value(context, 16)),
-            decoration: BoxDecoration(
-              color: AppColors.green,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'AI DINNER SUGGESTION',
-                        style: TextStyle(
-                          color: AppColors.lime,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        suggestion.title,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${suggestion.calories} kcal · ${suggestion.proteinGrams} g protein',
-                        style: const TextStyle(
-                          color: AppColors.softGreen,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.arrow_outward_rounded, color: AppColors.lime),
-              ],
-            ),
-          ),
-        ),
-      );
-    } catch (_) {
-      return const SizedBox.shrink();
+    var calories = 0;
+    var protein = 0;
+    var carbs = 0;
+    var fat = 0;
+    for (final meal in eaten) {
+      calories += meal.nutrition.calories;
+      protein += meal.nutrition.proteinGrams;
+      carbs += meal.nutrition.carbsGrams;
+      fat += meal.nutrition.fatGrams;
     }
+    return DiaryIntake(
+      consumedCalories: calories,
+      goalCalories: goalCalories,
+      protein: protein,
+      proteinGoal: goalProtein,
+      carbs: carbs,
+      carbsGoal: goalCarbs,
+      fat: fat,
+      fatGoal: goalFat,
+    );
   }
-}
 
-class _DiaryMacroTile extends StatelessWidget {
-  const _DiaryMacroTile({
-    required this.label,
-    required this.consumed,
-    required this.goal,
-    required this.color,
-  });
+  String _statusLabel(LoggedMeal meal) {
+    final status = meal.isEaten ? 'Eaten' : 'Planned';
+    final time = meal.loggedAt != null
+        ? _timeFormat.format(meal.loggedAt!)
+        : meal.timeLabel;
+    return time.isEmpty ? status : '$status · $time';
+  }
 
-  final String label;
-  final int consumed;
-  final int goal;
-  final Color color;
+  String _footnote(int eatenCount) {
+    if (eatenCount == 0) {
+      return 'Nothing eaten is logged for this day yet. Planned and saved '
+          'recipes are not counted.';
+    }
+    final entries = eatenCount == 1 ? 'entry' : 'entries';
+    return 'Daily totals are estimates from your $eatenCount eaten $entries. '
+        'Planned and saved recipes are excluded.';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final progress = goal > 0 ? (consumed / goal).clamp(0.0, 1.0) : 0.0;
-    return Container(
-      padding: EdgeInsets.all(AppResponsive.value(context, 9)),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(12),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppSystemUi.greenHeader,
+      child: AppOverlayScaffold(
+        header: MealFlowHeader(
+          title: 'Your food diary',
+          subtitle: 'A little more clarity, meal by meal.',
+          backLabel: 'Home',
+          bodyHeight: FoodDiaryScreen.headerHeight,
+          onBack: _goBack,
+        ),
+        body: BlocConsumer<MealsBloc, MealsState>(
+          listenWhen: _listenForSaveResult,
+          listener: _onMealsChanged,
+          builder: (context, state) {
+            final dayMeals = state.meals
+                .where((meal) => meal.dateKey == _selectedDateIso)
+                .toList(growable: false);
+            final eaten = dayMeals
+                .where((meal) => meal.isEaten)
+                .toList(growable: false);
+            return _buildContent(context, dayMeals, eaten);
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context,
+    List<LoggedMeal> dayMeals,
+    List<LoggedMeal> eaten,
+  ) {
+    final side = AppResponsive.value(context, 20);
+    final sectionGap = SizedBox(height: AppResponsive.value(context, 24));
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        side,
+        AppOverlayScaffold.contentTop(context, FoodDiaryScreen.headerHeight) +
+            AppResponsive.value(context, 14),
+        side,
+        MediaQuery.paddingOf(context).bottom + AppResponsive.value(context, 32),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: AppColors.mutedGreen,
-              fontSize: AppResponsive.font(context, 10),
-              fontWeight: FontWeight.w600,
-            ),
+          DiaryDateSwitcher(
+            date: _selectedDate,
+            isToday: _isToday,
+            onPrevious: () => _changeDay(-1),
+            onNext: () => _changeDay(1),
           ),
-          SizedBox(height: AppResponsive.value(context, 3)),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '$consumed / $goal g',
-              style: TextStyle(
-                color: AppColors.darkGreen,
-                fontSize: AppResponsive.font(context, 11.5),
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 5)),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(100),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 4,
-              backgroundColor: Colors.white.withValues(alpha: 0.7),
-              valueColor: const AlwaysStoppedAnimation(AppColors.green),
-            ),
-          ),
+          SizedBox(height: AppResponsive.value(context, 16)),
+          DiaryIntakeCard(intake: _intakeFor(eaten)),
+          for (final slot in _slots) ...[
+            sectionGap,
+            ..._buildSlot(context, slot, dayMeals),
+          ],
+          sectionGap,
+          DiaryFootnote(text: _footnote(eaten.length)),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildSlot(
+    BuildContext context,
+    _DiarySlot slot,
+    List<LoggedMeal> dayMeals,
+  ) {
+    final meals = dayMeals
+        .where(
+          (meal) => meal.category.toLowerCase() == slot.category.toLowerCase(),
+        )
+        .toList(growable: false);
+    final gap = SizedBox(height: AppResponsive.value(context, 12));
+    final widgets = <Widget>[
+      DiarySectionHeader(
+        title: slot.title,
+        onAdd: () => _openAddFood(slot.category),
+      ),
+      SizedBox(height: AppResponsive.value(context, 4)),
+    ];
+
+    if (meals.isEmpty) {
+      final suggestion = _suggestionFor(slot.category, meals);
+      final slotName = slot.title.toLowerCase();
+      widgets.add(
+        DiaryEmptySlot(
+          title: 'No $slotName logged yet',
+          message: suggestion != null
+              ? 'Add what you ate, or confirm a planned meal below.'
+              : 'Tap to add what you ate.',
+          onAdd: () => _openAddFood(slot.category),
+        ),
+      );
+      if (suggestion != null) {
+        final suggestionId = _suggestionId(slot.category);
+        widgets
+          ..add(gap)
+          ..add(
+            DiaryAiSuggestionCard(
+              title: suggestion.title,
+              description: suggestion.description,
+              tag: suggestion.tag,
+              imageUrl: suggestion.imageUrl,
+              calories: suggestion.calories,
+              proteinGrams: suggestion.proteinGrams,
+              carbsGrams: suggestion.carbsGrams,
+              fatGrams: suggestion.fatGrams,
+              onTap: () => _openSuggestion(suggestion),
+              onAddToDiary: _savingSuggestionId == suggestionId
+                  ? null
+                  : () => _addSuggestion(suggestion, slot.category),
+            ),
+          );
+      }
+      return widgets;
+    }
+
+    for (var i = 0; i < meals.length; i++) {
+      final meal = meals[i];
+      if (i > 0) widgets.add(gap);
+      widgets.add(
+        DiaryMealCard(
+          name: meal.name,
+          statusLabel: _statusLabel(meal),
+          calories: meal.nutrition.calories,
+          proteinGrams: meal.nutrition.proteinGrams,
+          carbsGrams: meal.nutrition.carbsGrams,
+          fatGrams: meal.nutrition.fatGrams,
+          imageUrl: meal.imageUrl,
+          fallbackIcon: slot.icon,
+          color: slot.color,
+          onTap: () => _openMeal(meal),
+        ),
+      );
+    }
+    return widgets;
   }
 }

@@ -9,6 +9,7 @@ import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../bloc/meals_bloc.dart';
 import '../widgets/camera_scanner_widgets.dart';
+import '../widgets/meal_flow_header.dart';
 
 /// Thin route screen for scanning a meal using the camera or gallery.
 class CameraScannerScreen extends StatelessWidget {
@@ -23,7 +24,7 @@ class CameraScannerScreen extends StatelessWidget {
   final VoidCallback? onChoosePhoto;
   final VoidCallback? onTakePhoto;
 
-  static const double _headerHeight = AppResponsive.standardHeaderHeight;
+  static const double _headerHeight = MealFlowHeader.height;
 
   void _openAnalyzing(BuildContext context, String sourceLabel) {
     try {
@@ -41,8 +42,9 @@ class CameraScannerScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
-        header: CameraScannerHeader(
-          headerHeight: _headerHeight,
+        header: MealFlowHeader(
+          title: 'Scan your meal',
+          subtitle: 'A quick photo. A clearer food diary.',
           onBack: onBack ?? () => Navigator.maybePop(context),
         ),
         body: _CameraScannerBody(
@@ -71,25 +73,26 @@ class _CameraScannerBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final topPadding =
         AppOverlayScaffold.contentTop(context, headerHeight) +
-        AppResponsive.value(context, 14);
+        AppResponsive.value(context, 20);
+    final gap = SizedBox(height: AppResponsive.value(context, 16));
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 18),
+        AppResponsive.value(context, 20),
         topPadding,
-        AppResponsive.value(context, 18),
+        AppResponsive.value(context, 20),
         AppResponsive.value(context, 32),
       ),
       child: Column(
         children: [
           const ScannerViewfinder(),
-          SizedBox(height: AppResponsive.value(context, 20)),
+          gap,
           Text(
             'Keep the whole meal in view',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(context, 18),
+              fontSize: AppResponsive.font(context, 16),
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -100,98 +103,15 @@ class _CameraScannerBody extends StatelessWidget {
             style: TextStyle(
               color: AppColors.mutedGreen,
               fontSize: AppResponsive.font(context, 13),
+              height: 1.5,
             ),
           ),
-          SizedBox(height: AppResponsive.value(context, 24)),
-          Row(
-            children: [
-              Expanded(
-                child: Material(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(
-                    AppResponsive.value(context, 20),
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(
-                      AppResponsive.value(context, 20),
-                    ),
-                    onTap: onChoosePhoto,
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        vertical: AppResponsive.value(context, 16),
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(
-                          AppResponsive.value(context, 20),
-                        ),
-                        border: Border.all(
-                          color: AppColors.softGreen,
-                          width: 1.2,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.photo_library_outlined,
-                            size: AppResponsive.value(context, 26),
-                            color: AppColors.darkGreen,
-                          ),
-                          SizedBox(height: AppResponsive.value(context, 8)),
-                          Text(
-                            'Choose photo',
-                            style: TextStyle(
-                              color: AppColors.darkGreen,
-                              fontSize: AppResponsive.font(context, 13),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: AppResponsive.value(context, 12)),
-              Expanded(
-                child: Material(
-                  color: AppColors.green,
-                  borderRadius: BorderRadius.circular(
-                    AppResponsive.value(context, 20),
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(
-                      AppResponsive.value(context, 20),
-                    ),
-                    onTap: onTakePhoto,
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        vertical: AppResponsive.value(context, 16),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.camera_alt_rounded,
-                            size: AppResponsive.value(context, 26),
-                            color: AppColors.lime,
-                          ),
-                          SizedBox(height: AppResponsive.value(context, 8)),
-                          Text(
-                            'Take photo',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: AppResponsive.font(context, 13),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          gap,
+          ScannerCaptureControls(
+            onChoosePhoto: onChoosePhoto,
+            onTakePhoto: onTakePhoto,
           ),
-          SizedBox(height: AppResponsive.value(context, 20)),
+          gap,
           Text(
             "You'll review everything before saving.",
             textAlign: TextAlign.center,

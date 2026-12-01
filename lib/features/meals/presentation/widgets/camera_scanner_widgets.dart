@@ -1,143 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
-class CameraScannerHeader extends StatelessWidget {
-  const CameraScannerHeader({
-    super.key,
-    required this.headerHeight,
-    required this.onBack,
-  });
-
-  final double headerHeight;
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final topInset = MediaQuery.paddingOf(context).top;
-    return Container(
-      width: double.infinity,
-      height: topInset + AppResponsive.value(context, headerHeight),
-      padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 20),
-        topInset + AppResponsive.value(context, 10),
-        AppResponsive.value(context, 20),
-        AppResponsive.value(context, 18),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.green,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(AppResponsive.value(context, 38)),
-          bottomRight: Radius.circular(AppResponsive.value(context, 38)),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: onBack,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppResponsive.value(context, 4),
-                      vertical: AppResponsive.value(context, 4),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white,
-                          size: AppResponsive.value(context, 15),
-                        ),
-                        SizedBox(width: AppResponsive.value(context, 6)),
-                        Text(
-                          'Back',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: AppResponsive.font(context, 13),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 10),
-                  vertical: AppResponsive.value(context, 4),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.softGreen.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.center_focus_strong_rounded,
-                      color: AppColors.lime,
-                      size: AppResponsive.value(context, 13),
-                    ),
-                    SizedBox(width: AppResponsive.value(context, 4)),
-                    Text(
-                      'SCANNER',
-                      style: TextStyle(
-                        color: AppColors.lime,
-                        fontSize: AppResponsive.font(context, 10),
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 10)),
-          Center(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Scan your meal',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: AppResponsive.font(context, 26),
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
-                    ),
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 4)),
-                Text(
-                  'A quick photo. A clearer food diary.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.softGreen,
-                    fontSize: AppResponsive.font(context, 13),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
+/// Camera preview area with framing corners, flash and zoom controls
+/// (Figma "Viewfinder", 350 high at the 390 reference).
 class ScannerViewfinder extends StatefulWidget {
   const ScannerViewfinder({super.key});
 
@@ -151,21 +20,17 @@ class _ScannerViewfinderState extends State<ScannerViewfinder> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
+    final height = AppResponsive.value(context, 350);
+    final radius = BorderRadius.circular(AppResponsive.value(context, 30));
+    final inset = AppResponsive.value(context, 24);
+
+    return ClipRRect(
+      borderRadius: radius,
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
         child: Stack(
-          alignment: Alignment.bottomCenter,
+          fit: StackFit.expand,
           children: [
             AnimatedScale(
               scale: _zoom2x ? 1.18 : 1.0,
@@ -174,73 +39,342 @@ class _ScannerViewfinderState extends State<ScannerViewfinder> {
               child: Image.network(
                 'https://images.unsplash.com/photo-1547592180-85f173990554'
                 '?auto=format&fit=crop&w=900&q=85',
-                height: AppResponsive.value(context, 320),
-                width: double.infinity,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) {
-                  return Container(
-                    height: AppResponsive.value(context, 320),
-                    color: AppColors.softGreen,
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.restaurant_rounded,
-                      size: AppResponsive.value(context, 54),
-                      color: AppColors.green,
-                    ),
-                  );
-                },
-              ),
-            ),
-            Positioned(
-              top: AppResponsive.value(context, 12),
-              right: AppResponsive.value(context, 12),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: _flashOn
-                      ? AppColors.lime
-                      : AppColors.darkGreen.withValues(alpha: 0.8),
-                  shape: BoxShape.circle,
-                ),
-                child: IconButton(
-                  tooltip: _flashOn ? 'Turn flash off' : 'Turn flash on',
-                  onPressed: () => setState(() => _flashOn = !_flashOn),
-                  icon: Icon(
-                    _flashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
-                    color: _flashOn ? AppColors.darkGreen : Colors.white,
-                    size: AppResponsive.value(context, 18),
+                errorBuilder: (_, _, _) => Container(
+                  color: AppColors.softGreen,
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.restaurant_rounded,
+                    size: AppResponsive.value(context, 54),
+                    color: AppColors.green,
                   ),
                 ),
               ),
             ),
             Positioned(
-              bottom: AppResponsive.value(context, 14),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
+              left: inset,
+              right: inset,
+              top: inset,
+              bottom: inset,
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _FramingCornersPainter(
+                    strokeWidth: AppResponsive.value(context, 3),
+                    length: AppResponsive.value(context, 34),
+                    radius: AppResponsive.value(context, 16),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: AppResponsive.value(context, 12),
+              right: AppResponsive.value(context, 20),
+              child: _ViewfinderControl(
+                semanticsLabel: _flashOn ? 'Turn flash off' : 'Turn flash on',
+                selected: _flashOn,
+                onTap: () => setState(() => _flashOn = !_flashOn),
+                child: Icon(
+                  _flashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                  color: _flashOn ? AppColors.green : Colors.white,
+                  size: AppResponsive.value(context, 20),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: AppResponsive.value(context, 18),
+              left: 0,
+              right: 0,
+              child: Center(
+                child: _ViewfinderControl(
+                  semanticsLabel: _zoom2x ? 'Zoom out to 1×' : 'Zoom in to 2×',
+                  selected: false,
                   onTap: () => setState(() => _zoom2x = !_zoom2x),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppResponsive.value(context, 14),
-                      vertical: AppResponsive.value(context, 8),
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.darkGreen.withValues(alpha: 0.85),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${_zoom2x ? '2×' : '1×'} zoom · AI ready',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: AppResponsive.font(context, 11),
-                        fontWeight: FontWeight.w700,
-                      ),
+                  child: Text(
+                    _zoom2x ? '2×' : '1×',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: AppResponsive.font(context, 13),
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ViewfinderControl extends StatelessWidget {
+  const _ViewfinderControl({
+    required this.semanticsLabel,
+    required this.selected,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String semanticsLabel;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = AppResponsive.value(context, 44);
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: semanticsLabel,
+        child: Material(
+          color: selected ? AppColors.lime : AppColors.green,
+          shape: const CircleBorder(),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Center(child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// White rounded corner brackets that frame the meal inside the viewfinder.
+class _FramingCornersPainter extends CustomPainter {
+  const _FramingCornersPainter({
+    required this.strokeWidth,
+    required this.length,
+    required this.radius,
+  });
+
+  final double strokeWidth;
+  final double length;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+    final w = size.width;
+    final h = size.height;
+    final r = radius;
+    final l = length;
+
+    // Each bracket: straight leg, rounded turn around the frame corner,
+    // straight leg.
+    Path bracket(Offset corner, Offset dirA, Offset dirB) {
+      return Path()
+        ..moveTo(corner.dx + dirA.dx * l, corner.dy + dirA.dy * l)
+        ..lineTo(corner.dx + dirA.dx * r, corner.dy + dirA.dy * r)
+        ..quadraticBezierTo(
+          corner.dx,
+          corner.dy,
+          corner.dx + dirB.dx * r,
+          corner.dy + dirB.dy * r,
+        )
+        ..lineTo(corner.dx + dirB.dx * l, corner.dy + dirB.dy * l);
+    }
+
+    canvas
+      ..drawPath(
+        bracket(Offset.zero, const Offset(0, 1), const Offset(1, 0)),
+        paint,
+      )
+      ..drawPath(
+        bracket(Offset(w, 0), const Offset(-1, 0), const Offset(0, 1)),
+        paint,
+      )
+      ..drawPath(
+        bracket(Offset(w, h), const Offset(0, -1), const Offset(-1, 0)),
+        paint,
+      )
+      ..drawPath(
+        bracket(Offset(0, h), const Offset(1, 0), const Offset(0, -1)),
+        paint,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_FramingCornersPainter oldDelegate) =>
+      oldDelegate.strokeWidth != strokeWidth ||
+      oldDelegate.length != length ||
+      oldDelegate.radius != radius;
+}
+
+/// Gallery tile and shutter button (Figma "Capture controls").
+class ScannerCaptureControls extends StatelessWidget {
+  const ScannerCaptureControls({
+    super.key,
+    required this.onChoosePhoto,
+    required this.onTakePhoto,
+  });
+
+  final VoidCallback onChoosePhoto;
+  final VoidCallback onTakePhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(
+          child: _CaptureAction(
+            label: 'Choose photo',
+            icon: Icons.photo_library_outlined,
+            onTap: onChoosePhoto,
+          ),
+        ),
+        SizedBox(width: AppResponsive.value(context, 24)),
+        Flexible(
+          child: _CaptureAction(
+            label: 'Take photo',
+            icon: Icons.photo_camera_outlined,
+            onTap: onTakePhoto,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Capture button that rests as the light-green tile and morphs into the
+/// dark-green shutter while pressed (owner request; Figma has no pressed
+/// state). The tap callback runs once the morph has finished.
+class _CaptureAction extends StatefulWidget {
+  const _CaptureAction({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  State<_CaptureAction> createState() => _CaptureActionState();
+}
+
+class _CaptureActionState extends State<_CaptureAction> {
+  static const _morphDuration = Duration(milliseconds: 150);
+
+  bool _pressed = false;
+  Timer? _pendingTap;
+
+  void _setPressed(bool value) {
+    if (_pendingTap != null || _pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  void _handleTap() {
+    if (_pendingTap != null) return;
+    setState(() => _pressed = true);
+    _pendingTap = Timer(_morphDuration, () {
+      _pendingTap = null;
+      if (!mounted) return;
+      widget.onTap();
+      setState(() => _pressed = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _pendingTap?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = AppResponsive.value(context, 104);
+    final slot = AppResponsive.value(context, 76);
+    final tile = AppResponsive.value(context, _pressed ? 60 : 48);
+    return Semantics(
+      button: true,
+      label: widget.label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: _handleTap,
+        onTapDown: (_) => _setPressed(true),
+        onTapCancel: () => _setPressed(false),
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: size, minHeight: size),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: slot,
+                height: slot,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    AnimatedOpacity(
+                      key: ValueKey('captureRing.${widget.label}'),
+                      opacity: _pressed ? 1 : 0,
+                      duration: _morphDuration,
+                      curve: Curves.easeOut,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.green,
+                            width: AppResponsive.value(context, 3),
+                          ),
+                        ),
+                      ),
+                    ),
+                    AnimatedContainer(
+                      key: ValueKey('captureTile.${widget.label}'),
+                      duration: _morphDuration,
+                      curve: Curves.easeOut,
+                      width: tile,
+                      height: tile,
+                      decoration: BoxDecoration(
+                        color: _pressed ? AppColors.green : AppColors.softGreen,
+                        borderRadius: BorderRadius.circular(
+                          _pressed
+                              ? tile / 2
+                              : AppResponsive.value(context, 16),
+                        ),
+                      ),
+                      child: Icon(
+                        widget.icon,
+                        color: _pressed ? AppColors.lime : AppColors.green,
+                        size: AppResponsive.value(context, 24),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: AppResponsive.value(context, 6)),
+              // Two lines at most so large text never overflows the row.
+              Text(
+                widget.label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColors.green,
+                  fontSize: AppResponsive.font(context, 12),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
