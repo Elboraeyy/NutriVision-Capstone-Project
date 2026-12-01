@@ -8,4 +8,9 @@ abstract interface class NutritionRepository {
   Future<FoodNutritionItem?> findBestMatch(String foodName);
   Future<Set<String>> getFavoriteFoodIds();
   Future<Set<String>> toggleFavoriteFood(String foodId);
+
+  /// Emits after the favorite food ids change: this device's toggles and,
+  /// when they are synced, another device's changes. Read the new set with
+  /// [getFavoriteFoodIds].
+  Stream<void> get favoriteFoodsChanges;
 }

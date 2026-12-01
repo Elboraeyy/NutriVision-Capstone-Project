@@ -46,6 +46,8 @@ Resolved design choices (D1–D12):
   (implemented after Phase 6: `FirestoreFreshStartCleanup`).
 - **D8** `NutritionRepository` gains a favorite-change stream only if Phase 3
   shows the UI needs live updates; otherwise its contract stays unchanged.
+  Added on 2026-12-01 (`favoriteFoodsChanges`, owner request; see the
+  Phase 3 notes).
 - **D9** Firestore offline persistence is configured explicitly in
   `lib/main.dart` (on by default on Android/iOS; must be enabled on web).
 - **D10** Meal logs: a live listener covers the last 35 days; older ranges are
@@ -474,12 +476,13 @@ Phase 3 as implemented (the pattern for later phases):
 - `snapshots()` cannot estimate pending server timestamps, so saved recipes
   are ordered on the device: an unconfirmed save counts as the newest.
 - Firestore persistence is set explicitly in `lib/main.dart` (D9).
-- Favorite foods have no change stream (D8): another device's change shows
-  the next time they are read (when Add Food opens). The repository already
-  follows them live; the only screen showing them, Add Food, reads
-  `NutritionRepository` directly (deferred violation 1 in
-  `agents/skills/architecture-audit-refactor.md`), so a stream waits until
-  the owner approves repairing that screen (owner decision, 2026-12-01).
+- Favorite foods (D8, updated 2026-12-01): `NutritionRepository` gained
+  `favoriteFoodsChanges`, which emits after this device's toggles and after
+  another device's changes (this device's own write coming back unchanged
+  is not announced again). Add Food reads favorites through
+  `FoodCatalogBloc`, so a star changed on another device shows while the
+  screen is open. This came with the owner-approved repair of deferred
+  violation 1 (Add Food read the repository directly).
 
 Phase 4 as implemented:
 

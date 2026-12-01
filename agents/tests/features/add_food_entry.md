@@ -10,9 +10,19 @@ the header reuses `AppFlowHeader` and the primary action reuses
 `AppPrimaryPillButton`. Domain, data, `MealsBloc`, routing and callers are
 unchanged.
 
-**Deferred, not changed:** the screen still reads `NutritionRepository`
-directly (deferred violation #1 in
-`agents/skills/architecture-audit-refactor.md`).
+**Repaired on 2026-12-01 (owner approval):** the screen no longer reads
+`NutritionRepository` (was deferred violation #1 in
+`agents/skills/architecture-audit-refactor.md`). Search results and
+favorites come from `FoodCatalogBloc` (nutrition feature, registered in
+`lib/app/app.dart`) through `SearchFoods`, `GetFavoriteFoods`, and
+`ToggleFavoriteFood`. Stars update while the screen is open, including
+stars changed on another device (`NutritionRepository.favoriteFoodsChanges`).
+Layout and texts are unchanged. Tests: the existing
+`test/features/add_food_entry_test.dart` cases (the harness now provides
+`FoodCatalogBloc`) plus "a star added on another device shows while the
+screen is open", and `test/features/favorite_foods_live_test.dart`
+(repository announcements and `FoodCatalogBloc`; against a repository that
+never announces, the four live cases fail).
 
 Modes: superseded on 2026-11-30. The screen has one mode (Home "+", Diary
 meal slots): "Home" / "Your food entry"; "Edit entry" starts a manual draft

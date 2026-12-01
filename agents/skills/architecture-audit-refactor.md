@@ -34,9 +34,10 @@ finding duplication, or repairing code that drifted from the architecture.
 The project owner has deferred the following inherited violations. Report them
 as "deferred" during audits; do not fix them until the owner approves a repair:
 
-1. `lib/features/meals/presentation/screens/add_food_entry_screen.dart` reads
-   `NutritionRepository` directly from context and falls back to constructing
-   `InMemoryNutritionRepository` in the screen.
+1. Repaired on 2026-12-01 with the owner's approval:
+   `add_food_entry_screen.dart` no longer reads `NutritionRepository`; it
+   uses `FoodCatalogBloc` (nutrition) with the `SearchFoods`,
+   `GetFavoriteFoods`, and `ToggleFavoriteFood` use cases.
 2. `lib/features/meals/presentation/bloc/meals_bloc.dart` imports the data-layer
    `InMemoryNutritionRepository` as a default and calls
    `NutritionRepository.findBestMatch` without a use case;
