@@ -7,11 +7,12 @@ import 'package:nutrivision_capstone_project/features/ai_assistant/presentation/
 import 'package:nutrivision_capstone_project/features/home/presentation/screens/home_screen.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/ai_plan_generate_screen.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/meal_plan_screen.dart';
-import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/weekly_meal_plan_screen.dart';
+import 'package:nutrivision_capstone_project/features/meals/presentation/widgets/food_diary_widgets.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/add_food_entry_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/analyzing_meal_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/food_diary_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_details_screen.dart';
+import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_screen.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/allergies_screen.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/daily_targets_screen.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/food_preferences_screen.dart';
@@ -121,6 +122,7 @@ void main() {
       expect(find.byType(DailyTargetsScreen), findsOneWidget);
       expect(find.text('STEP 5 OF 5'), findsOneWidget);
       await tester.ensureVisible(find.text('Save & go to Home'));
+      await tester.pump();
       await tester.tap(find.text('Save & go to Home'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1300));
@@ -131,52 +133,57 @@ void main() {
     },
   );
 
+  testWidgets('Home -> AddFoodEntry -> Make it your meal -> Meal details -> '
+      'MealSavedSheet -> FoodDiary flow works', (tester) async {
+    await _launchRoute(tester, '/home');
+
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await tester.ensureVisible(find.text('Log food manually'));
+    await tester.tap(find.text('Log food manually'));
+    await _flushUi(tester);
+
+    expect(find.byType(AddFoodEntryScreen), findsOneWidget);
+    expect(find.text('Meals'), findsOneWidget);
+    expect(find.textContaining('Favorites'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Edit entry'));
+    await tester.tap(find.text('Edit entry'));
+    await _flushUi(tester);
+
+    expect(find.byType(MealScreen), findsOneWidget);
+    await tester.ensureVisible(find.text('Review meal details'));
+    await tester.tap(find.text('Review meal details'));
+    await _flushUi(tester);
+
+    expect(find.byType(MealDetailsScreen), findsOneWidget);
+    await tester.ensureVisible(find.text('Confirm & save'));
+    await tester.tap(find.text('Confirm & save'));
+    await _flushUi(tester);
+
+    expect(find.text('Meal saved to diary'), findsOneWidget);
+    expect(find.text('View in diary'), findsOneWidget);
+    await tester.tap(find.text('View in diary'));
+    await _flushUi(tester);
+
+    expect(find.byType(FoodDiaryScreen), findsOneWidget);
+    expect(find.text('Your food diary'), findsOneWidget);
+    expect(find.text('Breakfast'), findsOneWidget);
+  });
+
   testWidgets(
-    'Home -> AddFoodEntry -> MealSavedSheet -> FoodDiary flow works',
-    (tester) async {
-      await _launchRoute(tester, '/home');
-
-      expect(find.byType(HomeScreen), findsOneWidget);
-      await tester.ensureVisible(find.text('Log food manually'));
-      await tester.tap(find.text('Log food manually'));
-      await _flushUi(tester);
-
-      expect(find.byType(AddFoodEntryScreen), findsOneWidget);
-      expect(find.text('Meals'), findsOneWidget);
-      expect(find.textContaining('Favorites'), findsOneWidget);
-
-      await tester.ensureVisible(find.text('Save entry to diary'));
-      await tester.tap(find.text('Save entry to diary'));
-      await _flushUi(tester);
-
-      expect(find.text('View in diary'), findsOneWidget);
-      await tester.tap(find.text('View in diary'));
-      await _flushUi(tester);
-
-      expect(find.byType(FoodDiaryScreen), findsOneWidget);
-      expect(find.text('Food diary'), findsOneWidget);
-      expect(find.text('Breakfast'), findsOneWidget);
-    },
-  );
-
-  testWidgets(
-    'Weekly Meal Plan, Discover category chips & AI Conversation flow',
+    'Meal Plan generate, Discover category chips & AI Conversation flow',
     (tester) async {
       await _launchRoute(tester, '/meal-plan');
 
       expect(find.byType(MealPlanScreen), findsOneWidget);
-      await tester.tap(find.text('Weekly Meal Plan'));
-      await _flushUi(tester);
-
-      expect(find.byType(WeeklyMealPlanScreen), findsOneWidget);
-      await tester.tap(find.text('Generate AI plan for week'));
+      // The Weekly Meal Plan entry point was removed.
+      expect(find.text('Weekly Meal Plan'), findsNothing);
+      await tester.tap(find.text('Generate plan'));
       await _flushUi(tester);
 
       expect(find.byType(AiPlanGenerateScreen), findsOneWidget);
-      final sevenChip = tester.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, '7 days'),
-      );
-      expect(sevenChip.selected, isTrue);
+      // 7-day generation stays available on AI Plan Generate.
+      expect(find.bySemanticsLabel('Plan duration 7 days'), findsOneWidget);
 
       AppRouter.router.go('/discover');
       await _flushUi(tester);
@@ -187,10 +194,7 @@ void main() {
       await tester.tap(find.text('All'));
       await _flushUi(tester);
 
-      await tester.drag(find.byType(DiscoverScreen), const Offset(0, -450));
-      await _flushUi(tester);
-      await tester.drag(find.byType(DiscoverScreen), const Offset(0, -450));
-      await _flushUi(tester);
+      // "Chat with AI" floats above the navigation; no scrolling needed.
       await tester.tap(find.text('Chat with AI'));
       await _flushUi(tester);
 
@@ -199,16 +203,18 @@ void main() {
       await _flushUi(tester);
       await _flushUi(tester);
 
-      await tester.drag(
-        find.descendant(
-          of: find.byType(AiConversationScreen),
-          matching: find.byType(ListView),
+      // The AI suggestion card opens its recipe.
+      final suggestion = find.byType(DiaryAiSuggestionCard).first;
+      await tester.runAsync(
+        () => Scrollable.ensureVisible(
+          tester.element(suggestion),
+          alignment: 0.3,
         ),
-        const Offset(0, -550),
       );
-      await _flushUi(tester);
-      expect(find.text('View recipe'), findsWidgets);
-      await tester.tap(find.text('View recipe').first);
+      await tester.pump();
+      await tester.tap(
+        find.descendant(of: suggestion, matching: find.byType(Text)).at(2),
+      );
       await _flushUi(tester);
 
       expect(find.byType(RecipeDetailsScreen), findsOneWidget);
@@ -268,7 +274,7 @@ void main() {
       await _flushUi(tester);
 
       expect(
-        find.textContaining('You can sign back in anytime'),
+        find.textContaining('Your data and preferences will be saved'),
         findsOneWidget,
       );
       expect(find.text('Cancel'), findsOneWidget);
@@ -278,7 +284,7 @@ void main() {
   );
 
   testWidgets(
-    'Analyzing meal routes to MealDetailsScreen first and saves to diary',
+    'Analyzing meal routes to Make it your meal, then Meal details saves',
     (tester) async {
       _setPhoneViewport(tester);
       SharedPreferences.setMockInitialValues({});
@@ -293,13 +299,17 @@ void main() {
       await tester.tap(find.text('Continue to review'));
       await _flushUi(tester);
 
-      expect(find.byType(MealDetailsScreen), findsOneWidget);
-      expect(find.text('AI scan review · Not yet in diary'), findsOneWidget);
-      expect(find.text('Add to diary'), findsOneWidget);
-      expect(find.text('Edit meal'), findsOneWidget);
+      expect(find.byType(MealScreen), findsOneWidget);
+      await tester.ensureVisible(find.text('Review meal details'));
+      await tester.tap(find.text('Review meal details'));
+      await _flushUi(tester);
 
-      await tester.ensureVisible(find.text('Add to diary'));
-      await tester.tap(find.text('Add to diary'));
+      expect(find.byType(MealDetailsScreen), findsOneWidget);
+      expect(find.text('Confirm & save'), findsOneWidget);
+      expect(find.text('Delete meal'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Confirm & save'));
+      await tester.tap(find.text('Confirm & save'));
       await _flushUi(tester);
 
       expect(find.text('Meal saved to diary'), findsOneWidget);

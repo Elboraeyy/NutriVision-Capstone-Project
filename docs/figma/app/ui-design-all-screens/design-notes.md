@@ -184,3 +184,84 @@ frame is **not verified**.
   Plan) exist in another Figma page or file.
 - Which flow opens the pushed Discover variant.
 - Which frame or frames to treat as the implementation target for this task.
+
+## 6. Manual export inventory (2026-11-29)
+
+The Figma MCP monthly quota ran out on 2026-11-29. The owner then exported
+every frame as a 2x PNG into `figma-exports/` (33 files, originals kept
+untouched). Each export was matched to its frame by name and by size: every
+export is exactly 2× its frame, except five frames whose bottom-navigation
+shadow extends past the frame (see below). There are no duplicates and no
+missing frames.
+
+| # | Frame (node) | Export file | Reference in `docs/figma/` | Notes status |
+| --- | --- | --- | --- | --- |
+| 1 | Splash (206:5741) | `Splash.png` | `splash/splash/reference.png` | implemented |
+| 2 | Welcome (206:5696) | `Welcome.png` | `welcome/welcome/reference.png` | implemented |
+| 3 | Sign Up (206:5632) | `Sign Up.png` | `auth/sign-up/reference.png` | implemented |
+| 4 | Sign In (206:5590) | `Sign In.png` | `auth/sign-in/reference.png` | implemented |
+| 5 | Your Goal (206:5513) | `Your Goal.png` | `onboarding/your-goal/reference.png` | implemented |
+| 6 | Food Preferences (206:5440) | `Food Preferences.png` | `onboarding/food-preferences/reference.png` | implemented |
+| 7 | Allergies (206:5372) | `Allergies.png` | `onboarding/allergies/reference.png` | implemented |
+| 8 | Home (206:7848) | `Home.png` | `home/home/reference.png` (MCP) + `export@2x.png` | implemented |
+| 9 | Camera Scanner (206:7802) | `Camera Scanner.png` | `meals/camera-scanner/reference.png` (MCP) + `export@2x.png` | implemented |
+| 10 | Analyzing Meal (206:7773) | `Analyzing Meal.png` | `meals/analyzing-meal/reference.png` (MCP) + `export@2x.png` | implemented |
+| 11 | Meal Details (206:6964) | `Meal Details.png` | `meals/meal-details/reference.png` | implemented |
+| 12 | Edit Entry (206:7560) | `Edit Entry.png` | `meals/edit-entry/reference.png` | implemented |
+| 13 | Popup Confirmation (206:7452) | `Popup Confirmation.png` | `meals/popup-confirmation/reference.png` | implemented |
+| 14 | Add Manually (206:7112) | `Add Manually.png` | `meals/add-manually/reference.png` | implemented |
+| 15 | Water Tracker (206:8344) | `Water Tracker.png` | `water_tracker/water-tracker/reference.png` (MCP) + `export@2x.png` | implemented |
+| 16 | View In diary (206:7319) | `View In diary.png` | `meals/view-in-diary/reference.png` | implemented |
+| 17 | Meal Plan (206:5249) | `Meal Plan.png` | `meal_plan/meal-plan/reference.png` | implemented |
+| 18 | Edit Meal Plan (206:5118) | `Edit Meal Plan.png` | `meal_plan/edit-meal-plan/reference.png` | implemented |
+| 19 | Discover (206:8691) | `Discover.png` | `recommendations/discover/reference.png` | deferred (no flow opens it; re-verified 2026-11-29) |
+| 20 | AI Plan Generate (206:4892) | `AI Plan Generate.png` | `meal_plan/ai-plan-generate/reference.png` | implemented |
+| 21 | Discover Home (206:6851) | `Discover Home.png` | `recommendations/discover-home/reference.png` | implemented |
+| 22 | Recipe Search & Filters (206:6745) | `Recipe Search & Filters.png` | `recommendations/recipe-search-filters/reference.png` | implemented |
+| 23 | Saved Recipes (206:6540) | `Saved Recipes.png` | `recommendations/saved-recipes/reference.png` | implemented |
+| 24 | AI Conversation (206:6461) | `AI Conversation.png` | `ai_assistant/ai-conversation/reference.png` | implemented |
+| 25 | Recipe Details (206:6617) | `Recipe Details.png` | `recommendations/recipe-details/reference.png` | implemented |
+| 26 | Popup Confirmation 2 (206:8301) | `Popup Confirmation 2.png` | `recommendations/popup-confirmation-2/reference.png` | implemented |
+| 27 | Progress (206:6306) | `Progress.png` | `progress/progress/reference.png` | implemented |
+| 28 | Insights (206:6202) | `Insights.png` | `progress/insights/reference.png` | implemented |
+| 29 | Profile & Settings (206:6091) | `Profile & Settings.png` | `profile/profile-settings/reference.png` | implemented |
+| 30 | Notifications Settings (206:5840) | `Notifications Settings.png` | `profile/notifications-settings/reference.png` | implemented |
+| 31 | Goals & Dietary Preferences (206:5938) | `Goals & Dietary Preferences.png` | `profile/goals-dietary-preferences/reference.png` | implemented |
+| 32 | Privacy & Data Management (206:5750) | `Privacy & Data Management.png` | `profile/privacy-data-management/reference.png` | implemented |
+| 33 | Sign out confirmation dialog (206:8432) | `Conditional dialog · Sign out confirmation.png` | `profile/sign-out-confirmation/reference.png` | implemented |
+
+**Oversized exports (Observed).** Meal Plan, Discover Home, Recipe Search &
+Filters, Saved Recipes and Recipe Details export 836 px wide (418 at 1x) and
+3 px taller, because the floating navigation shadow extends past the frame. The
+frame starts at x = 14 (1x); subtract 14 when measuring.
+
+**Transparency (Observed).** The two popup frames have a black scrim at 40%
+alpha. The sign-out dialog frame is transparent around the dialog.
+
+**Figma copy defects found in the exports:** "Est. 450 kca" and "Add available
+foodsd" (AI Plan Generate); the Profile icon in the Recipe Details bottom
+navigation renders as a small circle; Notifications Settings draws its bottom
+navigation under the header (already listed above).
+
+## 7. Manual export palette
+
+Dominant colours were sampled from every export. Every surface colour matches
+an existing `AppColors` token exactly or within a small rounding difference:
+
+| Sampled | Token |
+| --- | --- |
+| #2A5240 | `AppColors.green` (headers, primary pills, selected chips) |
+| #203E30 | `AppColors.darkGreen` (text, home indicator, bar fills) |
+| #F7F4EC | `AppColors.cream` (background, sheets) |
+| #EDF0E1 | `AppColors.surfaceGreen` (cards) |
+| #E1E8D6 | `AppColors.softGreen` (Protein tile, softer cards) |
+| #F1E6B9 | `AppColors.yellow` (Carbs tile, warnings, lunch card) |
+| #F2D7C8 | `AppColors.peach` (Fat tile, allergy / snack card) |
+| #B7D45A | `AppColors.lime` (accents, CTA labels and circles) |
+| #B9C8A6 | `AppColors.borderGreen` (outlines) |
+| #CAD5BF | `AppColors.trackGreen` (tracks, rings) |
+| #FFFFFF | `Colors.white` (search fields, chat bubbles) |
+| **#C0392B** | **No token.** Sign-out red (Profile, sign-out dialog). `AppColors.errorRed` is #C64F45. *Proposed:* keep `errorRed`; adding a token needs owner approval |
+
+Typography and spacing cannot be sampled from a PNG; per-frame notes give
+estimates marked **Estimated**.
