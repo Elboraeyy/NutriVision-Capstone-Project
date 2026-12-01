@@ -74,7 +74,7 @@ Edit/delete icons need labels ("Edit Grilled chicken", "Remove Grilled chicken")
 - Warning: ⓘ icon, 14.5 Bold title / 13 body. Nutrition card: `surfaceGreen`,
   kcal 32 ExtraBold `green` on the title row, Protein tile `softGreen`.
 - Disclaimer copy now matches Figma. Primary action reuses
-  `MealPrimaryPillButton` (lime label, ✓ circle).
+  `AppPrimaryPillButton` (lime label, ✓ circle).
 - Save: "Confirm & save" is disabled while a save is in flight; a failure shows
   an `AppToast` error and re-enables it (same pattern as Meal Details).
 

@@ -8,7 +8,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/logged_meal.dart';
 import '../bloc/meals_bloc.dart';
-import 'meal_details_widgets.dart';
+import '../../../../core/widgets/app_primary_pill_button.dart';
 
 // "Meal saved to diary" sheet, matching the Figma "Popup Confirmation" frame
 // (206:7452) at the 390 reference width. See
@@ -192,7 +192,7 @@ class _MealSavedSheet extends StatelessWidget {
               ],
             ),
             SizedBox(height: v(16)),
-            MealPrimaryPillButton(
+            AppPrimaryPillButton(
               label: 'View in diary',
               icon: Icons.arrow_outward_rounded,
               onPressed: onViewDiary,
