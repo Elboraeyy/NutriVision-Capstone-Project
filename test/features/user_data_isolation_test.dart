@@ -493,6 +493,9 @@ class _FakeOnboarding implements OnboardingRepository {
   NutritionTargets get effectiveTargets => draft.effectiveTargets;
 
   @override
+  bool get isProfileAvailable => true;
+
+  @override
   Stream<OnboardingProfile> get profileChanges => _changes.stream;
 
   @override

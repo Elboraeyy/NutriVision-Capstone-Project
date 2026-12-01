@@ -414,9 +414,9 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
         .listen(
           (ids) {
             latest = ids;
-            if (!first.isCompleted) {
-              first.complete();
-            } else if (_gate.loadedScope == scope) {
+            if (!first.isCompleted) first.complete();
+            // Once loaded (also after a timeout), apply lists directly.
+            if (_gate.loadedScope == scope) {
               _replaceSaved(ids);
               _notify();
             }

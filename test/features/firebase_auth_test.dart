@@ -27,11 +27,14 @@ import 'package:nutrivision_capstone_project/features/auth/presentation/utils/au
 import 'package:nutrivision_capstone_project/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:nutrivision_capstone_project/features/auth/presentation/widgets/google_sign_in_button.dart';
 import 'package:nutrivision_capstone_project/features/home/presentation/screens/home_screen.dart';
+import 'package:nutrivision_capstone_project/features/onboarding/data/datasources/onboarding_remote_data_source.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/data/repositories/in_memory_onboarding_repository.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/domain/entities/onboarding_profile.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/goal_screen.dart';
 import 'package:nutrivision_capstone_project/features/welcome/presentation/screens/welcome_screen.dart';
 import 'package:nutrivision_capstone_project/main.dart';
+
+import 'fakes/preferences_remote_fakes.dart';
 
 // Firebase Authentication + Firestore user profiles, with hand-written fakes
 // (no Firebase project or credentials needed).
@@ -1198,6 +1201,7 @@ void main() {
       Duration? restoreDelay,
       Duration restoreTimeout = const Duration(milliseconds: 200),
       Duration revalidateInterval = const Duration(minutes: 5),
+      OnboardingRemoteDataSource? onboardingRemote,
     }) async {
       SharedPreferences.setMockInitialValues(preferences);
       tester.view.physicalSize = const Size(390, 900);
@@ -1211,7 +1215,12 @@ void main() {
       s.auth.googleOutcome = google;
       s.auth.restoreDelay = restoreDelay;
       AppRouter.router.go(location);
-      await tester.pumpWidget(NutriVisionApp(authRepository: s.repository));
+      await tester.pumpWidget(
+        NutriVisionApp(
+          authRepository: s.repository,
+          onboardingRemoteDataSource: onboardingRemote,
+        ),
+      );
       await settle(tester);
       return s;
     }
@@ -1372,6 +1381,47 @@ void main() {
       await launch(tester, '/splash', signedIn: maya);
       expect(find.byType(GoalScreen), findsOneWidget);
       expect(find.byType(HomeScreen), findsNothing);
+    });
+
+    // Phase 4 (D4): the profile is synced in Firestore.
+    testWidgets('a new device opens Home with the profile saved elsewhere', (
+      tester,
+    ) async {
+      final remote = FakeOnboardingRemote()
+        ..seedServer(
+          'uid-9',
+          const OnboardingProfile(goal: 'Eat healthier', isCompleted: true),
+        );
+      await launch(tester, '/splash', signedIn: maya, onboardingRemote: remote);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(remote.writes, isEmpty);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('a new device that is offline asks to retry instead of '
+        'restarting onboarding', (tester) async {
+      final remote = FakeOnboardingRemote(online: false)
+        ..seedServer(
+          'uid-9',
+          const OnboardingProfile(goal: 'Eat healthier', isCompleted: true),
+        );
+      await launch(tester, '/splash', signedIn: maya, onboardingRemote: remote);
+      // Past the profile wait (8 s) and the Splash failsafe.
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pump(const Duration(seconds: 6));
+
+      expect(find.text('We couldn’t load your profile'), findsOneWidget);
+      expect(find.byType(GoalScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsNothing);
+      expect(remote.writes, isEmpty, reason: 'the saved profile is kept');
+
+      remote.goOnline();
+      await tester.pump();
+      await tester.tap(find.text('Try again'));
+      await settle(tester);
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
     });
 
     // --- Session protection (H1), double submit (H2), splash (M4) ---

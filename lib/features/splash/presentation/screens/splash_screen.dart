@@ -57,6 +57,11 @@ class _SplashScreenState extends State<SplashScreen>
   bool _onboardingRequested = false;
   StreamSubscription<OnboardingState>? _onboardingSub;
 
+  // The signed-in account's profile could not be loaded (a new device that
+  // is offline): ask to retry instead of restarting onboarding, which would
+  // replace the profile saved from another device.
+  bool _profileUnavailable = false;
+
   @override
   void initState() {
     super.initState();
@@ -104,7 +109,7 @@ class _SplashScreenState extends State<SplashScreen>
   /// Navigates with the best information available when waiting took too
   /// long.
   void _onFailsafe() {
-    if (!mounted || _hasNavigated) return;
+    if (!mounted || _hasNavigated || _profileUnavailable) return;
     final session = context.read<AuthSessionBloc>().state;
     // A restore still running with a known user is treated as signed in.
     _resolvedState ??=
@@ -159,11 +164,22 @@ class _SplashScreenState extends State<SplashScreen>
     _onboardingSub = onboarding.stream.listen((state) {
       if (state.statusChecks <= baseline) return;
       _onboardingSub?.cancel();
+      if (state.profileUnavailable) {
+        if (mounted) setState(() => _profileUnavailable = true);
+        return;
+      }
       _onboardingResolved = true;
       _onboardingComplete = state.profile.isCompleted;
       _maybeOpenNextRoute();
     });
     onboarding.add(const OnboardingStatusRequested());
+  }
+
+  /// Checks the profile again after it could not be loaded.
+  void _retryProfile() {
+    setState(() => _profileUnavailable = false);
+    _onboardingRequested = false;
+    _requestOnboardingStatus();
   }
 
   void _maybeOpenNextRoute() {
@@ -247,6 +263,94 @@ class _SplashScreenState extends State<SplashScreen>
                           fit: BoxFit.contain,
                           semanticsLabel: 'NutriVision',
                         ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (_profileUnavailable)
+                  _ProfileUnavailableNotice(onRetry: _retryProfile),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown on Splash when the signed-in account's profile could not be loaded
+/// (a new device that is offline), so onboarding does not restart and
+/// replace the profile saved from another device.
+class _ProfileUnavailableNotice extends StatelessWidget {
+  const _ProfileUnavailableNotice({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    double f(double base) => AppResponsive.font(context, base);
+
+    return Positioned(
+      left: v(24),
+      right: v(24),
+      bottom: v(48),
+      child: SafeArea(
+        top: false,
+        child: Semantics(
+          liveRegion: true,
+          child: Container(
+            padding: EdgeInsets.all(v(20)),
+            decoration: BoxDecoration(
+              color: AppColors.cream,
+              borderRadius: BorderRadius.circular(v(24)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.wifi_off_rounded,
+                  color: AppColors.green,
+                  size: v(28),
+                ),
+                SizedBox(height: v(10)),
+                Text(
+                  'We couldn’t load your profile',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.darkGreen,
+                    fontSize: f(17),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: v(6)),
+                Text(
+                  'Check your internet connection and try again.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.mutedGreen,
+                    fontSize: f(14),
+                    height: 1.35,
+                  ),
+                ),
+                SizedBox(height: v(16)),
+                SizedBox(
+                  width: double.infinity,
+                  height: v(48),
+                  child: FilledButton(
+                    onPressed: onRetry,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.green,
+                      foregroundColor: AppColors.lime,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(v(24)),
+                      ),
+                    ),
+                    child: Text(
+                      'Try again',
+                      style: TextStyle(
+                        fontSize: f(15),
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),

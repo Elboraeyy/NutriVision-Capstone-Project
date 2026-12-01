@@ -16,6 +16,7 @@ class OnboardingState {
     this.status = OnboardingStatus.editing,
     this.message,
     this.statusChecks = 0,
+    this.profileUnavailable = false,
   });
 
   final OnboardingProfile profile;
@@ -26,6 +27,11 @@ class OnboardingState {
   /// signed-in account's profile, so listeners know [profile] is current.
   final int statusChecks;
 
+  /// Set by the last status check when the account's profile could not be
+  /// loaded (for example a new device that is offline). [profile] is then
+  /// empty and must not be read as "onboarding not done".
+  final bool profileUnavailable;
+
   NutritionTargets get targets => profile.effectiveTargets;
 
   OnboardingState copyWith({
@@ -33,12 +39,14 @@ class OnboardingState {
     OnboardingStatus? status,
     String? message,
     int? statusChecks,
+    bool? profileUnavailable,
   }) {
     return OnboardingState(
       profile: profile ?? this.profile,
       status: status ?? this.status,
       message: message,
       statusChecks: statusChecks ?? this.statusChecks,
+      profileUnavailable: profileUnavailable ?? this.profileUnavailable,
     );
   }
 }
@@ -186,6 +194,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
           state.copyWith(
             profile: repository.draft,
             statusChecks: state.statusChecks + 1,
+            profileUnavailable: !repository.isProfileAvailable,
           ),
         );
         return;
