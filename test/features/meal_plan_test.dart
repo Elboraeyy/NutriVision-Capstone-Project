@@ -14,7 +14,6 @@ import 'package:nutrivision_capstone_project/features/meal_plan/presentation/blo
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/ai_plan_generate_screen.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/edit_meal_plan_screen.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/meal_plan_screen.dart';
-import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/weekly_meal_plan_screen.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/data/repositories/in_memory_onboarding_repository.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/domain/entities/onboarding_profile.dart';
 
@@ -62,22 +61,105 @@ void main() {
           ),
         );
 
-        final draft = await repository.generateAiPlan(
+        final start = DateTime(2026, 3, 28);
+        final days = await repository.generateAiPlan(
           goal: 'Lose weight',
+          startDate: start,
           durationDays: 3,
           availableFoods: ['Chicken breast', 'Chickpeas'],
           mealPattern: '3 meals + 1 snack',
         );
 
-        expect(draft.meals.length, 4);
-        expect(draft.nutrition.calories, greaterThan(0));
-        expect(draft.statusNote, contains('AI 3-day draft'));
-        for (final meal in draft.meals) {
-          expect(meal.allergens.toLowerCase(), isNot(contains('dairy')));
-          expect(meal.allergens.toLowerCase(), isNot(contains('fish')));
+        expect(days, hasLength(3));
+        for (var i = 0; i < days.length; i++) {
+          final draft = days[i];
+          expect(draft.date, DateTime(2026, 3, 28 + i));
+          expect(draft.meals.length, 4);
+          expect(draft.nutrition.calories, greaterThan(0));
+          expect(draft.statusNote, contains('AI 3-day draft'));
+          for (final meal in draft.meals) {
+            expect(meal.allergens.toLowerCase(), isNot(contains('dairy')));
+            expect(meal.allergens.toLowerCase(), isNot(contains('fish')));
+            expect(meal.isLogged, isFalse);
+          }
         }
       },
     );
+
+    test('generateAiPlan returns one day per selected duration', () async {
+      for (final duration in [1, 3, 7]) {
+        final days = await repository.generateAiPlan(
+          goal: 'Eat healthier',
+          startDate: DateTime(2026, 10, 30),
+          durationDays: duration,
+          availableFoods: const [],
+          mealPattern: '3 meals',
+        );
+        expect(days, hasLength(duration));
+        // Consecutive dates, across the month end.
+        expect(days.last.date, DateTime(2026, 10, 30 + duration - 1));
+        final ids = [for (final d in days) ...d.meals.map((m) => m.id)];
+        expect(ids.toSet(), hasLength(ids.length), reason: 'unique ids');
+      }
+    });
+
+    test('approvePlan saves every day of a multi-day draft', () async {
+      final days = await repository.generateAiPlan(
+        goal: 'Eat healthier',
+        startDate: DateTime(2026, 5, 4),
+        durationDays: 3,
+        availableFoods: const [],
+        mealPattern: '3 meals',
+      );
+      await repository.approvePlan(days);
+
+      final reloaded = InMemoryMealPlanRepository(
+        store: store,
+        onboardingRepository: onboarding,
+      );
+      addTearDown(reloaded.dispose);
+      for (final day in days) {
+        final saved = await reloaded.getMealPlanForDate(day.date);
+        expect(saved.statusNote, contains('Approved'));
+        expect(
+          saved.meals.map((m) => m.id).toList(),
+          day.meals.map((m) => m.id).toList(),
+        );
+      }
+    });
+
+    test(
+      'replaceMeal changes only the chosen meal on the chosen day',
+      () async {
+        final day1 = DateTime(2026, 6, 1);
+        final day2 = DateTime(2026, 6, 2);
+        final plan1 = await repository.getMealPlanForDate(day1);
+        final plan2 = await repository.getMealPlanForDate(day2);
+        final target = plan1.meals[1];
+        final replacement = target.copyWith(title: 'Replacement bowl');
+
+        await repository.replaceMeal(day1, target.id, replacement);
+
+        final after1 = await repository.getMealPlanForDate(day1);
+        final after2 = await repository.getMealPlanForDate(day2);
+        expect(after1.meals[1].title, 'Replacement bowl');
+        expect(after1.meals[1].id, target.id);
+        for (final i in [0, 2, 3]) {
+          expect(after1.meals[i].title, plan1.meals[i].title);
+        }
+        expect(
+          after2.meals.map((m) => m.title).toList(),
+          plan2.meals.map((m) => m.title).toList(),
+        );
+      },
+    );
+
+    test('planned meal ids are unique per day and slot', () async {
+      final a = await repository.getMealPlanForDate(DateTime(2026, 6, 1));
+      final b = await repository.getMealPlanForDate(DateTime(2026, 6, 4));
+      final ids = [...a.meals.map((m) => m.id), ...b.meals.map((m) => m.id)];
+      expect(ids.toSet(), hasLength(ids.length));
+    });
 
     test('cycleAlternativeMeal cycles to a safe alternative option', () async {
       final initial = await repository.getMealPlanForDate(DateTime.now());
@@ -88,7 +170,7 @@ void main() {
 
     test('approvePlan persists plan across reloads', () async {
       final plan = await repository.getMealPlanForDate(DateTime.now());
-      await repository.approvePlan(plan);
+      await repository.approvePlan([plan]);
 
       final reinitialized = InMemoryMealPlanRepository(
         store: store,
@@ -165,16 +247,86 @@ void main() {
       );
     });
 
-    test('loads all 7 days on MealPlanWeekRequested', () async {
-      final monday = DateTime(2026, 4, 6);
-      bloc.add(MealPlanWeekRequested(monday));
-
-      final loaded = await bloc.stream.firstWhere(
-        (s) => !s.isLoadingWeek && s.weekPlans.length == 7,
+    test('generates one draft day per duration from the start date', () async {
+      final start = DateTime(2026, 7, 10);
+      bloc.add(
+        MealPlanAiGenerationRequested(startDate: start, durationDays: 7),
       );
 
-      expect(loaded.weekPlans.length, 7);
-      expect(loaded.activeWeekStart, monday);
+      final ready = await bloc.stream.firstWhere(
+        (s) => !s.isGeneratingAi && s.hasDraft,
+      );
+      expect(ready.draftDays, hasLength(7));
+      expect(ready.draftDays.first.date, start);
+      expect(ready.draftDays.last.date, DateTime(2026, 7, 16));
+      expect(ready.selectedDraftDayIndex, 0);
+      expect(ready.draftPlan, same(ready.draftDays.first));
+    });
+
+    test('MealPlanDraftDayChanged selects another day', () async {
+      bloc.add(
+        MealPlanAiGenerationRequested(
+          startDate: DateTime(2026, 7, 10),
+          durationDays: 3,
+        ),
+      );
+      await bloc.stream.firstWhere((s) => s.hasDraft);
+
+      bloc.add(const MealPlanDraftDayChanged(2));
+      final changed = await bloc.stream.firstWhere(
+        (s) => s.selectedDraftDayIndex == 2,
+      );
+      expect(changed.draftPlan!.date, DateTime(2026, 7, 12));
+    });
+
+    test('replacing a draft meal updates only its own day', () async {
+      bloc.add(
+        MealPlanAiGenerationRequested(
+          startDate: DateTime(2026, 7, 10),
+          durationDays: 3,
+        ),
+      );
+      final ready = await bloc.stream.firstWhere((s) => s.hasDraft);
+      final target = ready.draftDays[2].meals[0];
+
+      bloc.add(
+        MealPlanMealReplaced(
+          mealId: target.id,
+          newMeal: target.copyWith(title: 'Swapped oats', calories: 111),
+          isForDraft: true,
+        ),
+      );
+      final after = await bloc.stream.firstWhere(
+        (s) => s.draftDays[2].meals[0].title == 'Swapped oats',
+      );
+      expect(after.draftDays[0].meals, ready.draftDays[0].meals);
+      expect(after.draftDays[1].meals, ready.draftDays[1].meals);
+      expect(after.draftDays[2].meals[0].id, target.id);
+      final kcal = after.draftDays[2].meals.fold<int>(
+        0,
+        (sum, m) => sum + m.calories,
+      );
+      expect(after.draftDays[2].nutrition.calories, kcal);
+    });
+
+    test('MealPlanApproved saves all days and clears the draft', () async {
+      bloc.add(
+        MealPlanAiGenerationRequested(
+          startDate: DateTime(2026, 8, 1),
+          durationDays: 3,
+        ),
+      );
+      final ready = await bloc.stream.firstWhere((s) => s.hasDraft);
+
+      bloc.add(const MealPlanApproved());
+      final done = await bloc.stream.firstWhere(
+        (s) => s.status == MealPlanStatus.success && !s.hasDraft,
+      );
+      expect(done.feedbackMessage, 'All 3 days saved to your Meal Plan.');
+      for (final day in ready.draftDays) {
+        final saved = await repository.getMealPlanForDate(day.date);
+        expect(saved.statusNote, contains('Approved'));
+      }
     });
   });
 
@@ -233,7 +385,7 @@ void main() {
       expect(find.text('1 day'), findsOneWidget);
     });
 
-    testWidgets('EditMealPlanScreen renders planned meals and save action', (
+    testWidgets('EditMealPlanScreen renders planned meals and their actions', (
       tester,
     ) async {
       await tester.pumpWidget(createTestApp(const EditMealPlanScreen()));
@@ -241,23 +393,9 @@ void main() {
 
       expect(find.text('A good day ahead.'), findsOneWidget);
       expect(find.text('On your menu'), findsOneWidget);
-      expect(find.text('Save plan changes'), findsOneWidget);
-    });
-
-    testWidgets('WeeklyMealPlanScreen renders 7-day selector and weekly CTA', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(390, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      await tester.pumpWidget(createTestApp(const WeeklyMealPlanScreen()));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Weekly Meal Plan'), findsOneWidget);
-      expect(find.text('Mon'), findsOneWidget);
-      expect(find.text('Sun'), findsOneWidget);
-      expect(find.text('Generate AI plan for week'), findsOneWidget);
-      expect(find.text('Edit selected day'), findsOneWidget);
+      expect(find.text('Generate new meal'), findsWidgets);
+      // Changes save as they are made; there is no separate save action.
+      expect(find.text('Save plan changes'), findsNothing);
     });
 
     testWidgets(
@@ -268,10 +406,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final sevenDayChip = tester.widget<ChoiceChip>(
-          find.widgetWithText(ChoiceChip, '7 days'),
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('Plan duration 7 days')),
+          containsSemantics(isSelected: true),
         );
-        expect(sevenDayChip.selected, isTrue);
       },
     );
   });

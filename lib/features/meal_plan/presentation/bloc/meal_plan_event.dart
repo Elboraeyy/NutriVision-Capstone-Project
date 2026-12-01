@@ -1,4 +1,3 @@
-import '../../domain/entities/daily_meal_plan.dart';
 import '../../domain/entities/planned_meal.dart';
 
 /// Base event for [MealPlanBloc].
@@ -20,19 +19,29 @@ class MealPlanDateChanged extends MealPlanEvent {
   final DateTime newDate;
 }
 
-/// Dispatched when the user requests an AI-generated meal plan draft.
+/// Dispatched when the user requests a meal plan draft covering
+/// [durationDays] consecutive days from [startDate] (today when omitted).
 class MealPlanAiGenerationRequested extends MealPlanEvent {
   const MealPlanAiGenerationRequested({
     this.goal = '',
+    this.startDate,
     this.durationDays = 1,
     this.availableFoods = const [],
     this.mealPattern = '3 meals + 1 snack',
   });
 
   final String goal;
+  final DateTime? startDate;
   final int durationDays;
   final List<String> availableFoods;
   final String mealPattern;
+}
+
+/// Dispatched to review another day of a multi-day draft.
+class MealPlanDraftDayChanged extends MealPlanEvent {
+  const MealPlanDraftDayChanged(this.dayIndex);
+
+  final int dayIndex;
 }
 
 /// Dispatched to cycle an alternative meal for a meal slot.
@@ -67,16 +76,7 @@ class MealPlanMealAdded extends MealPlanEvent {
   final PlannedMeal meal;
 }
 
-/// Dispatched to load the 7-day plan overview starting at [weekStart].
-class MealPlanWeekRequested extends MealPlanEvent {
-  const MealPlanWeekRequested(this.weekStart);
-
-  final DateTime weekStart;
-}
-
-/// Dispatched when approving and saving the draft plan.
+/// Dispatched when approving and saving every day of the current draft.
 class MealPlanApproved extends MealPlanEvent {
-  const MealPlanApproved(this.plan);
-
-  final DailyMealPlan plan;
+  const MealPlanApproved();
 }

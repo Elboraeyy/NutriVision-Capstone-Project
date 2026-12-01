@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -8,30 +9,44 @@ import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../meals/domain/entities/logged_meal.dart';
-import '../../../meals/domain/entities/meal_food_item.dart';
-import '../../../meals/domain/entities/meal_nutrition.dart';
 import '../../../meals/presentation/bloc/meals_bloc.dart';
+import '../../../meals/presentation/widgets/food_diary_widgets.dart';
+import '../../../meals/presentation/widgets/meal_details_widgets.dart';
 import '../../domain/entities/daily_meal_plan.dart';
 import '../../domain/entities/planned_meal.dart';
 import '../bloc/meal_plan_bloc.dart';
 import '../widgets/meal_plan_widgets.dart';
+import '../widgets/planned_meal_preview.dart';
 
-/// Main Meal Plan screen (Figma node 206:5249).
-class MealPlanScreen extends StatelessWidget {
+/// Meal Plan tab (Figma "Meal Plan", 206:5249).
+class MealPlanScreen extends StatefulWidget {
   const MealPlanScreen({super.key});
 
-  void _logPlannedMeal(
-    BuildContext context,
-    DailyMealPlan plan,
-    PlannedMeal meal,
-  ) {
-    MealsBloc? mealsBloc;
-    try {
-      mealsBloc = BlocProvider.of<MealsBloc>(context, listen: false);
-    } catch (_) {
-      mealsBloc = null;
-    }
+  @override
+  State<MealPlanScreen> createState() => _MealPlanScreenState();
+}
 
+class _MealPlanScreenState extends State<MealPlanScreen> {
+  /// Planned meal being logged or unlogged and the meals state when that
+  /// started; non-null while the change is in flight, which disables the
+  /// check buttons.
+  String? _loggingMealId;
+  String? _loggingTitle;
+  MealsState? _stateAtLogStart;
+
+  /// Diary entry being removed when the in-flight change is an unlog.
+  String? _unloggingEntryId;
+
+  MealsBloc? _maybeMealsBloc() {
+    try {
+      return context.read<MealsBloc>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _logPlannedMeal(DailyMealPlan plan, PlannedMeal meal) {
+    final mealsBloc = _maybeMealsBloc();
     if (mealsBloc == null) {
       AppToast.show(
         context,
@@ -41,54 +56,154 @@ class MealPlanScreen extends StatelessWidget {
       return;
     }
 
-    final now = DateTime.now();
-    final loggedDate = plan.isToday
-        ? now
-        : DateTime(plan.date.year, plan.date.month, plan.date.day, 12, 0);
-
-    final loggedMeal = LoggedMeal(
-      id: 'planned_log_${meal.id}_${loggedDate.millisecondsSinceEpoch}',
-      name: meal.title,
-      category: meal.type,
-      timeLabel: plan.isToday
-          ? 'Today · ${meal.time}'
-          : '${plan.formattedDate.split(',').first} · ${meal.time}',
-      servingLabel: '1 planned serving',
-      imageUrl: meal.imageUrl,
-      nutrition: MealNutrition.fromTotals(
-        calories: meal.calories,
-        proteinGrams: meal.proteinGrams,
-        carbsGrams: meal.carbsGrams,
-        fatGrams: meal.fatGrams,
-      ),
-      foods: [
-        MealFoodItem(
-          name: meal.title,
-          amount: '1',
-          unit: 'serving',
-          caloriesPer100g: meal.calories.toDouble(),
-          proteinPer100g: meal.proteinGrams.toDouble(),
-          carbsPer100g: meal.carbsGrams.toDouble(),
-          fatPer100g: meal.fatGrams.toDouble(),
-          gramsPerServing: 100,
-        ),
-      ],
-      loggedAt: loggedDate,
-      recipeId: meal.recipeId,
-      plannedMealId: meal.id,
-    );
-
+    final loggedMeal = plannedMealAsLoggedMeal(plan, meal, eaten: true);
+    setState(() {
+      _loggingMealId = meal.id;
+      _loggingTitle = meal.title;
+      _stateAtLogStart = mealsBloc.state;
+    });
     mealsBloc.add(MealSaveRequested(loggedMeal));
-    AppToast.show(
-      context,
-      message: 'Logged "${meal.title}" from your plan.',
-      type: AppToastType.success,
+  }
+
+  /// Second tap on a logged meal's check: removes the diary entry that marks
+  /// it as eaten; the plan's logged status refreshes from the diary.
+  void _unlogPlannedMeal(DailyMealPlan plan, PlannedMeal meal) {
+    final mealsBloc = _maybeMealsBloc();
+    final entry = _diaryEntryFor(plan, meal);
+    if (mealsBloc == null || entry == null) {
+      AppToast.show(
+        context,
+        message: 'Open Meal Diary to remove "${meal.title}".',
+        type: AppToastType.info,
+      );
+      return;
+    }
+    setState(() {
+      _loggingMealId = meal.id;
+      _loggingTitle = meal.title;
+      _stateAtLogStart = mealsBloc.state;
+      _unloggingEntryId = entry.id;
+    });
+    mealsBloc.add(MealDeleteRequested(entry.id));
+  }
+
+  void _toggleLogged(DailyMealPlan plan, PlannedMeal meal) => meal.isLogged
+      ? _unlogPlannedMeal(plan, meal)
+      : _logPlannedMeal(plan, meal);
+
+  /// The diary entry that logged [meal] on [plan]'s day, using the same
+  /// matching rules as the plan's logged status.
+  LoggedMeal? _diaryEntryFor(DailyMealPlan plan, PlannedMeal meal) {
+    final meals = _maybeMealsBloc()?.state.meals ?? const <LoggedMeal>[];
+    LoggedMeal? byRecipe;
+    LoggedMeal? byName;
+    for (final log in meals) {
+      if (!log.isEaten ||
+          !DateUtils.isSameDay(log.effectiveLoggedAt, plan.date)) {
+        continue;
+      }
+      if (log.plannedMealId != null && log.plannedMealId == meal.id) return log;
+      if (meal.recipeId != null && log.recipeId == meal.recipeId) {
+        byRecipe ??= log;
+      }
+      if (log.name.toLowerCase() == meal.title.toLowerCase()) byName ??= log;
+    }
+    return byRecipe ?? byName;
+  }
+
+  /// Logged meals open their diary entry; planned ones open a read-only view.
+  void _openMealDetails(DailyMealPlan plan, PlannedMeal meal) {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
+    final entry = meal.isLogged ? _diaryEntryFor(plan, meal) : null;
+    if (entry != null) {
+      _maybeMealsBloc()?.add(MealSelected(entry.id));
+      router.pushNamed('meal-details', queryParameters: {'id': entry.id});
+      return;
+    }
+    router.pushNamed(
+      'meal-details',
+      queryParameters: const {'mode': 'planned'},
+      extra: plannedMealAsLoggedMeal(plan, meal, eaten: false),
     );
   }
 
+  Future<void> _pickDate(DateTime current) async {
+    final picked = await showMealPlanDatePicker(context, initialDate: current);
+    if (picked == null || !mounted) return;
+    if (!DateUtils.isSameDay(picked, current)) _changeDate(picked);
+  }
+
+  /// Only states emitted after logging started are of interest.
+  bool _listenForLogResult(MealsState previous, MealsState current) =>
+      _loggingMealId != null && !identical(current, _stateAtLogStart);
+
+  void _onMealsChanged(BuildContext context, MealsState state) {
+    final mealId = _loggingMealId;
+    final start = _stateAtLogStart;
+    if (mealId == null || start == null) return;
+    final title = _loggingTitle ?? 'meal';
+    final unloggingId = _unloggingEntryId;
+    if (unloggingId != null) {
+      final removed =
+          state.deleteCounter > start.deleteCounter &&
+          state.lastDeletedMeal?.id == unloggingId;
+      if (removed) {
+        _finishLogging();
+        AppToast.show(
+          context,
+          message: 'Removed "$title" from your diary.',
+          type: AppToastType.info,
+        );
+      } else if (state.status == MealsStatus.failure) {
+        _finishLogging();
+        AppToast.show(
+          context,
+          message: 'Couldn’t update "$title". Try again.',
+          type: AppToastType.error,
+        );
+      }
+      return;
+    }
+    final saved =
+        state.saveCounter > start.saveCounter &&
+        state.lastSavedMeal?.plannedMealId == mealId;
+    if (saved) {
+      _finishLogging();
+      AppToast.show(
+        context,
+        message: 'Logged "$title" from your plan.',
+        type: AppToastType.success,
+      );
+    } else if (state.status == MealsStatus.failure) {
+      _finishLogging();
+      AppToast.show(
+        context,
+        message: 'Couldn’t log "$title". Try again.',
+        type: AppToastType.error,
+      );
+    }
+  }
+
+  void _finishLogging() => setState(() {
+    _loggingMealId = null;
+    _loggingTitle = null;
+    _stateAtLogStart = null;
+    _unloggingEntryId = null;
+  });
+
+  void _push(String name) => GoRouter.maybeOf(context)?.pushNamed(name);
+
+  void _changeDate(DateTime date) =>
+      context.read<MealPlanBloc>().add(MealPlanDateChanged(date));
+
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<MealPlanBloc, MealPlanState>(
+    final mealsBloc = _maybeMealsBloc();
+    final screen = BlocConsumer<MealPlanBloc, MealPlanState>(
+      listenWhen: (previous, current) =>
+          previous.errorMessage != current.errorMessage ||
+          previous.feedbackMessage != current.feedbackMessage,
       listener: (context, state) {
         if (state.errorMessage != null) {
           AppToast.show(
@@ -104,261 +219,110 @@ class MealPlanScreen extends StatelessWidget {
           );
         }
       },
-      builder: (context, state) {
-        final plan = state.activePlan;
-        final selectedDate = state.selectedDate;
-        final headerHeight = AppOverlayScaffold.contentTop(
-          context,
-          AppResponsive.standardHeaderHeight,
-        );
-        final overlap = AppResponsive.value(context, 40);
-
-        return AppOverlayScaffold(
-          header: MealPlanHeader(
-            dateText: plan?.formattedDate ?? 'Today',
-            isToday: plan?.isToday ?? true,
-            statusNote: plan?.effectiveStatusNote ?? 'Loading schedule...',
-            onPreviousDate: () {
-              final prev = selectedDate.subtract(const Duration(days: 1));
-              context.read<MealPlanBloc>().add(MealPlanDateChanged(prev));
-            },
-            onNextDate: () {
-              final next = selectedDate.add(const Duration(days: 1));
-              context.read<MealPlanBloc>().add(MealPlanDateChanged(next));
-            },
-            onGeneratePlan: () {
-              context.pushNamed('ai-plan-generate');
-            },
-          ),
-          body: plan == null
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(32.0),
-                    child: CircularProgressIndicator(color: AppColors.green),
-                  ),
-                )
-              : SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(
-                    AppResponsive.value(context, 20),
-                    headerHeight + AppResponsive.value(context, 255),
-                    AppResponsive.value(context, 20),
-                    AppResponsive.value(context, 110),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Weekly Meal Plan banner link
-                      InkWell(
-                        onTap: () => context.pushNamed('weekly-meal-plan'),
-                        borderRadius: BorderRadius.circular(
-                          AppResponsive.value(context, 18),
-                        ),
-                        child: Container(
-                          width: double.infinity,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: AppResponsive.value(context, 16),
-                            vertical: AppResponsive.value(context, 13),
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(
-                              AppResponsive.value(context, 18),
-                            ),
-                            border: Border.all(
-                              color: const Color(0xFFDCE4D2),
-                              width: 1.2,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: EdgeInsets.all(
-                                  AppResponsive.value(context, 8),
-                                ),
-                                decoration: const BoxDecoration(
-                                  color: AppColors.softGreen,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.calendar_view_week_rounded,
-                                  color: AppColors.green,
-                                  size: AppResponsive.value(context, 18),
-                                ),
-                              ),
-                              SizedBox(width: AppResponsive.value(context, 12)),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Weekly Meal Plan',
-                                      style: TextStyle(
-                                        color: AppColors.darkGreen,
-                                        fontSize: AppResponsive.font(
-                                          context,
-                                          14,
-                                        ),
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    Text(
-                                      'View all 7 days, compare totals & generate a weekly plan',
-                                      style: TextStyle(
-                                        color: AppColors.mutedGreen,
-                                        fontSize: AppResponsive.font(
-                                          context,
-                                          11.5,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                size: AppResponsive.value(context, 14),
-                                color: AppColors.green,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: AppResponsive.value(context, 18)),
-                      // Section header: Day's meals + Edit plan
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              "${plan.formattedDate.split(',').first}'s meals",
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: AppColors.darkGreen,
-                                fontSize: AppResponsive.font(context, 18),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          InkWell(
-                            onTap: () => context.pushNamed('edit-meal-plan'),
-                            borderRadius: BorderRadius.circular(100),
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: AppResponsive.value(context, 8),
-                                vertical: AppResponsive.value(context, 4),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'Edit plan',
-                                    style: TextStyle(
-                                      color: AppColors.green,
-                                      fontSize: AppResponsive.font(context, 13),
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: AppResponsive.value(context, 4),
-                                  ),
-                                  Icon(
-                                    Icons.arrow_outward_rounded,
-                                    size: AppResponsive.value(context, 14),
-                                    color: AppColors.green,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: AppResponsive.value(context, 14)),
-                      ...plan.meals.map((meal) {
-                        return PlannedMealCard(
-                          meal: meal,
-                          onTap: () => context.pushNamed('edit-meal-plan'),
-                          onLogMeal: meal.isLogged
-                              ? null
-                              : () => _logPlannedMeal(context, plan, meal),
-                        );
-                      }),
-                      SizedBox(height: AppResponsive.value(context, 12)),
-                      // Bottom encouragement banner
-                      Container(
-                        padding: EdgeInsets.all(
-                          AppResponsive.value(context, 14),
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEDF0E1),
-                          borderRadius: BorderRadius.circular(
-                            AppResponsive.value(context, 16),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.tips_and_updates_rounded,
-                              color: AppColors.green,
-                              size: 20,
-                            ),
-                            SizedBox(width: AppResponsive.value(context, 10)),
-                            Expanded(
-                              child: Text(
-                                'Tap "Log meal" when you eat a planned meal, or open "Generate plan" to tailor options around your goals and allergies.',
-                                style: TextStyle(
-                                  color: AppColors.darkGreen.withValues(
-                                    alpha: 0.8,
-                                  ),
-                                  fontSize: AppResponsive.font(context, 11),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-          foregrounds: [
-            if (plan != null)
-              Positioned(
-                top: headerHeight - overlap,
-                left: AppResponsive.value(context, 20),
-                right: AppResponsive.value(context, 20),
-                child: PlannedNutritionCard(nutrition: plan.nutrition),
-              ),
-            Positioned(
-              left: AppResponsive.value(context, 14),
-              right: AppResponsive.value(context, 14),
-              bottom: AppFloatingNavigationBar.bottomOffset(context),
-              child: AppFloatingNavigationBar(
-                selectedIndex: 1,
-                onSelected: (index) {
-                  switch (index) {
-                    case 0:
-                      context.go('/home');
-                      break;
-                    case 1:
-                      break;
-                    case 2:
-                      context.go('/discover');
-                      break;
-                    case 3:
-                      context.go('/progress');
-                      break;
-                    case 4:
-                      context.go('/profile');
-                      break;
-                  }
-                },
-              ),
+      builder: (context, state) => AppOverlayScaffold(
+        header: const MealPlanTabHeader(),
+        body: _buildBody(context, state),
+        foregrounds: [
+          Positioned(
+            left: AppResponsive.value(context, 14),
+            right: AppResponsive.value(context, 14),
+            bottom: AppFloatingNavigationBar.bottomOffset(context),
+            child: AppFloatingNavigationBar(
+              selectedIndex: 1,
+              onSelected: (index) {
+                switch (index) {
+                  case 0:
+                    context.go('/home');
+                  case 2:
+                    context.go('/discover');
+                  case 3:
+                    context.go('/progress');
+                  case 4:
+                    context.go('/profile');
+                }
+              },
             ),
+          ),
+        ],
+      ),
+    );
+    if (mealsBloc == null) return screen;
+    return BlocListener<MealsBloc, MealsState>(
+      bloc: mealsBloc,
+      listenWhen: _listenForLogResult,
+      listener: _onMealsChanged,
+      child: screen,
+    );
+  }
+
+  Widget _buildBody(BuildContext context, MealPlanState state) {
+    double v(double base) => AppResponsive.value(context, base);
+    final plan = state.activePlan;
+    final selectedDate = plan?.date ?? state.selectedDate;
+    final today = DateUtils.dateOnly(DateTime.now());
+    final logging = _loggingMealId != null;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        v(20),
+        AppOverlayScaffold.contentTop(context, MealPlanTabHeader.height) +
+            v(19),
+        v(20),
+        AppFloatingNavigationBar.bottomOffset(context) + v(96),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DiaryDateSwitcher(
+            date: selectedDate,
+            isToday: DateUtils.isSameDay(selectedDate, today),
+            onPrevious: () => _changeDate(
+              state.selectedDate.subtract(const Duration(days: 1)),
+            ),
+            onNext: () =>
+                _changeDate(state.selectedDate.add(const Duration(days: 1))),
+            onDateTap: () => _pickDate(selectedDate),
+          ),
+          SizedBox(height: v(21)),
+          MealPrimaryPillButton(
+            label: 'Generate plan',
+            icon: Icons.arrow_outward_rounded,
+            onPressed: () => _push('ai-plan-generate'),
+          ),
+          SizedBox(height: v(21)),
+          if (plan == null)
+            Padding(
+              padding: EdgeInsets.all(v(32)),
+              child: const Center(
+                child: CircularProgressIndicator(color: AppColors.green),
+              ),
+            )
+          else ...[
+            PlannedNutritionCard(nutrition: plan.nutrition),
+            SizedBox(height: v(12)),
+            MealPlanDayHeader(
+              title: DateFormat('EEEE, MMM d').format(plan.date),
+              summary: plan.effectiveStatusNote,
+              onEditPlan: () => _push('edit-meal-plan'),
+            ),
+            SizedBox(height: v(12)),
+            if (plan.meals.isEmpty)
+              const MealPlanEmptyDay()
+            else
+              for (var i = 0; i < plan.meals.length; i++) ...[
+                if (i > 0) SizedBox(height: v(10)),
+                PlannedMealRow(
+                  meal: plan.meals[i],
+                  color: plannedMealRowColors[i % plannedMealRowColors.length],
+                  onTap: () => _openMealDetails(plan, plan.meals[i]),
+                  onLogMeal: logging
+                      ? null
+                      : () => _toggleLogged(plan, plan.meals[i]),
+                ),
+              ],
           ],
-        );
-      },
+        ],
+      ),
     );
   }
 }

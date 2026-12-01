@@ -6,14 +6,23 @@ abstract class MealPlanRepository {
   Stream<void> get changes;
   Future<void> initialize();
   Future<DailyMealPlan> getMealPlanForDate(DateTime date);
-  Future<DailyMealPlan> generateAiPlan({
+
+  /// Builds an unsaved draft with one [DailyMealPlan] per day, starting at
+  /// [startDate] and covering [durationDays] consecutive dates. Every meal id
+  /// in the draft is unique across all of its days.
+  Future<List<DailyMealPlan>> generateAiPlan({
     required String goal,
+    required DateTime startDate,
     required int durationDays,
     required List<String> availableFoods,
     required String mealPattern,
   });
   Future<PlannedMeal> cycleAlternativeMeal(String mealId);
-  Future<void> replaceMeal(String mealId, PlannedMeal newMeal);
+
+  /// Replaces only the meal with [mealId] in the plan saved for [date].
+  Future<void> replaceMeal(DateTime date, String mealId, PlannedMeal newMeal);
   Future<void> addMealToDate(DateTime date, PlannedMeal meal);
-  Future<void> approvePlan(DailyMealPlan plan);
+
+  /// Saves every day of an approved draft into the active schedule.
+  Future<void> approvePlan(List<DailyMealPlan> days);
 }
