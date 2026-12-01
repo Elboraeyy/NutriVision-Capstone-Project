@@ -13,5 +13,7 @@ abstract class RecommendationsRepository {
     int? minProtein,
   });
   Future<void> toggleSaveRecipe(String id);
+
+  /// Saved recipes, most recently saved first.
   Future<List<Recipe>> getSavedRecipes();
 }

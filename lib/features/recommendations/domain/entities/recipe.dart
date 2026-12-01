@@ -27,6 +27,10 @@ class Recipe {
     this.allergens = const {},
     this.dietaryTags = const {},
     this.mealTypes = const {'Lunch', 'Dinner'},
+    this.cuisine = '',
+    this.tags = const [],
+    this.servings,
+    this.isNutritionEstimate = false,
   });
 
   final String id;
@@ -51,6 +55,19 @@ class Recipe {
   final Set<String> allergens;
   final Set<String> dietaryTags;
   final Set<String> mealTypes;
+
+  /// Cuisine label from the catalog (for example `Egyptian`); empty when
+  /// unknown. Kept separate from [categories] and [tags].
+  final String cuisine;
+
+  /// Catalog tag names exactly as stored, in catalog order.
+  final List<String> tags;
+
+  /// Number of servings the recipe makes; null when unknown.
+  final int? servings;
+
+  /// True when the catalog marks the nutrition values as estimates.
+  final bool isNutritionEstimate;
 
   int get proteinGrams => _parseGrams(protein);
   int get carbsGrams => _parseGrams(carbs);
@@ -109,6 +126,10 @@ class Recipe {
     Set<String>? allergens,
     Set<String>? dietaryTags,
     Set<String>? mealTypes,
+    String? cuisine,
+    List<String>? tags,
+    int? servings,
+    bool? isNutritionEstimate,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -133,6 +154,10 @@ class Recipe {
       allergens: allergens ?? this.allergens,
       dietaryTags: dietaryTags ?? this.dietaryTags,
       mealTypes: mealTypes ?? this.mealTypes,
+      cuisine: cuisine ?? this.cuisine,
+      tags: tags ?? this.tags,
+      servings: servings ?? this.servings,
+      isNutritionEstimate: isNutritionEstimate ?? this.isNutritionEstimate,
     );
   }
 }

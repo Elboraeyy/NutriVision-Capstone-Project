@@ -158,9 +158,16 @@ class InMemoryHomeRepository implements HomeRepository {
     required int remainingCalories,
     required int remainingProtein,
   }) async {
-    final recipes =
-        await _recommendationsRepository?.getRecommendedRecipes() ??
-        const <Recipe>[];
+    List<Recipe> recipes;
+    try {
+      recipes =
+          await _recommendationsRepository?.getRecommendedRecipes() ??
+          const <Recipe>[];
+    } catch (_) {
+      // The recipe catalog is remote; when it is unreachable the dashboard
+      // still loads and simply omits the suggestion card.
+      recipes = const <Recipe>[];
+    }
     if (recipes.isEmpty) return null;
 
     final mealSlot = _slotForHour(hour);

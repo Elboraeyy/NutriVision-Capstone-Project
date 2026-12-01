@@ -34,9 +34,29 @@ index and short description in [`docs/README.md`](docs/README.md):
   — stakeholder analysis, user stories and use cases, and functional and
   non-functional requirements.
 
-The current repositories use in-memory implementations so the UI and domain
-flows can be developed independently of a backend. A production API or cloud
-database can be added later behind the existing repository contracts.
+Most repositories still use in-memory implementations so the UI and domain
+flows can be developed independently of a backend. The recipe recommendations
+(Discover, Recipe Search, Recipe Details, Saved Recipes, and the Home AI
+suggestion) read the Supabase meal catalog; other features will move to
+backends later behind their existing repository contracts.
+
+## Running with Supabase
+
+The app reads the public Supabase project URL and **anon** key at compile time.
+It stops at startup with a `SupabaseConfigException` when they are missing.
+
+```bash
+flutter run \
+  --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=<public-anon-key>
+```
+
+Or put the two `KEY=value` lines in a local `.env` file (ignored by Git) and
+run `flutter run --dart-define-from-file=.env`. Use the same flags for
+`flutter build`.
+
+Never use the `service_role` key in the app. Tests do not need credentials:
+they use the in-memory repositories and fake data sources.
 
 ## Architecture
 
