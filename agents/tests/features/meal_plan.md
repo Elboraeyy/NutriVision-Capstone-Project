@@ -15,7 +15,7 @@ floats over the header.
 
 Shared widget change: `PlannedNutritionCard` was restyled to the Figma card,
 so Edit Meal Plan, Weekly Meal Plan and AI Plan Generate show the same card.
-`PlannedMealCard` and `MealSubHeader` are unchanged. `DiaryDateSwitcher` and
+`PlannedMealCard` and `MealSubHeader` are unchanged. `AppDateSwitcher` and
 `MealPrimaryPillButton` are reused from the meals feature.
 
 Owner decisions (2026-11-29): the day list follows the selected date (Figma

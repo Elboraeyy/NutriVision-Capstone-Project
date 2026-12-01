@@ -17,8 +17,8 @@ Changes:
   `AiPromptSuggestions`, `AiConversationMeta`, `AiReplyPendingBubble`,
   `AiStatusMessage`, `AiComposer`.
 - `ai_conversation_screen.dart` rewritten (thin; renders and dispatches).
-- Shared, compatible: `MealFlowHeader.trailingLabel` (meals) for "NutriVision
-  AI"; `DiaryAiSuggestionCard.onRefresh` / `refreshLabel` (meals) for the lime
+- Shared, compatible: `AppFlowHeader.trailingLabel` (meals) for "NutriVision
+  AI"; `AppMealSuggestionCard.onRefresh` / `refreshLabel` (meals) for the lime
   "suggest another" circle — View In Diary is unchanged (no refresh).
 - `AiAssistantBloc`: user-safe errors ("Couldn’t load your conversation. Try
   again.", "Couldn’t get a reply. Try again.") instead of exception text.

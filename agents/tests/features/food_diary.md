@@ -6,8 +6,23 @@ Presentation alignment of `FoodDiaryScreen` (route `food-diary`) with Figma
 frame `206:7319` "View In diary" (see
 `docs/figma/meals/view-in-diary/design-notes.md`). Domain, data, `MealsBloc`,
 `HomeBloc` and routing are unchanged. New presentation code:
-`meals/presentation/widgets/food_diary_widgets.dart`; `MealFlowHeader` gained
+`meals/presentation/widgets/food_diary_widgets.dart`; `AppFlowHeader` gained
 an optional `bodyHeight` (default unchanged).
+
+Shared widgets moved to `lib/core/widgets/` (owner decision, 2026-12-01),
+because other features used them from the meals feature. Behavior and
+layout are unchanged; only the names and locations changed:
+
+| Before (meals) | Now (core) | Also used by |
+| --- | --- | --- |
+| `MealFlowHeader` (`meal_flow_header.dart`) | `AppFlowHeader` (`app_flow_header.dart`) | meal_plan, profile, ai_assistant |
+| `DiaryDateSwitcher` | `AppDateSwitcher` (`app_date_switcher.dart`) | meal_plan |
+| `DiaryAiSuggestionCard` | `AppMealSuggestionCard` (`app_meal_suggestion_card.dart`) | ai_assistant |
+| `DiaryFoodImage` | `AppFoodImage` (`app_food_image.dart`) | used by the two above |
+
+No feature imports another feature's presentation widgets for these any
+more. Existing widget tests (food diary, AI conversation, meal plan, full
+flow) cover them unchanged apart from the names.
 
 ## Owner decisions applied (2026-11-29)
 

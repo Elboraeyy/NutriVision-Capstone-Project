@@ -13,7 +13,7 @@ Status: implemented
 - **Flow header:** same as Camera Scanner; title "A closer look", subtitle
   "Getting to know your meal." Figma's back label here is 14 Bold, gap 8,
   versus 13 ExtraBold, gap 10 on Camera Scanner (Inferred accidental); the
-  shared `MealFlowHeader` is used for both.
+  shared `AppFlowHeader` is used for both.
 - **Content** (padding 20, gap 24):
   - Meal photo, 260 high, radius 30.
   - **Analysis status card:** `surfaceGreen`, radius 30, padding 20, gap 16.

@@ -20,8 +20,8 @@ Code target: `lib/features/meals/presentation/screens/food_diary_screen.dart` (r
 
 1. **Flow header** (dark green `green`, bottom radius ≈ 36, height ≈ 184 incl. status bar)
    - `← Home` back label; title **"Your food diary"**; subtitle "A little more clarity, meal by meal."
-   - Observed: same header family as Meal Details / Add Manually → reuse `MealFlowHeader`
-     (`lib/features/meals/presentation/widgets/meal_flow_header.dart`).
+   - Observed: same header family as Meal Details / Add Manually → reuse `AppFlowHeader`
+     (`lib/core/widgets/app_flow_header.dart`).
 2. **Date switcher** (y ≈ 200): two 44 circular outline buttons (`borderGreen` 1 px, cream fill)
    with `‹` / `›`; centre "Wednesday, Oct 14" 16 Bold darkGreen over "Today" 12 mutedGreen.
 3. **Daily intake card** (`surfaceGreen`, radius ≈ 30, padding 16):
@@ -118,7 +118,7 @@ Date arrows need labels ("Previous day", "Next day") and 48 touch targets; meal 
 | Suggestion refresh button | Omitted, as on Home (no refresh event exists) |
 | Calorie ring | Same as Home: progress arc on the `trackGreen` track |
 | AI suggestion | Shown only on today, under the slot named by its tag ("For dinner", "Smart snack"…), while that slot is empty. "Add to diary" saves id `diary-suggestion-<date>-<slot>` (one entry per day and slot) |
-| Header height | `MealFlowHeader(bodyHeight: 140)` — matches Figma's 184 total within 1 px |
+| Header height | `AppFlowHeader(bodyHeight: 140)` — matches Figma's 184 total within 1 px |
 
 Visual comparison: renders in `build/visual_review/meals/view-in-diary/`
 (320×568, 390×844, 430×932, text 1.3, full). Header, date row, intake card and

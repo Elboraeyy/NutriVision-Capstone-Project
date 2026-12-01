@@ -9,7 +9,7 @@ Routes, `OnboardingBloc`, domain, data and dependencies are unchanged.
 
 Changes:
 
-- Header: the shared `MealFlowHeader` ("← Profile & Settings", two-line
+- Header: the shared `AppFlowHeader` ("← Profile & Settings", two-line
   "Goals & dietary preferences.", subtitle); the green band continues behind
   the first card (as in Figma). `GoalsDietaryHeader` was removed.
 - `goals_preferences_widgets.dart` cards restyled (names and APIs kept):

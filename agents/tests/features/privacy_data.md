@@ -9,7 +9,7 @@ domain, data and dependencies are unchanged.
 
 Changes:
 
-- Header: the shared `MealFlowHeader` ("← Profile & Settings", two-line
+- Header: the shared `AppFlowHeader` ("← Profile & Settings", two-line
   "Privacy & data management.", subtitle); the green band continues behind
   the first card. `PrivacyDataHeader` was removed.
 - `privacy_data_widgets.dart` restyled (class names kept): `ViewYourDataCard`

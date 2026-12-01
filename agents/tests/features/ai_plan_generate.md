@@ -13,7 +13,7 @@ Changes:
   `AiPlanInputsCard`, `AiPlanFieldLabel`, `AiPlanHelperText`,
   `AiPlanSelectField`, `AiPlanDurationPills`, `AiPlanFoodsInput`,
   `AiPlanAllergyCard`, `AiPlanSectionTitle`, `showAiPlanOptionsSheet`.
-- Compatible optional parameters: `MealFlowHeader.titleMaxLines` (meals),
+- Compatible optional parameters: `AppFlowHeader.titleMaxLines` (meals),
   `AppActionButton.icon` (core), `PlannedNutritionCard.title` (meal plan).
 - `MealPlanBloc` generation/approval messages are user-safe (no raw
   exception text): "Draft plan ready. Review the meals below.", "Couldn’t

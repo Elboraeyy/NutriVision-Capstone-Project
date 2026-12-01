@@ -21,7 +21,7 @@ import '../../domain/entities/meal_food_item.dart';
 import '../bloc/meals_bloc.dart';
 import '../widgets/add_food_entry_widgets.dart';
 import '../widgets/meal_details_widgets.dart';
-import '../widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 import 'food_search_results_screen.dart';
 
 /// Food finder and portion editor (Figma "Add Manually", 206:7112).
@@ -409,7 +409,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
-        header: MealFlowHeader(
+        header: AppFlowHeader(
           title: 'Your food entry',
           subtitle: 'Add or edit food · Not saved yet',
           backLabel: 'Home',

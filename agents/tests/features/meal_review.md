@@ -7,7 +7,7 @@ Presentation alignment of `MealScreen` (route `meal-review`) with Figma frame
 plus a duplicate-save and failure-feedback fix for "Confirm & save". Domain,
 data, `MealsBloc`, routing and the draft events are unchanged.
 
-The screen header now reuses the shared `MealFlowHeader` (same height as Camera
+The screen header now reuses the shared `AppFlowHeader` (same height as Camera
 Scanner and Analyzing Meal, which share the 177 Figma flow header). The primary
 button reuses `MealPrimaryPillButton` from Meal Details (made public; no
 behaviour change there).

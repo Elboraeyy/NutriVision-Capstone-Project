@@ -9,7 +9,7 @@ Routes, domain, data and dependencies are unchanged.
 
 Changes:
 
-- `notifications_settings_screen.dart` rewritten: shared `MealFlowHeader`
+- `notifications_settings_screen.dart` rewritten: shared `AppFlowHeader`
   ("← Profile & Settings", two-line "Notifications settings.", subtitle);
   cards scroll under the header; `ProfileFloatingNavBar` at the bottom (as on
   Goals / Privacy).

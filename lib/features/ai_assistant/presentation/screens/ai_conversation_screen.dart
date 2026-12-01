@@ -12,8 +12,8 @@ import '../../../meals/domain/entities/meal_draft.dart';
 import '../../../meals/domain/entities/meal_food_item.dart';
 import '../../../meals/domain/entities/meal_nutrition.dart';
 import '../../../meals/presentation/bloc/meals_bloc.dart';
-import '../../../meals/presentation/widgets/food_diary_widgets.dart';
-import '../../../meals/presentation/widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_meal_suggestion_card.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 import '../../../meals/presentation/widgets/meal_saved_sheet.dart';
 import '../../../onboarding/domain/entities/onboarding_profile.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -259,7 +259,7 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
         }
       },
       builder: (context, state) => AppOverlayScaffold(
-        header: MealFlowHeader(
+        header: AppFlowHeader(
           title: 'Let’s talk dinner.',
           subtitle: 'AI assistant · Ideas that fit your day',
           bodyHeight: AiConversationScreen.headerHeight,
@@ -413,7 +413,7 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
             'Review ingredient labels before planning.',
       ),
       SizedBox(height: AppResponsive.value(context, 20)),
-      DiaryAiSuggestionCard(
+      AppMealSuggestionCard(
         title: found.title,
         description: found.description,
         tag: 'For $slotName',

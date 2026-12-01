@@ -10,7 +10,7 @@ import '../../../../core/widgets/app_action_button.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
-import '../../../meals/presentation/widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 import '../../../onboarding/domain/entities/nutrition_targets.dart';
 import '../../../onboarding/domain/entities/onboarding_profile.dart';
 import '../../../onboarding/domain/services/nutrition_target_calculator.dart';
@@ -451,7 +451,7 @@ class _GoalsPreferencesScreenState extends State<GoalsPreferencesScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
-        header: MealFlowHeader(
+        header: AppFlowHeader(
           title: 'Goals & dietary preferences.',
           subtitle: 'Shape your targets and food choices.',
           backLabel: 'Profile & Settings',

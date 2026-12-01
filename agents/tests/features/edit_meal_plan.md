@@ -7,7 +7,7 @@ Figma frame `206:5118` "Edit Meal Plan" (see
 `docs/figma/meal_plan/edit-meal-plan/design-notes.md`). `MealPlanBloc`,
 domain, data, routes and dependencies are unchanged.
 
-- Header: shared `MealFlowHeader` ("Back", "A good day ahead.",
+- Header: shared `AppFlowHeader` ("Back", "A good day ahead.",
   "<Weekday, Mon d, yyyy> · Daily Meal Plan").
 - One scrolling body: `PlannedNutritionCard`, "On your menu", meal cards,
   footnote. The card no longer floats over the header.

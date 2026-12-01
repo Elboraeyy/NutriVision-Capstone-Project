@@ -8,7 +8,7 @@ import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../nutrition/domain/entities/food_nutrition_item.dart';
 import '../widgets/add_food_entry_widgets.dart';
-import '../widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 
 /// Everything the full results screen needs from Add Manually. The results
 /// are the ones Add Manually already found, so the search behaves the same;
@@ -83,7 +83,7 @@ class _FoodSearchResultsScreenState extends State<FoodSearchResultsScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
-        header: MealFlowHeader(
+        header: AppFlowHeader(
           title: 'All results',
           subtitle: _subtitle,
           backLabel: 'Back',

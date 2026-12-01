@@ -12,7 +12,7 @@ import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../auth/domain/entities/reauth_method.dart';
-import '../../../meals/presentation/widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 import '../bloc/profile_bloc.dart';
 import '../widgets/privacy_data_widgets.dart';
 import '../widgets/profile_widgets.dart';
@@ -203,7 +203,7 @@ class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
             current.exportedSnapshot != previous.exportedSnapshot,
         listener: _onProfileChanged,
         builder: (context, state) => AppOverlayScaffold(
-          header: MealFlowHeader(
+          header: AppFlowHeader(
             title: 'Privacy & data management.',
             subtitle: 'Understand your data and your options.',
             backLabel: 'Profile & Settings',

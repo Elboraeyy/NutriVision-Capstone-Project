@@ -97,7 +97,7 @@ y=682, so this is a frame-sizing mistake, not a layout to reproduce.
 | Item | Decision | Class |
 | --- | --- | --- |
 | Scope | Presentation only: the screen and the three widgets. The domain, data, Bloc, route and Home sync stay unchanged | Confirmed |
-| Header | Water-specific left-aligned header in `water_tracker/presentation/widgets/`. Shared `AppGreenHeader` (centered) and the meals `MealFlowHeader` stay untouched | Proposed |
+| Header | Water-specific left-aligned header in `water_tracker/presentation/widgets/`. Shared `AppGreenHeader` (centered) and the meals `AppFlowHeader` stay untouched | Proposed |
 | Layout | Move to `AppOverlayScaffold`, with the summary card scrolling under a transparent overlap area | Proposed |
 | Date | Keep the live date (`intl` `EEEE, MMM d`); Figma's "Wednesday, Oct 14" is sample data | Confirmed |
 | Amounts and percentages | Keep values from `WaterBloc`; Figma numbers are sample data | Confirmed |
