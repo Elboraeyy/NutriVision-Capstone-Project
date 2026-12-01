@@ -103,6 +103,26 @@ void main() {
       await sub.cancel();
     });
 
+    test('the first list after a slow start is applied', () async {
+      // Firestore answers only after the first-list wait timed out.
+      remote.answerOnListen = false;
+      final slow = InMemoryRecommendationsRepository(
+        store: store,
+        authRepository: auth,
+        savedRecipesRemote: remote,
+        firstSnapshotTimeout: const Duration(milliseconds: 20),
+      );
+      addTearDown(slow.dispose);
+      await _signIn(auth, 'a@test.com');
+      await slow.initialize();
+      expect(await slow.getSavedRecipes(), isEmpty);
+
+      remote.otherDevice('a@test.com', [salmon]);
+      await _settle();
+
+      expect((await slow.getSavedRecipes()).map((r) => r.id), [salmon]);
+    });
+
     test('an update for the previous account is ignored', () async {
       await _signIn(auth, 'a@test.com');
       await recipes.initialize();
@@ -332,6 +352,10 @@ class _FakeSavedRecipes implements SavedRecipesRemoteDataSource {
   /// When true, the server rejects writes and the cache is rolled back.
   bool rejectWrites = false;
 
+  /// When false, a new listener gets nothing until the next change (a slow
+  /// first answer).
+  bool answerOnListen = true;
+
   List<String> idsOf(String uid) => List.of(_ids[uid] ?? const []);
 
   void seed(String uid, List<String> ids) => _ids[uid] = List.of(ids);
@@ -351,7 +375,9 @@ class _FakeSavedRecipes implements SavedRecipesRemoteDataSource {
   Stream<List<String>> watchSavedRecipeIds(String uid) {
     late final StreamController<List<String>> controller;
     controller = StreamController<List<String>>(
-      onListen: () => controller.add(idsOf(uid)),
+      onListen: () {
+        if (answerOnListen) controller.add(idsOf(uid));
+      },
       onCancel: () => _listeners[uid]?.remove(controller),
     );
     _listeners.putIfAbsent(uid, () => []).add(controller);

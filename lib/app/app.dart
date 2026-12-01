@@ -39,11 +39,13 @@ import '../features/meals/presentation/bloc/meals_bloc.dart';
 import '../features/nutrition/data/datasources/favorite_foods_remote_data_source.dart';
 import '../features/nutrition/data/repositories/in_memory_nutrition_repository.dart';
 import '../features/nutrition/domain/repositories/nutrition_repository.dart';
+import '../features/onboarding/data/datasources/onboarding_remote_data_source.dart';
 import '../features/onboarding/data/repositories/in_memory_onboarding_repository.dart';
 import '../features/onboarding/domain/repositories/onboarding_repository.dart';
 import '../features/onboarding/domain/usecases/complete_onboarding.dart';
 import '../features/onboarding/domain/usecases/save_onboarding_draft.dart';
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../features/profile/data/datasources/profile_settings_remote_data_source.dart';
 import '../features/profile/data/repositories/in_memory_profile_repository.dart';
 import '../features/profile/domain/repositories/profile_repository.dart';
 import '../features/profile/domain/usecases/clear_user_data.dart';
@@ -85,6 +87,8 @@ class NutriVisionApp extends StatelessWidget {
     this.authRepository,
     this.savedRecipesRemoteDataSource,
     this.favoriteFoodsRemoteDataSource,
+    this.onboardingRemoteDataSource,
+    this.profileSettingsRemoteDataSource,
   });
 
   /// Remote meal catalog used for recommendations. `main.dart` passes the
@@ -103,6 +107,16 @@ class NutriVisionApp extends StatelessWidget {
   /// Per-account favorite foods. `main.dart` passes the Firestore data source
   /// in production; when null (widget tests), they are stored on the device.
   final FavoriteFoodsRemoteDataSource? favoriteFoodsRemoteDataSource;
+
+  /// Per-account onboarding profile (goals, preferences, allergies, body
+  /// metrics, targets). `main.dart` passes the Firestore data source in
+  /// production; when null (widget tests), it is stored on the device.
+  final OnboardingRemoteDataSource? onboardingRemoteDataSource;
+
+  /// Per-account settings (without the device-only notification
+  /// permission). `main.dart` passes the Firestore data source in
+  /// production; when null (widget tests), they are stored on the device.
+  final ProfileSettingsRemoteDataSource? profileSettingsRemoteDataSource;
 
   @override
   Widget build(BuildContext context) {
@@ -125,6 +139,7 @@ class NutriVisionApp extends StatelessWidget {
           create: (context) => InMemoryOnboardingRepository(
             store: context.read<LocalKeyValueStore>(),
             authRepository: context.read<AuthRepository>(),
+            remote: onboardingRemoteDataSource,
           ),
         ),
         RepositoryProvider<WaterRepository>(
@@ -197,6 +212,7 @@ class NutriVisionApp extends StatelessWidget {
           create: (context) => InMemoryProfileRepository(
             store: context.read<LocalKeyValueStore>(),
             authRepository: context.read<AuthRepository>(),
+            settingsRemote: profileSettingsRemoteDataSource,
             onboardingRepository: context.read<OnboardingRepository>(),
             mealsRepository: context.read<MealsRepository>(),
             waterRepository: context.read<WaterRepository>(),

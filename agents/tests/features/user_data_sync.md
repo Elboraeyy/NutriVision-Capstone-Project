@@ -23,7 +23,7 @@ Each phase adds its executable tests and updates the status below.
 | 1 Local isolation and race fixes | Partly done: meals, saved recipes, profile settings, onboarding, water. AI chat and meal plans wait until the owner's local changes in those repositories are committed. Favorite foods already capture the scope per operation. |
 | 2 Rules and emulator tests | Done; deployed to `nutrivision-apk` by the owner on 2026-12-01 |
 | 3 Saved recipes, favorite foods | Done in code and tests; manual two-device check pending (see Manual checks) |
-| 4 Unified preferences, onboarding | Planned |
+| 4 Unified preferences, onboarding | Done in code and tests; manual new-device check pending (see Manual checks) |
 | 5 Meal logs, water | Planned |
 | 6 Meal plans | Planned |
 | 7 Account deletion, export, cleanup | Planned |
@@ -105,6 +105,24 @@ wait runs before signing out, a timeout or failure still signs out). Case 15
 is covered without the warning: the `AppToast` waits until the owner's local
 changes to `sign_out_dialog.dart` are committed.
 
+Phase 4 executable tests: `test/features/user_preferences_sync_test.dart`
+(onboarding and settings sections: writes go to the signed-in account and
+not the device, a profile saved on another device opens as finished, a new
+account starts onboarding, offline with an empty cache the profile is
+unavailable and nothing overwrites the server until it answers, account
+isolation, edits from another device, no duplicate emission of this device's
+own write, signed-out memory only, `OnboardingBloc` reports an unavailable
+profile, values brought within the rules, a stored section reads back
+unchanged, `pushPermissionStatus` stays on the device and is shared by
+accounts, and section fields equal the rules' lists) and
+`test/features/firebase_auth_test.dart` (Splash: a new device opens Home with
+the profile saved elsewhere; a new offline device shows "We couldn't load
+your profile" with "Try again" instead of onboarding, then opens Home once
+online). Shared fakes: `test/features/fakes/preferences_remote_fakes.dart`.
+`test/features/user_data_remote_sync_test.dart` adds "the first list after a
+slow start is applied" (a fix made in Phase 4: an answer arriving after the
+first-answer timeout used to be dropped).
+
 ### Deletion, export, cleanup (Phase 7)
 
 16. After deletion no document remains under `users/{uid}` and no local key
@@ -141,3 +159,17 @@ by unit tests):
    network on: it appears on device 2.
 5. Sign out on device 1 right after saving (network on): the save is in the
    console.
+
+Phase 4:
+
+1. Device 1, account A: finish onboarding, then change a goal or allergy in
+   Goals & Preferences and a reminder in Notifications. The console shows
+   `users/<uid>/preferences/current` with `onboarding` and `settings`
+   sections and no `pushPermissionStatus`.
+2. Device 2 (fresh install or cleared data), account A, online: Splash opens
+   Home directly; goals, allergies, targets, and reminders match device 1.
+3. Device 2 again with cleared data, airplane mode on, sign-in restored:
+   Splash shows "We couldn't load your profile" and "Try again" instead of
+   onboarding; turn the network on and tap "Try again": Home opens and the
+   console still shows A's profile unchanged.
+4. Account B on device 2: B's own profile only.

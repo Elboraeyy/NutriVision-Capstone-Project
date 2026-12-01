@@ -271,12 +271,14 @@ Wiring (D3):
 Existing class names are kept (no renames), even where `InMemory…` becomes
 inaccurate.
 
-Domain contract changes, only where unavoidable (Phase 7):
+Domain contract changes, only where unavoidable:
 
 1. `AuthRepository`: `deleteAccount()` and re-authentication;
-   `AuthErrorCode.requiresRecentLogin`.
-2. `ProfileRepository`: `deleteAllUserData()`.
-3. New use case `lib/features/profile/domain/usecases/delete_account.dart`.
+   `AuthErrorCode.requiresRecentLogin` (Phase 7).
+2. `ProfileRepository`: `deleteAllUserData()` (Phase 7).
+3. New use case `lib/features/profile/domain/usecases/delete_account.dart`
+   (Phase 7).
+4. `OnboardingRepository.isProfileAvailable` (Phase 4, D4).
 
 Entities do not change; presentation-only fields are handled in DTOs.
 
@@ -455,6 +457,31 @@ Phase 3 as implemented (the pattern for later phases):
 - Firestore persistence is set explicitly in `lib/main.dart` (D9).
 - Favorite foods have no change stream (D8): another device's change shows
   the next time they are read (when Add Food opens).
+
+Phase 4 as implemented:
+
+- `OnboardingRemoteDataSource` and `ProfileSettingsRemoteDataSource`
+  (abstract + Firestore), each writing only its own section of
+  `preferences/current` with `mergeFields`; `OnboardingPreferencesSection`
+  and `SettingsPreferencesSection` bring values within the rules before
+  writing (text cut to 100, lists to 50 items of ≤ 100, out-of-range body
+  metrics left out, targets and reminder times clamped). Both features keep
+  their own copies of the document path constants; a test checks they match.
+- Domain contract change (D4): `OnboardingRepository.isProfileAvailable`.
+  The onboarding subscription uses metadata changes and treats an empty
+  cache as "unknown" until the server confirms; after 8 s without an
+  answer the profile is unavailable. `OnboardingState.profileUnavailable`
+  makes Splash show "We couldn't load your profile" with "Try again"
+  instead of onboarding (no navigation, failsafe included), and nothing is
+  written over the remote profile meanwhile.
+- `pushPermissionStatus` is stored on the device under
+  `device.push_permission_status` and merged into `ProfileSettings` when
+  read (D6); it is never written to Firestore.
+- A later remote answer that only echoes this device's own write is not
+  emitted again.
+- Fix for the Phase 3 pattern as well: an answer arriving after the
+  first-answer timeout is now applied (it used to be dropped until the next
+  change).
 
 ## 12. Known risks
 
