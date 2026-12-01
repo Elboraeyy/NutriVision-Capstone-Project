@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../../../../core/storage/local_key_value_store.dart';
+import '../../../../core/storage/user_scope_gate.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../meals/domain/entities/logged_meal.dart';
 import '../../../meals/domain/repositories/meals_repository.dart';
@@ -15,6 +16,7 @@ import '../../domain/entities/daily_meal_plan.dart';
 import '../../domain/entities/plan_nutrition.dart';
 import '../../domain/entities/planned_meal.dart';
 import '../../domain/repositories/meal_plan_repository.dart';
+import '../datasources/meal_plans_remote_data_source.dart';
 
 class _MealTemplate {
   const _MealTemplate({
@@ -52,6 +54,12 @@ class _MealTemplate {
 }
 
 /// Persistent, preference-aware implementation of [MealPlanRepository].
+///
+/// Day plans come from [remote] (Firestore `mealPlans`, per account and
+/// synced across devices) when it is given; otherwise they are stored in
+/// [store] on this device. Without a signed-in account, plans with a remote
+/// source stay in memory only. Plans belong to the account they were loaded
+/// for: a change started for one account is never applied to another.
 class InMemoryMealPlanRepository implements MealPlanRepository {
   InMemoryMealPlanRepository({
     LocalKeyValueStore? store,
@@ -59,11 +67,14 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     OnboardingRepository? onboardingRepository,
     MealsRepository? mealsRepository,
     RecommendationsRepository? recommendationsRepository,
+    MealPlansRemoteDataSource? remote,
+    this.firstSnapshotTimeout = const Duration(seconds: 10),
   }) : _store = store,
        _authRepository = authRepository,
        _onboardingRepository = onboardingRepository,
        _mealsRepository = mealsRepository,
-       _recommendationsRepository = recommendationsRepository {
+       _recommendationsRepository = recommendationsRepository,
+       _remote = remote {
     _authSub = _authRepository?.userChanges.listen((_) {
       unawaited(_reloadFromStore());
     });
@@ -82,17 +93,27 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
   final OnboardingRepository? _onboardingRepository;
   final MealsRepository? _mealsRepository;
   final RecommendationsRepository? _recommendationsRepository;
+  final MealPlansRemoteDataSource? _remote;
+
+  /// Longest wait for the first remote plans of an account; after it the
+  /// plans start empty and fill in when Firestore answers.
+  final Duration firstSnapshotTimeout;
+
   final StreamController<void> _changesController =
       StreamController<void>.broadcast();
+
+  static const _guestScope = 'guest';
 
   StreamSubscription<dynamic>? _authSub;
   StreamSubscription<dynamic>? _profileSub;
   StreamSubscription<void>? _mealsSub;
+  StreamSubscription<Map<String, DailyMealPlan>>? _remoteSub;
 
   final Map<String, DailyMealPlan> _plansByDate = {};
   int _draftSequence = 0;
-  bool _initialized = false;
-  String? _loadedScopeId;
+  late final UserScopeGate _gate = UserScopeGate(() => _currentScope);
+
+  String get _currentScope => _authRepository?.currentScopeId ?? _guestScope;
 
   int _breakfastIdx = 0;
   int _lunchIdx = 0;
@@ -399,8 +420,7 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     ),
   ];
 
-  String get _scopeKey =>
-      '${_storagePrefix}_${_authRepository?.currentScopeId ?? 'guest'}';
+  static String _keyFor(String scope) => '${_storagePrefix}_$scope';
 
   OnboardingProfile get _profile =>
       _onboardingRepository?.draft ?? const OnboardingProfile();
@@ -413,39 +433,99 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
   Stream<void> get changes => _changesController.stream;
 
   @override
-  Future<void> initialize() async {
-    final scopeId = _authRepository?.currentScopeId ?? 'guest';
-    if (_initialized && _loadedScopeId == scopeId) return;
-    _loadedScopeId = scopeId;
-    await _loadFromStore();
-    _initialized = true;
-  }
+  Future<void> initialize() => _gate.ensureLoaded(_load);
+
+  /// Ensures the plans belong to the signed-in account and returns its
+  /// scope. Callers must change [_plansByDate] before their next `await`.
+  Future<String> _ready() => _gate.ensureLoaded(_load);
 
   Future<void> _reloadFromStore() async {
-    _initialized = false;
+    _gate.invalidate();
     await initialize();
     _notifyChanges();
   }
 
-  Future<void> _loadFromStore() async {
-    _plansByDate.clear();
+  Future<void Function()> _load(String scope) async {
+    if (_remote != null) return _watchRemote(scope);
     final raw = SharedPreferencesKeyValueStore.tryDecodeMap(
-      await _store?.getString(_scopeKey),
+      await _store?.getString(_keyFor(scope)),
     );
-    if (raw == null) return;
-    for (final entry in raw.entries) {
-      final value = entry.value;
-      if (value is Map<String, dynamic>) {
-        _plansByDate[entry.key] = DailyMealPlan.fromJson(value);
+    return () {
+      _plansByDate.clear();
+      if (raw == null) return;
+      for (final entry in raw.entries) {
+        final value = entry.value;
+        if (value is Map<String, dynamic>) {
+          _plansByDate[entry.key] = DailyMealPlan.fromJson(value);
+        }
       }
+    };
+  }
+
+  /// Follows [scope]'s plans in Firestore, replacing any previous account's
+  /// subscription. Resolves with the first plans (cached or from the server,
+  /// or none after [firstSnapshotTimeout]); later plans, such as edits on
+  /// another device, are applied while [scope] is still loaded.
+  Future<void Function()> _watchRemote(String scope) async {
+    final remote = _remote!;
+    await _remoteSub?.cancel();
+    _remoteSub = null;
+    if (scope == _guestScope) return _plansByDate.clear;
+
+    Map<String, DailyMealPlan>? latest;
+    final first = Completer<void>();
+    _remoteSub = remote
+        .watchPlans(scope)
+        .listen(
+          (plans) {
+            latest = plans;
+            if (!first.isCompleted) first.complete();
+            // Once loaded (also after a timeout), apply plans directly.
+            if (_gate.loadedScope == scope) {
+              _replacePlans(plans);
+              _notifyChanges();
+            }
+          },
+          // A rejected listen (for example rules not deployed) keeps the
+          // current plans; loading still completes.
+          onError: (Object _) {
+            if (!first.isCompleted) first.complete();
+          },
+        );
+    await first.future.timeout(firstSnapshotTimeout, onTimeout: () {});
+    return () => _replacePlans(latest ?? const {});
+  }
+
+  void _replacePlans(Map<String, DailyMealPlan> plans) {
+    _plansByDate
+      ..clear()
+      ..addAll(plans);
+  }
+
+  /// Throws when the account changed after [scope]'s operation started, so
+  /// one account's plan is never written for another.
+  void _checkStillLoaded(String scope) {
+    if (_gate.loadedScope != scope || _currentScope != scope) {
+      throw StateError('The account changed while the plan was updated.');
     }
   }
 
-  Future<void> _persistToStore() async {
+  /// Saves the days [dateKeys] of [scope]: on this device (all plans,
+  /// encoded before any `await`), or in Firestore without waiting for the
+  /// server (sent when online; a rejected write is rolled back by Firestore
+  /// and the subscription restores the plans).
+  Future<void> _persist(String scope, Iterable<String> dateKeys) async {
+    final remote = _remote;
+    if (remote != null) {
+      if (scope == _guestScope) return;
+      final plans = [for (final key in dateKeys) ?_plansByDate[key]];
+      unawaited(remote.savePlans(scope, plans).catchError((Object _) {}));
+      return;
+    }
     final payload = <String, dynamic>{
       for (final entry in _plansByDate.entries) entry.key: entry.value.toJson(),
     };
-    await _store?.setString(_scopeKey, jsonEncode(payload));
+    await _store?.setString(_keyFor(scope), jsonEncode(payload));
   }
 
   void _notifyChanges() {
@@ -795,8 +875,9 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     String mealId,
     PlannedMeal newMeal,
   ) async {
-    await initialize();
+    final scope = await _ready();
     final existing = await getMealPlanForDate(date);
+    _checkStillLoaded(scope);
     if (!existing.meals.any((m) => m.id == mealId)) {
       throw StateError('Meal $mealId is not planned for ${_dateKey(date)}.');
     }
@@ -806,18 +887,20 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
         .map((m) => m.id == mealId ? newMeal.copyWith(id: mealId) : m)
         .toList(growable: false);
 
-    _plansByDate[_dateKey(date)] = existing.copyWith(
+    final key = _dateKey(date);
+    _plansByDate[key] = existing.copyWith(
       meals: updatedMeals,
       nutrition: _nutritionFor(updatedMeals),
     );
-    await _persistToStore();
+    await _persist(scope, [key]);
     _notifyChanges();
   }
 
   @override
   Future<void> addMealToDate(DateTime date, PlannedMeal meal) async {
-    await initialize();
+    final scope = await _ready();
     final existing = await getMealPlanForDate(date);
+    _checkStillLoaded(scope);
     final updatedMeals = List<PlannedMeal>.from(existing.meals)..add(meal);
     final targets = _targets;
     final key = _dateKey(date);
@@ -832,21 +915,24 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
       ),
       statusNote: '${updatedMeals.length} planned meals · Updated',
     );
-    await _persistToStore();
+    await _persist(scope, [key]);
     _notifyChanges();
   }
 
   @override
   Future<void> approvePlan(List<DailyMealPlan> days) async {
-    await initialize();
+    final scope = await _ready();
     if (days.isEmpty) return;
+    final keys = <String>[];
     for (final day in days) {
-      _plansByDate[_dateKey(day.date)] = day.copyWith(
+      final key = _dateKey(day.date);
+      keys.add(key);
+      _plansByDate[key] = day.copyWith(
         nutrition: _nutritionFor(day.meals),
         statusNote: '${day.meals.length} planned meals · Approved',
       );
     }
-    await _persistToStore();
+    await _persist(scope, keys);
     _notifyChanges();
   }
 
@@ -865,6 +951,7 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     _authSub?.cancel();
     _profileSub?.cancel();
     _mealsSub?.cancel();
+    _remoteSub?.cancel();
     _changesController.close();
   }
 }

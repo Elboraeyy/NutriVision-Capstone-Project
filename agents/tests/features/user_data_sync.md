@@ -20,12 +20,12 @@ Each phase adds its executable tests and updates the status below.
 | Phase | Status |
 | --- | --- |
 | 0 Documentation | Done |
-| 1 Local isolation and race fixes | Partly done: meals, saved recipes, profile settings, onboarding, water. AI chat and meal plans wait until the owner's local changes in those repositories are committed. Favorite foods already capture the scope per operation. |
+| 1 Local isolation and race fixes | Done: meals, saved recipes, profile settings, onboarding, water, AI chat, meal plans. Favorite foods already capture the scope per operation. |
 | 2 Rules and emulator tests | Done; deployed to `nutrivision-apk` by the owner on 2026-12-01 |
 | 3 Saved recipes, favorite foods | Done; manual two-device check passed (owner, 2026-12-01) |
 | 4 Unified preferences, onboarding | Done; manual new-device check passed (owner, 2026-12-01) |
 | 5 Meal logs, water | Done; manual two-device and offline checks passed (owner, 2026-12-01) |
-| 6 Meal plans | Planned |
+| 6 Meal plans | Done in code and tests; manual two-device check pending (see Manual checks) |
 | 7 Account deletion, export, cleanup | Part A done (auth, data layer, `DeleteAccount` use case, full export, rules; the owner deploys the rules). Part B (UI: ProfileBloc events, privacy screen, re-authentication prompt, resume on launch) waits until the owner's profile UI changes are committed. Local cleanup (D7) waits until Phase 6. |
 
 ## Verification Cases
@@ -164,6 +164,16 @@ and the deletion pending, and finishes on retry). Rules: test 07 of
 `users_rules.test.mjs` now checks that only the owner deletes `users/{uid}`
 (34/34 in the emulator). Case 17's resume on launch and case 18 in the UI
 are part B; `UserProfileSync` is discarded by `prepareAccountDeletion()`.
+Phase 1 (AI chat, meal plans) and Phase 6 executable tests:
+`test/features/meal_plans_sync_test.dart` (an account switch while a meal is
+added to a plan or an AI reply is prepared writes nothing for the new account
+and keeps the AI question in the first account's history; both fail against
+the previous repositories. Meal plans in Firestore: approving goes to the
+signed-in account and not the device, account isolation, a plan approved on
+another device appears, the first plans after a slow start are applied,
+signed-out memory only; the plan document matches the rules, does not store
+`formattedDate`/`isToday`, stays within the limits, and reads back).
+
 "clearing logs" in the same file: a signed-in account clears every meal and
 water day in the cloud (not only the 35-day window), offline nothing is
 reported as cleared, and without an account the device meals are deleted.
@@ -220,6 +230,12 @@ Phase 5:
    turn the network on: both reach the console and device 2.
 5. Edit and delete a meal: the console follows; `createdAt` does not change.
 6. Account B: none of A's meals or water.
+
+Phase 6:
+
+1. Device 1, account A: approve an AI plan or add a recipe to today's plan.
+   The console shows `users/<uid>/mealPlans/<yyyy-MM-dd>`.
+2. Device 2, account A: the plan appears; account B does not see it.
 
 Phase 7 part A (after deploying the rules; the delete button is wired in
 part B): covered by unit and emulator tests until then.

@@ -23,6 +23,7 @@ import '../features/home/domain/repositories/home_repository.dart';
 import '../features/home/domain/usecases/get_home_dashboard.dart';
 import '../features/home/domain/usecases/swap_home_suggestion.dart';
 import '../features/home/presentation/bloc/home_bloc.dart';
+import '../features/meal_plan/data/datasources/meal_plans_remote_data_source.dart';
 import '../features/meal_plan/data/repositories/in_memory_meal_plan_repository.dart';
 import '../features/meal_plan/domain/repositories/meal_plan_repository.dart';
 import '../features/meal_plan/domain/usecases/add_meal_to_plan.dart';
@@ -95,6 +96,7 @@ class NutriVisionApp extends StatelessWidget {
     this.mealLogsRemoteDataSource,
     this.waterDataSource,
     this.accountDataRemoteDataSource,
+    this.mealPlansRemoteDataSource,
   });
 
   /// Remote meal catalog used for recommendations. `main.dart` passes the
@@ -137,6 +139,11 @@ class NutriVisionApp extends StatelessWidget {
   /// deletion. `main.dart` passes the Firestore data source in production;
   /// when null (widget tests), only device data is exported and deleted.
   final AccountDataRemoteDataSource? accountDataRemoteDataSource;
+
+  /// Per-account meal plans (one document per day). `main.dart` passes the
+  /// Firestore data source in production; when null (widget tests), plans
+  /// are stored on the device.
+  final MealPlansRemoteDataSource? mealPlansRemoteDataSource;
 
   @override
   Widget build(BuildContext context) {
@@ -221,6 +228,7 @@ class NutriVisionApp extends StatelessWidget {
             mealsRepository: context.read<MealsRepository>(),
             recommendationsRepository: context
                 .read<RecommendationsRepository>(),
+            remote: mealPlansRemoteDataSource,
           ),
         ),
         RepositoryProvider<ProgressRepository>(
