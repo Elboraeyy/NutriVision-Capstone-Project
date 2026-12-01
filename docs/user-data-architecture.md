@@ -600,6 +600,11 @@ Phase 7 part A as implemented:
   synced, still needs the technical spike named in D5.
 - Onboarding overwrite from an offline new device (D4).
 - Rules cannot cap document counts; monitor usage.
-- Meal plan templates reference sample recipe ids that do not exist in the
-  Supabase catalog (`in_memory_meal_plan_repository.dart`); pre-existing and
-  out of scope, but more visible once plans sync.
+- Meal plan templates reference sample recipe ids that exist only in the
+  in-memory sample catalog. Fixed on 2026-12-01: generated plans, AI drafts,
+  and template alternatives keep a template's recipe link only when the
+  active catalog has that recipe (`getRecipeById`, 3 s limit, answers
+  remembered); otherwise, or when the catalog is unreachable, the meal is
+  shown without a link. Alternatives fall back to the templates when the
+  catalog is unreachable. Plans saved before the fix keep their stored
+  links until the day is regenerated or edited.
