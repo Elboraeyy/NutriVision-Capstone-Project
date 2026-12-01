@@ -6,15 +6,19 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
-import '../../../../core/widgets/app_toast.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/recipe.dart';
 import '../bloc/recommendations_bloc.dart';
 import '../widgets/discover_widgets.dart';
 
-/// Main Discover screen matching Figma node 206:6851.
+/// Discover tab (Figma "Discover Home", 206:6851). The pushed "Discover"
+/// variant (206:8691, Back and no navigation) is not built until a flow opens
+/// it.
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
+
+  /// Recipe cards shown under the featured recipe before "See all recipes".
+  static const int previewCount = 2;
 
   @override
   State<DiscoverScreen> createState() => _DiscoverScreenState();
@@ -31,6 +35,30 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   ];
 
   String _selectedCategory = 'All';
+
+  /// Floating "Chat with AI" shows its label near the top and while
+  /// scrolling up, and collapses to its icon while scrolling down.
+  bool _chatExpanded = true;
+
+  bool _onBodyScroll(ScrollUpdateNotification notification) {
+    final metrics = notification.metrics;
+    if (notification.depth != 0 || metrics.axis != Axis.vertical) {
+      return false;
+    }
+    final delta = notification.scrollDelta ?? 0;
+    final bool expanded;
+    if (metrics.pixels <= AppResponsive.value(context, 24)) {
+      expanded = true;
+    } else if (delta > 2) {
+      expanded = false;
+    } else if (delta < -2) {
+      expanded = true;
+    } else {
+      return false;
+    }
+    if (expanded != _chatExpanded) setState(() => _chatExpanded = expanded);
+    return false;
+  }
 
   bool _matchesCategory(Recipe recipe, String category) {
     switch (category) {
@@ -77,7 +105,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         parts.add('Excludes ${allergies.join(', ')}');
       }
       if (parts.isEmpty) {
-        return 'Filtered using your saved food preferences & allergy settings.';
+        return 'Uses your saved food preferences & allergy settings.';
       }
       return 'Filtered for ${parts.join(' · ')}.';
     } catch (_) {
@@ -85,215 +113,46 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     }
   }
 
+  void _push(String name, {Map<String, String> query = const {}}) =>
+      GoRouter.maybeOf(context)?.pushNamed(name, queryParameters: query);
+
+  void _openRecipe(Recipe recipe) {
+    context.read<RecommendationsBloc>().add(RecipeDetailsRequested(recipe.id));
+    _push('recipe-details', query: {'id': recipe.id});
+  }
+
+  // The bookmark icon shows the new state; no toast (see design notes).
+  void _toggleSaved(Recipe recipe) =>
+      context.read<RecommendationsBloc>().add(RecipeSaveToggled(recipe.id));
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<RecommendationsBloc, RecommendationsState>(
-      builder: (context, state) {
-        final featured = state.featuredRecipe;
-        final everydayAll = state.recipes
-            .where((r) => r.id != featured?.id)
-            .toList();
-        final everydayRecipes = everydayAll
-            .where((r) => _matchesCategory(r, _selectedCategory))
-            .toList();
-        final headerHeight = AppOverlayScaffold.contentTop(
-          context,
-          AppResponsive.standardHeaderHeight,
-        );
-        final prefSummary = _preferenceSummary(context);
-
-        return AppOverlayScaffold(
-          header: DiscoverHeader(
-            title: 'A little inspiration.',
-            subtitle: 'Good food, made for your everyday.',
-            savedCount: state.savedRecipes.length,
-            onSavedTap: () => context.pushNamed('saved-recipes'),
-          ),
-          body: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              AppResponsive.value(context, 20),
-              headerHeight + AppResponsive.value(context, 16),
-              AppResponsive.value(context, 20),
-              AppResponsive.value(context, 100),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DiscoverSearchBar(
-                  readOnly: true,
-                  onTap: () => context.pushNamed('recipe-search'),
-                  onFilterTap: () => context.pushNamed('recipe-search'),
-                ),
-                SizedBox(height: AppResponsive.value(context, 12)),
-                PreferenceNotice(summary: prefSummary),
-                SizedBox(height: AppResponsive.value(context, 14)),
-                SizedBox(
-                  height: AppResponsive.value(context, 36),
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _categories.length,
-                    separatorBuilder: (_, _) =>
-                        SizedBox(width: AppResponsive.value(context, 8)),
-                    itemBuilder: (context, index) {
-                      final cat = _categories[index];
-                      final selected = cat == _selectedCategory;
-                      return ChoiceChip(
-                        label: Text(cat),
-                        selected: selected,
-                        selectedColor: AppColors.green,
-                        backgroundColor: Colors.white,
-                        checkmarkColor: Colors.white,
-                        labelStyle: TextStyle(
-                          color: selected ? Colors.white : AppColors.darkGreen,
-                          fontSize: AppResponsive.font(context, 12),
-                          fontWeight: FontWeight.w700,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(100),
-                          side: BorderSide(
-                            color: selected
-                                ? AppColors.green
-                                : const Color(0xFFDCE1D2),
-                          ),
-                        ),
-                        onSelected: (_) {
-                          setState(() => _selectedCategory = cat);
-                        },
-                      );
-                    },
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 20)),
-                if (featured != null) ...[
-                  FeaturedRecipeCard(
-                    recipe: featured,
-                    onTap: () {
-                      context.read<RecommendationsBloc>().add(
-                        RecipeDetailsRequested(featured.id),
-                      );
-                      context.pushNamed(
-                        'recipe-details',
-                        queryParameters: {'id': featured.id},
-                      );
-                    },
-                    onSaveTap: () {
-                      context.read<RecommendationsBloc>().add(
-                        RecipeSaveToggled(featured.id),
-                      );
-                      AppToast.show(
-                        context,
-                        message: featured.isSaved
-                            ? 'Removed from saved recipes'
-                            : 'Saved to favorites',
-                        type: AppToastType.success,
-                      );
-                    },
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 24)),
-                ],
-                if (everydayAll.isNotEmpty) ...[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Everyday recipes',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: const Color(0xFF203E30),
-                            fontSize: AppResponsive.font(context, 17),
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: () => context.pushNamed('recipe-search'),
-                        borderRadius: BorderRadius.circular(100),
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: AppResponsive.value(context, 8),
-                            vertical: AppResponsive.value(context, 4),
-                          ),
-                          child: Text(
-                            'See all',
-                            style: TextStyle(
-                              color: AppColors.green,
-                              fontSize: AppResponsive.font(context, 13),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 12)),
-                  if (everydayRecipes.isEmpty)
-                    Container(
-                      width: double.infinity,
-                      padding: EdgeInsets.all(AppResponsive.value(context, 18)),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFDCE1D2)),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            'No everyday recipes in "$_selectedCategory"',
-                            style: TextStyle(
-                              color: AppColors.darkGreen,
-                              fontSize: AppResponsive.font(context, 14),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          SizedBox(height: AppResponsive.value(context, 6)),
-                          TextButton(
-                            onPressed: () {
-                              setState(() => _selectedCategory = 'All');
-                            },
-                            child: const Text('Show all categories'),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    ...everydayRecipes.map((recipe) {
-                      return EverydayRecipeCard(
-                        recipe: recipe,
-                        onTap: () {
-                          context.read<RecommendationsBloc>().add(
-                            RecipeDetailsRequested(recipe.id),
-                          );
-                          context.pushNamed(
-                            'recipe-details',
-                            queryParameters: {'id': recipe.id},
-                          );
-                        },
-                        onSaveTap: () {
-                          context.read<RecommendationsBloc>().add(
-                            RecipeSaveToggled(recipe.id),
-                          );
-                          AppToast.show(
-                            context,
-                            message: recipe.isSaved
-                                ? 'Removed from saved recipes'
-                                : 'Saved to favorites',
-                            type: AppToastType.success,
-                          );
-                        },
-                      );
-                    }),
-                  SizedBox(height: AppResponsive.value(context, 16)),
-                ],
-                ChatWithAiBanner(onTap: () => context.pushNamed('ai-chat')),
-                SizedBox(height: AppResponsive.value(context, 32)),
-              ],
+      builder: (context, state) => AppOverlayScaffold(
+        header: DiscoverHeader(
+          title: 'A little inspiration.',
+          subtitle: 'Good food, made for your everyday.',
+          height: DiscoverHeader.discoverHeight,
+          savedCount: state.savedRecipes.length,
+          onSavedTap: () => _push('saved-recipes'),
+        ),
+        body: NotificationListener<ScrollUpdateNotification>(
+          onNotification: _onBodyScroll,
+          child: _buildBody(context, state),
+        ),
+        foregrounds: [
+          // Floating "Chat with AI", always visible above the navigation;
+          // it collapses to its icon while scrolling down.
+          Positioned(
+            right: AppResponsive.value(context, 20),
+            bottom: _chatBottom(context),
+            child: ChatWithAiBanner(
+              floating: true,
+              expanded: _chatExpanded,
+              onTap: () => _push('ai-chat'),
             ),
           ),
-          foreground: Positioned(
+          Positioned(
             left: AppResponsive.value(context, 14),
             right: AppResponsive.value(context, 14),
             bottom: AppFloatingNavigationBar.bottomOffset(context),
@@ -303,24 +162,136 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 switch (index) {
                   case 0:
                     context.go('/home');
-                    break;
                   case 1:
                     context.go('/meal-plan');
-                    break;
-                  case 2:
-                    break;
                   case 3:
                     context.go('/progress');
-                    break;
                   case 4:
                     context.go('/profile');
-                    break;
                 }
               },
             ),
           ),
-        );
-      },
+        ],
+      ),
+    );
+  }
+
+  /// Distance of the floating chat action from the bottom: above the
+  /// navigation bar (60 at the reference width) with a 12 gap.
+  static double _chatBottom(BuildContext context) =>
+      AppFloatingNavigationBar.bottomOffset(context) +
+      AppResponsive.value(context, 60 + 12);
+
+  Widget _buildBody(BuildContext context, RecommendationsState state) {
+    double v(double base) => AppResponsive.value(context, base);
+    final featured = state.featuredRecipe;
+    final matching = state.recipes
+        .where((r) => r.id != featured?.id)
+        .where((r) => _matchesCategory(r, _selectedCategory))
+        .toList();
+    final preview = matching.take(DiscoverScreen.previewCount).toList();
+    final loading =
+        state.recipes.isEmpty &&
+        (state.status == RecommendationsStatus.initial ||
+            state.status == RecommendationsStatus.loading);
+    final failed =
+        state.recipes.isEmpty && state.status == RecommendationsStatus.failure;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        v(20),
+        AppOverlayScaffold.contentTop(context, DiscoverHeader.discoverHeight) +
+            v(21),
+        v(20),
+        // Room for the navigation bar and the floating chat action.
+        _chatBottom(context) + v(52 + 24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DiscoverSearchBar(
+            readOnly: true,
+            onTap: () => _push('recipe-search'),
+            onFilterTap: () => _push('recipe-search'),
+          ),
+          SizedBox(height: v(18)),
+          PreferenceNotice(summary: _preferenceSummary(context)),
+          SizedBox(height: v(16)),
+          DiscoverCategoryChips(
+            categories: _categories,
+            selected: _selectedCategory,
+            onSelected: (category) =>
+                setState(() => _selectedCategory = category),
+          ),
+          SizedBox(height: v(22)),
+          Semantics(
+            header: true,
+            child: Text(
+              'You might like these Meals',
+              style: TextStyle(
+                color: AppColors.darkGreen,
+                fontSize: AppResponsive.font(context, 20),
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          SizedBox(height: v(16)),
+          if (loading)
+            Padding(
+              padding: EdgeInsets.all(v(24)),
+              child: const Center(
+                child: CircularProgressIndicator(color: AppColors.green),
+              ),
+            )
+          else if (failed)
+            DiscoverStatusMessage(
+              title: 'Couldn’t load recommendations',
+              message: 'Check your connection and try again.',
+              actionLabel: 'Try again',
+              onAction: () => context.read<RecommendationsBloc>().add(
+                const RecommendationsStarted(),
+              ),
+            )
+          else if (featured == null && state.recipes.isEmpty)
+            const DiscoverStatusMessage(
+              title: 'No recipes match your preferences yet',
+              message: 'Try the search to explore more recipes.',
+            )
+          else ...[
+            if (featured != null)
+              FeaturedRecipeCard(
+                recipe: featured,
+                onTap: () => _openRecipe(featured),
+                onSaveTap: () => _toggleSaved(featured),
+              ),
+            if (preview.isEmpty && _selectedCategory != 'All') ...[
+              SizedBox(height: v(20)),
+              DiscoverStatusMessage(
+                title: 'No more "$_selectedCategory" recipes here',
+                actionLabel: 'Show all categories',
+                onAction: () => setState(() => _selectedCategory = 'All'),
+              ),
+            ],
+            for (final recipe in preview) ...[
+              SizedBox(
+                height: v(
+                  featured != null && recipe == preview.first ? 20 : 14,
+                ),
+              ),
+              EverydayRecipeCard(
+                recipe: recipe,
+                onTap: () => _openRecipe(recipe),
+                onSaveTap: () => _toggleSaved(recipe),
+              ),
+            ],
+            if (matching.length > preview.length) ...[
+              SizedBox(height: v(16)),
+              DiscoverSeeAllLink(onTap: () => _push('recipe-search')),
+            ],
+          ],
+        ],
+      ),
     );
   }
 }

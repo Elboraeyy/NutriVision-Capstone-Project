@@ -3,18 +3,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
-import '../../../../core/widgets/app_toast.dart';
 import '../../domain/entities/recipe.dart';
 import '../bloc/recommendations_bloc.dart';
+import '../widgets/discover_widgets.dart';
 import '../widgets/recipe_details_widgets.dart';
 
-/// Thin route screen for recipe details and culinary recommendations.
+/// Recipe Details (Figma "Recipe Details", 206:6617, route `recipe-details`).
 class RecipeDetailsScreen extends StatefulWidget {
   const RecipeDetailsScreen({super.key, this.recipeId});
+
+  /// Header height below the status bar at the 390 reference width (the 171
+  /// Figma header).
+  static const double headerHeight = 125;
 
   final String? recipeId;
 
@@ -23,8 +28,6 @@ class RecipeDetailsScreen extends StatefulWidget {
 }
 
 class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
-  static const double _headerHeight = AppResponsive.standardHeaderHeight;
-
   @override
   void initState() {
     super.initState();
@@ -34,145 +37,167 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
   @override
   void didUpdateWidget(covariant RecipeDetailsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.recipeId != widget.recipeId) {
-      _syncSelectedRecipe();
+    if (oldWidget.recipeId != widget.recipeId) _syncSelectedRecipe();
+  }
+
+  RecommendationsBloc? _maybeBloc(BuildContext context, {bool listen = false}) {
+    try {
+      return BlocProvider.of<RecommendationsBloc>(context, listen: listen);
+    } on FlutterError {
+      return null;
     }
   }
 
   void _syncSelectedRecipe() {
     final targetId = widget.recipeId;
     if (targetId == null || targetId.isEmpty) return;
-    try {
-      context.read<RecommendationsBloc>().add(RecipeDetailsRequested(targetId));
-    } catch (_) {}
+    _maybeBloc(context)?.add(RecipeDetailsRequested(targetId));
   }
 
-  void _onNavSelected(BuildContext context, int index) {
+  void _goBack() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null && router.canPop()) {
+      router.pop();
+    } else if (router != null) {
+      router.go('/discover');
+    } else {
+      Navigator.maybePop(context);
+    }
+  }
+
+  void _onNavSelected(int index) {
+    final router = GoRouter.maybeOf(context);
     switch (index) {
       case 0:
-        context.go('/home');
+        router?.go('/home');
       case 1:
-        context.go('/meal-plan');
+        router?.go('/meal-plan');
       case 2:
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          context.go('/discover');
-        }
+        router?.go('/discover');
       case 3:
-        context.go('/progress');
+        router?.go('/progress');
       case 4:
-        context.go('/profile');
+        router?.go('/profile');
     }
   }
 
-  Recipe _resolveRecipe(BuildContext context) {
-    try {
-      final state = BlocProvider.of<RecommendationsBloc>(
-        context,
-        listen: true,
-      ).state;
-      final id = widget.recipeId;
-      if (id != null && id.isNotEmpty) {
-        for (final recipe in state.recipes) {
-          if (recipe.id == id) return recipe;
-        }
-        if (state.selectedRecipe?.id == id) {
-          return state.selectedRecipe!;
-        }
+  /// The requested recipe, or the selected/featured one when no id is given.
+  /// Without a [RecommendationsBloc] (isolated tests) the fallback is used.
+  static Recipe? _resolve(RecommendationsState state, String? id) {
+    if (id != null && id.isNotEmpty) {
+      for (final recipe in state.recipes) {
+        if (recipe.id == id) return recipe;
       }
-      return state.selectedRecipe ??
-          state.featuredRecipe ??
-          fallbackDetailsRecipe;
-    } catch (_) {
-      return fallbackDetailsRecipe;
+      final selected = state.selectedRecipe;
+      return selected?.id == id ? selected : null;
     }
-  }
-
-  bool _hasRecommendationsBloc(BuildContext context) {
-    try {
-      BlocProvider.of<RecommendationsBloc>(context, listen: false);
-      return true;
-    } catch (_) {
-      return false;
-    }
+    return state.selectedRecipe ?? state.featuredRecipe;
   }
 
   @override
   Widget build(BuildContext context) {
-    final recipe = _resolveRecipe(context);
-    final hasBloc = _hasRecommendationsBloc(context);
+    final bloc = _maybeBloc(context, listen: true);
+    final state = bloc?.state;
+    final recipe = state == null
+        ? fallbackDetailsRecipe
+        : _resolve(state, widget.recipeId);
+    final loading =
+        recipe == null &&
+        (state!.status == RecommendationsStatus.initial ||
+            state.status == RecommendationsStatus.loading);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
-        header: RecipeDetailsHeader(
-          headerHeight: _headerHeight,
-          subtitle: recipe.tagline,
-          isSaved: recipe.isSaved,
-          onSaveTap: hasBloc
-              ? () {
-                  context.read<RecommendationsBloc>().add(
-                    RecipeSaveToggled(recipe.id),
-                  );
-                  AppToast.show(
-                    context,
-                    message: recipe.isSaved
-                        ? 'Removed from saved recipes'
-                        : 'Saved to favorites',
-                    type: AppToastType.success,
-                  );
-                }
-              : null,
+        header: DiscoverHeader(
+          showBack: true,
+          onBackTap: _goBack,
+          title: 'Recipe details',
+          subtitle: 'A fresh favorite, step by step.',
+          height: RecipeDetailsScreen.headerHeight,
         ),
-        body: _RecipeDetailsBody(headerHeight: _headerHeight, recipe: recipe),
+        body: recipe == null
+            ? _buildStatus(context, loading)
+            : _RecipeDetailsBody(
+                recipe: recipe,
+                // The bookmark icon shows the new state; no toast.
+                onSaveTap: bloc == null
+                    ? null
+                    : () => bloc.add(RecipeSaveToggled(recipe.id)),
+              ),
         foreground: Positioned(
           left: AppResponsive.value(context, 14),
           right: AppResponsive.value(context, 14),
           bottom: AppFloatingNavigationBar.bottomOffset(context),
           child: AppFloatingNavigationBar(
             selectedIndex: 2,
-            onSelected: (index) => _onNavSelected(context, index),
+            onSelected: _onNavSelected,
           ),
         ),
       ),
     );
   }
+
+  Widget _buildStatus(BuildContext context, bool loading) {
+    double v(double base) => AppResponsive.value(context, base);
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        v(20),
+        AppOverlayScaffold.contentTop(
+              context,
+              RecipeDetailsScreen.headerHeight,
+            ) +
+            v(24),
+        v(20),
+        AppFloatingNavigationBar.bottomOffset(context) + v(96),
+      ),
+      child: loading
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.green),
+            )
+          : DiscoverStatusMessage(
+              title: 'Couldn’t find this recipe',
+              message: 'It may have been removed. Try another one in Discover.',
+              actionLabel: 'Back to Discover',
+              onAction: _goBack,
+            ),
+    );
+  }
 }
 
 class _RecipeDetailsBody extends StatelessWidget {
-  const _RecipeDetailsBody({required this.headerHeight, required this.recipe});
+  const _RecipeDetailsBody({required this.recipe, this.onSaveTap});
 
-  final double headerHeight;
   final Recipe recipe;
+  final VoidCallback? onSaveTap;
 
   @override
   Widget build(BuildContext context) {
-    final topPadding =
-        AppOverlayScaffold.contentTop(context, headerHeight) +
-        AppResponsive.value(context, 14);
-    final bottomPadding = AppResponsive.value(context, 100);
-
+    double v(double base) => AppResponsive.value(context, base);
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 18),
-        topPadding,
-        AppResponsive.value(context, 18),
-        bottomPadding,
+        v(20),
+        AppOverlayScaffold.contentTop(
+              context,
+              RecipeDetailsScreen.headerHeight,
+            ) +
+            v(22),
+        v(20),
+        AppFloatingNavigationBar.bottomOffset(context) + v(96),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          RecipeHeroCard(recipe: recipe),
-          SizedBox(height: AppResponsive.value(context, 14)),
+          RecipeHeroCard(recipe: recipe, onSaveTap: onSaveTap),
+          SizedBox(height: v(22)),
           RecipeTitleSection(recipe: recipe),
-          SizedBox(height: AppResponsive.value(context, 14)),
-          RecipeNutritionBreakdownCard(recipe: recipe),
-          SizedBox(height: AppResponsive.value(context, 16)),
+          SizedBox(height: v(26)),
           RecipeIngredientsSection(recipe: recipe),
-          SizedBox(height: AppResponsive.value(context, 16)),
+          SizedBox(height: v(26)),
           RecipeCookingStepsSection(recipe: recipe),
-          SizedBox(height: AppResponsive.value(context, 18)),
+          SizedBox(height: v(26)),
+          RecipeNutritionBreakdownCard(recipe: recipe),
+          SizedBox(height: v(24)),
           RecipeActionSection(recipe: recipe),
         ],
       ),
