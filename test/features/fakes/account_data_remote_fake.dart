@@ -15,6 +15,14 @@ class FakeAccountDataRemote implements AccountDataRemoteDataSource {
     deleted.add(uid);
   }
 
+  final List<String> clearedLogs = [];
+
+  @override
+  Future<void> deleteLogs(String uid) async {
+    if (failDeletes) throw StateError('unavailable');
+    clearedLogs.add(uid);
+  }
+
   @override
   Future<Map<String, Object?>> exportAll(String uid) async => export;
 }
