@@ -75,8 +75,12 @@ class _AuthSessionGuardState extends State<AuthSessionGuard>
 
   void _onSessionEnded(AuthSessionState state) {
     final router = widget.router;
+    final deleted = state.signOutReason == AuthSignOutReason.accountDeleted;
     final location = _topLocation(router);
-    if (location == null || !widget.publicPaths.contains(location)) {
+    if (deleted) {
+      // The account is gone: start again from the welcome screen.
+      router.go('/welcome');
+    } else if (location == null || !widget.publicPaths.contains(location)) {
       router.go('/sign-in');
     }
     // After the navigation settles, so the toast sits above the new page.
@@ -86,17 +90,21 @@ class _AuthSessionGuardState extends State<AuthSessionGuard>
       AppToast.showIn(
         overlay,
         message: state.message ?? AuthSessionBloc.sessionEndedMessage,
-        type: AppToastType.warning,
+        type: deleted ? AppToastType.success : AppToastType.warning,
       );
     });
   }
+
+  static bool _endedOutsideSignOut(AuthSessionState state) =>
+      state.signOutReason == AuthSignOutReason.sessionEnded ||
+      state.signOutReason == AuthSignOutReason.accountDeleted;
 
   @override
   Widget build(BuildContext context) {
     return BlocListener<AuthSessionBloc, AuthSessionState>(
       listenWhen: (previous, current) =>
-          current.signOutReason == AuthSignOutReason.sessionEnded &&
-          previous.signOutReason != AuthSignOutReason.sessionEnded,
+          _endedOutsideSignOut(current) &&
+          previous.signOutReason != current.signOutReason,
       listener: (context, state) => _onSessionEnded(state),
       child: widget.child,
     );

@@ -169,15 +169,22 @@ class InMemoryAuthRepository implements AuthRepository {
   @override
   Future<void> prepareAccountDeletion() async {}
 
+  bool _endingByDeletion = false;
+
+  @override
+  bool get lastSessionEndWasAccountDeletion => _endingByDeletion;
+
   @override
   Future<void> deleteAccount() async {
     final user = _currentUser;
     if (user == null) return;
     _accounts.remove(user.email);
+    _endingByDeletion = true;
     await signOut();
   }
 
   Future<AuthUser> _startSession(String email, String name) async {
+    _endingByDeletion = false;
     _currentUser = AuthUser(id: email, name: name, email: email);
     await markWelcomeSeen();
     _userController.add(_currentUser);

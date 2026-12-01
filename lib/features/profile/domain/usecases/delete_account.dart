@@ -1,3 +1,4 @@
+import '../../../auth/domain/entities/reauth_method.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../repositories/profile_repository.dart';
 
@@ -26,6 +27,9 @@ class DeleteAccount {
 
   final AuthRepository _auth;
   final ProfileRepository _profile;
+
+  /// How the user confirms their identity first; null when signed out.
+  ReauthMethod? get reauthMethod => _auth.reauthMethod;
 
   /// [password] is needed when the account signs in with a password.
   Future<void> call({String? password}) async {

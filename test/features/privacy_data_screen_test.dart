@@ -235,7 +235,7 @@ void main() {
     expect(repository.clearCalls, 1);
     expect(find.text('Confirm log deletion'), findsNothing);
     expect(
-      find.text('Cleared logged meals and today’s hydration.'),
+      find.text('Cleared your logged meals and water history.'),
       findsOneWidget,
     );
     await _settleToasts(tester);
