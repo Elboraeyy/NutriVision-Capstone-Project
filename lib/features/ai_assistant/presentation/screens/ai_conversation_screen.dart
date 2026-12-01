@@ -7,37 +7,56 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../meals/domain/entities/logged_meal.dart';
+import '../../../meals/domain/entities/meal_draft.dart';
+import '../../../meals/domain/entities/meal_food_item.dart';
+import '../../../meals/domain/entities/meal_nutrition.dart';
+import '../../../meals/presentation/bloc/meals_bloc.dart';
+import '../../../meals/presentation/widgets/food_diary_widgets.dart';
+import '../../../meals/presentation/widgets/meal_flow_header.dart';
+import '../../../meals/presentation/widgets/meal_saved_sheet.dart';
+import '../../../onboarding/domain/entities/onboarding_profile.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../recommendations/domain/entities/recipe.dart';
 import '../../../recommendations/presentation/bloc/recommendations_bloc.dart';
 import '../../domain/entities/ai_chat_message.dart';
 import '../bloc/ai_assistant_bloc.dart';
+import '../widgets/ai_conversation_widgets.dart';
 
-/// NutriVision AI Conversation screen (Figma node 185:5676).
+/// AI Conversation (Figma "AI Conversation", 206:6461, route `ai-chat`).
+///
+/// Replies come from the configured [AiAssistantBloc] repository, which is
+/// currently local and rule-based; this screen only renders and dispatches.
 class AiConversationScreen extends StatefulWidget {
   const AiConversationScreen({super.key});
+
+  /// Header height below the status bar at the 390 reference width (the 171
+  /// Figma assistant header).
+  static const double headerHeight = 125;
+
+  static const starterPrompts = [
+    "What's for dinner?",
+    'Hit my protein goal',
+    'Meal ideas with salmon',
+  ];
 
   @override
   State<AiConversationScreen> createState() => _AiConversationScreenState();
 }
 
 class _AiConversationScreenState extends State<AiConversationScreen> {
-  static const _starterPrompts = [
-    "What's for dinner?",
-    'Hit my protein goal',
-    'Check my hydration',
-    'Meal ideas with salmon',
-  ];
+  final _inputController = TextEditingController();
+  final _scrollController = ScrollController();
 
-  final TextEditingController _inputController = TextEditingController();
-  final ScrollController _scrollController = ScrollController();
+  /// Message whose suggestion is being added to the diary.
+  String? _savingMessageId;
+  MealsState? _mealsStateAtSaveStart;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      context.read<AiAssistantBloc>().add(const AiAssistantStarted());
+      if (mounted) _bloc.add(const AiAssistantStarted());
     });
   }
 
@@ -48,751 +67,388 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
     super.dispose();
   }
 
-  void _sendPrompt(String text) {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
+  AiAssistantBloc get _bloc => context.read<AiAssistantBloc>();
+
+  T? _maybeRead<T extends StateStreamableSource<Object?>>(
+    BuildContext context, {
+    bool listen = false,
+  }) {
+    try {
+      return BlocProvider.of<T>(context, listen: listen);
+    } on FlutterError {
+      return null;
+    }
+  }
+
+  void _send(String text) {
+    final prompt = text.trim();
+    if (prompt.isEmpty) return;
     _inputController.clear();
-    context.read<AiAssistantBloc>().add(AiMessageSubmitted(trimmed));
+    _bloc.add(AiMessageSubmitted(prompt));
+  }
+
+  void _scrollToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
       _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent + 180,
-        duration: const Duration(milliseconds: 250),
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
     });
   }
 
-  String _profileBadge(BuildContext context) {
-    try {
-      final profile = BlocProvider.of<OnboardingBloc>(
-        context,
-        listen: true,
-      ).state.profile;
-      final parts = <String>[];
-      final diets = profile.dietaryPreferences
-          .where((d) => d != 'No preference')
-          .toList();
-      if (diets.isNotEmpty) {
-        parts.add(diets.join(', '));
-      } else {
-        parts.add('Balanced');
-      }
-      final allergies = profile.activeAllergies;
-      if (allergies.isEmpty) {
-        parts.add('No declared allergies');
-      } else {
-        parts.addAll(allergies.map((a) => 'No $a'));
-      }
-      return parts.join(' · ');
-    } catch (_) {
-      return 'Personalized · Allergy-aware guidance';
+  void _goBack() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null && router.canPop()) {
+      router.pop();
+    } else {
+      Navigator.maybePop(context);
     }
   }
 
-  Recipe? _findRecipe(BuildContext context, String? recipeId) {
-    if (recipeId == null || recipeId.isEmpty) return null;
-    try {
-      final recipes = BlocProvider.of<RecommendationsBloc>(
-        context,
-        listen: true,
-      ).state.recipes;
-      for (final r in recipes) {
-        if (r.id == recipeId) return r;
+  /// "Flexitarian · No peanuts" from the saved profile.
+  static String _profileLabel(OnboardingProfile? profile) {
+    if (profile == null) return 'Your saved preferences';
+    final diets = profile.dietaryPreferences
+        .where((d) => d != 'No preference')
+        .toList();
+    final allergies = profile.activeAllergies
+        .map((a) => 'No ${a.toLowerCase()}')
+        .toList();
+    return [
+      diets.isEmpty ? 'Balanced' : diets.join(', '),
+      if (allergies.isEmpty) 'No allergies saved' else ...allergies,
+    ].join(' · ');
+  }
+
+  static String _dayLabel(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(date.year, date.month, date.day);
+    if (day == today) return 'Today';
+    if (day == today.subtract(const Duration(days: 1))) return 'Yesterday';
+    return DateFormat('EEE, MMM d').format(date);
+  }
+
+  static const _slots = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+
+  /// The meal slot the user asked about in [question] ("…for dinner?"),
+  /// else the recipe's first slot, else the slot for the current time.
+  static String _slotFor(Recipe recipe, {String question = ''}) {
+    final asked = question.toLowerCase();
+    for (final slot in _slots) {
+      if (asked.contains(slot.toLowerCase())) return slot;
+    }
+    for (final slot in _slots) {
+      if (recipe.mealTypes.any((t) => t.toLowerCase() == slot.toLowerCase())) {
+        return slot;
       }
-    } catch (_) {}
-    return null;
+    }
+    return MealDraft.inferCategoryForTime(DateTime.now());
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final badgeText = _profileBadge(context);
-    final headerHeight = AppOverlayScaffold.contentTop(
+  /// The user message answered by the assistant message at [index].
+  static String _questionBefore(List<AiChatMessage> messages, int index) {
+    for (var i = index - 1; i >= 0; i--) {
+      if (messages[i].sender == AiChatSender.user) return messages[i].text;
+    }
+    return '';
+  }
+
+  void _openRecipe(Recipe recipe) {
+    _maybeRead<RecommendationsBloc>(
       context,
-      AppResponsive.standardHeaderHeight,
-    );
-
-    return BlocConsumer<AiAssistantBloc, AiAssistantState>(
-      listener: (context, state) {
-        if (state.errorMessage != null) {
-          AppToast.show(
-            context,
-            message: state.errorMessage!,
-            type: AppToastType.error,
-          );
-        }
-      },
-      builder: (context, state) {
-        return AppOverlayScaffold(
-          header: _AssistantHeader(
-            onBack: () => context.pop(),
-            showClear: state.messages.isNotEmpty,
-            onClear: () {
-              context.read<AiAssistantBloc>().add(const AiHistoryCleared());
-              AppToast.show(
-                context,
-                message: 'Conversation cleared.',
-                type: AppToastType.info,
-              );
-            },
-          ),
-          body: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  controller: _scrollController,
-                  physics: const BouncingScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(
-                    AppResponsive.value(context, 20),
-                    headerHeight + AppResponsive.value(context, 16),
-                    AppResponsive.value(context, 20),
-                    AppResponsive.value(context, 16),
-                  ),
-                  children: [
-                    // Intro card + profile badge
-                    Container(
-                      width: double.infinity,
-                      padding: EdgeInsets.all(AppResponsive.value(context, 16)),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: const Color(0xFFDCE4D2)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.auto_awesome_rounded,
-                                size: 16,
-                                color: AppColors.green,
-                              ),
-                              SizedBox(width: AppResponsive.value(context, 6)),
-                              Text(
-                                'NUTRIVISION AI',
-                                style: TextStyle(
-                                  color: AppColors.green,
-                                  fontSize: AppResponsive.font(context, 11),
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.7,
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: AppResponsive.value(context, 8)),
-                          Text(
-                            "Hi! I'm your NutriVision AI. I can suggest meals, check remaining calories & protein, and track hydration — guided by your saved preferences and allergies.",
-                            style: TextStyle(
-                              color: AppColors.darkGreen,
-                              fontSize: AppResponsive.font(context, 13.5),
-                              height: 1.45,
-                            ),
-                          ),
-                          SizedBox(height: AppResponsive.value(context, 10)),
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: AppResponsive.value(context, 10),
-                              vertical: AppResponsive.value(context, 5),
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.softGreen.withValues(alpha: 0.7),
-                              borderRadius: BorderRadius.circular(100),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.verified_user_rounded,
-                                  size: 13,
-                                  color: AppColors.green,
-                                ),
-                                SizedBox(
-                                  width: AppResponsive.value(context, 5),
-                                ),
-                                Flexible(
-                                  child: Text(
-                                    badgeText,
-                                    style: TextStyle(
-                                      color: AppColors.darkGreen,
-                                      fontSize: AppResponsive.font(context, 11),
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: AppResponsive.value(context, 14)),
-
-                    // Starter prompt chips
-                    Text(
-                      'TRY ASKING',
-                      style: TextStyle(
-                        color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(context, 11),
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.7,
-                      ),
-                    ),
-                    SizedBox(height: AppResponsive.value(context, 8)),
-                    Wrap(
-                      spacing: AppResponsive.value(context, 8),
-                      runSpacing: AppResponsive.value(context, 8),
-                      children: _starterPrompts.map((prompt) {
-                        return ActionChip(
-                          label: Text(prompt),
-                          backgroundColor: const Color(0xFFEDF0E1),
-                          side: const BorderSide(color: Color(0xFFDCE4D2)),
-                          labelStyle: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 12),
-                            fontWeight: FontWeight.w700,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(100),
-                          ),
-                          onPressed: state.isSending
-                              ? null
-                              : () => _sendPrompt(prompt),
-                        );
-                      }).toList(),
-                    ),
-                    SizedBox(height: AppResponsive.value(context, 18)),
-
-                    if (state.status == AiAssistantStatus.loading &&
-                        state.messages.isEmpty)
-                      const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(24),
-                          child: CircularProgressIndicator(
-                            color: AppColors.green,
-                          ),
-                        ),
-                      )
-                    else if (state.messages.isNotEmpty) ...[
-                      Center(
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            bottom: AppResponsive.value(context, 12),
-                          ),
-                          child: Text(
-                            DateFormat(
-                              'EEE, MMM d · h:mm a',
-                            ).format(state.messages.first.timestamp),
-                            style: TextStyle(
-                              color: AppColors.mutedGreen,
-                              fontSize: AppResponsive.font(context, 11),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                      ...state.messages.map((msg) {
-                        final isUser = msg.sender == AiChatSender.user;
-                        final suggested = isUser
-                            ? null
-                            : _findRecipe(context, msg.suggestedRecipeId);
-                        return _MessageBubble(
-                          message: msg,
-                          suggestedRecipe: suggested,
-                          onViewRecipe: suggested == null
-                              ? null
-                              : () {
-                                  context.read<RecommendationsBloc>().add(
-                                    RecipeDetailsRequested(suggested.id),
-                                  );
-                                  context.pushNamed(
-                                    'recipe-details',
-                                    queryParameters: {'id': suggested.id},
-                                  );
-                                },
-                        );
-                      }),
-                    ],
-
-                    if (state.isSending)
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: AppResponsive.value(context, 8),
-                        ),
-                        child: Row(
-                          children: [
-                            const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.green,
-                              ),
-                            ),
-                            SizedBox(width: AppResponsive.value(context, 8)),
-                            Text(
-                              'Thinking with your nutrition context...',
-                              style: TextStyle(
-                                color: AppColors.mutedGreen,
-                                fontSize: AppResponsive.font(context, 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-
-              // Message composer docked cleanly
-              SafeArea(
-                top: false,
-                child: Container(
-                  padding: EdgeInsets.fromLTRB(
-                    AppResponsive.value(context, 16),
-                    AppResponsive.value(context, 10),
-                    AppResponsive.value(context, 16),
-                    AppResponsive.value(context, 12),
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.cream,
-                    border: Border(
-                      top: BorderSide(
-                        color: const Color(0xFFDCE4D2).withValues(alpha: 0.7),
-                      ),
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: AppResponsive.value(context, 14),
-                          vertical: AppResponsive.value(context, 4),
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(100),
-                          border: Border.all(color: const Color(0xFFDCE4D2)),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _inputController,
-                                textInputAction: TextInputAction.send,
-                                onSubmitted: (_) =>
-                                    _sendPrompt(_inputController.text),
-                                style: TextStyle(
-                                  color: AppColors.darkGreen,
-                                  fontSize: AppResponsive.font(context, 13.5),
-                                ),
-                                decoration: const InputDecoration(
-                                  hintText:
-                                      'Ask about meals, macros or hydration...',
-                                  hintStyle: TextStyle(
-                                    color: AppColors.mutedGreen,
-                                  ),
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: AppResponsive.value(context, 8)),
-                            InkWell(
-                              onTap: state.isSending
-                                  ? null
-                                  : () => _sendPrompt(_inputController.text),
-                              borderRadius: BorderRadius.circular(100),
-                              child: Container(
-                                width: AppResponsive.value(context, 38),
-                                height: AppResponsive.value(context, 38),
-                                decoration: const BoxDecoration(
-                                  color: AppColors.green,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.arrow_upward_rounded,
-                                  color: AppColors.lime,
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: AppResponsive.value(context, 5)),
-                      Text(
-                        'Guidance is informational and respects your saved allergies.',
-                        style: TextStyle(
-                          color: AppColors.mutedGreen,
-                          fontSize: AppResponsive.font(context, 10.5),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+    )?.add(RecipeDetailsRequested(recipe.id));
+    GoRouter.maybeOf(
+      context,
+    )?.pushNamed('recipe-details', queryParameters: {'id': recipe.id});
   }
-}
 
-class _AssistantHeader extends StatelessWidget {
-  const _AssistantHeader({
-    required this.onBack,
-    required this.showClear,
-    required this.onClear,
-  });
-
-  final VoidCallback onBack;
-  final bool showClear;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final topPadding = MediaQuery.paddingOf(context).top;
-    return Container(
-      width: double.infinity,
-      height:
-          topPadding +
-          AppResponsive.value(context, AppResponsive.standardHeaderHeight),
-      decoration: BoxDecoration(
-        color: AppColors.green,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(AppResponsive.value(context, 38)),
-          bottomRight: Radius.circular(AppResponsive.value(context, 38)),
+  /// Logs the suggestion once per message: the id is stable, so a repeated
+  /// save updates the same diary entry.
+  void _addToDiary(AiChatMessage message, Recipe recipe, String slot) {
+    final mealsBloc = _maybeRead<MealsBloc>(context);
+    if (mealsBloc == null) {
+      AppToast.show(
+        context,
+        message: 'The food diary is unavailable right now.',
+        type: AppToastType.warning,
+      );
+      return;
+    }
+    final now = DateTime.now();
+    final meal = LoggedMeal(
+      id: 'chat-suggestion-${message.id}',
+      name: recipe.title,
+      category: slot,
+      timeLabel: DateFormat('h:mm a').format(now),
+      servingLabel: '1 serving · Added from AI suggestion',
+      imageUrl: recipe.imageUrl,
+      nutrition: MealNutrition.fromTotals(
+        calories: recipe.calories,
+        proteinGrams: recipe.proteinGrams,
+        carbsGrams: recipe.carbsGrams,
+        fatGrams: recipe.fatGrams,
+      ),
+      foods: [
+        MealFoodItem(
+          name: recipe.title,
+          amount: '1',
+          unit: 'serving',
+          caloriesPer100g: recipe.calories.toDouble(),
+          proteinPer100g: recipe.proteinGrams.toDouble(),
+          carbsPer100g: recipe.carbsGrams.toDouble(),
+          fatPer100g: recipe.fatGrams.toDouble(),
+          gramsPerServing: 100,
         ),
-      ),
-      padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 16),
-        topPadding + AppResponsive.value(context, 8),
-        AppResponsive.value(context, 16),
-        AppResponsive.value(context, 10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              InkWell(
-                onTap: onBack,
-                borderRadius: BorderRadius.circular(100),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.arrow_back_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                    SizedBox(width: AppResponsive.value(context, 4)),
-                    Text(
-                      'Discover',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: AppResponsive.font(context, 13),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Row(
-                children: [
-                  if (showClear)
-                    TextButton.icon(
-                      onPressed: onClear,
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: AppResponsive.value(context, 8),
-                          vertical: AppResponsive.value(context, 2),
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      icon: const Icon(
-                        Icons.refresh_rounded,
-                        size: 16,
-                        color: AppColors.lime,
-                      ),
-                      label: Text(
-                        'New chat',
-                        style: TextStyle(
-                          color: AppColors.lime,
-                          fontSize: AppResponsive.font(context, 12),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    )
-                  else
-                    Text(
-                      'NutriVision',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.9),
-                        fontSize: AppResponsive.font(context, 13),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 6)),
-          Center(
-            child: Text(
-              'AI Nutrition Assistant',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: AppResponsive.font(context, 20),
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 2)),
-          Center(
-            child: Text(
-              'Tailored meal suggestions & live macro answers.',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.softGreen,
-                fontSize: AppResponsive.font(context, 12),
-              ),
-            ),
-          ),
-        ],
-      ),
+      ],
+      loggedAt: now,
+      recipeId: recipe.id,
     );
+    setState(() {
+      _savingMessageId = message.id;
+      _mealsStateAtSaveStart = mealsBloc.state;
+    });
+    mealsBloc.add(MealSaveRequested(meal));
   }
-}
 
-class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({
-    required this.message,
-    this.suggestedRecipe,
-    this.onViewRecipe,
-  });
+  bool _listenForSave(MealsState previous, MealsState current) =>
+      _savingMessageId != null && !identical(current, _mealsStateAtSaveStart);
 
-  final AiChatMessage message;
-  final Recipe? suggestedRecipe;
-  final VoidCallback? onViewRecipe;
-
-  @override
-  Widget build(BuildContext context) {
-    final isUser = message.sender == AiChatSender.user;
-    if (isUser) {
-      return Padding(
-        padding: EdgeInsets.only(bottom: AppResponsive.value(context, 12)),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Flexible(
-              child: Container(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-                ),
-                padding: EdgeInsets.all(AppResponsive.value(context, 14)),
-                decoration: const BoxDecoration(
-                  color: AppColors.green,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(18),
-                    topRight: Radius.circular(18),
-                    bottomLeft: Radius.circular(18),
-                    bottomRight: Radius.circular(4),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      message.text,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: AppResponsive.font(context, 13.5),
-                        height: 1.4,
-                      ),
-                    ),
-                    SizedBox(height: AppResponsive.value(context, 4)),
-                    Text(
-                      DateFormat('h:mm a').format(message.timestamp),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.7),
-                        fontSize: AppResponsive.font(context, 10),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+  void _onMealsChanged(BuildContext context, MealsState state) {
+    final messageId = _savingMessageId;
+    final start = _mealsStateAtSaveStart;
+    if (messageId == null || start == null) return;
+    final saved =
+        state.saveCounter > start.saveCounter &&
+        state.lastSavedMeal?.id == 'chat-suggestion-$messageId';
+    if (saved) {
+      setState(() => _savingMessageId = _mealsStateAtSaveStart = null);
+      showMealSavedConfirmation(context, savedMeal: state.lastSavedMeal!);
+    } else if (state.status == MealsStatus.failure) {
+      setState(() => _savingMessageId = _mealsStateAtSaveStart = null);
+      AppToast.show(
+        context,
+        message: 'Couldn’t add the suggestion to your diary. Try again.',
+        type: AppToastType.error,
       );
     }
+  }
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: AppResponsive.value(context, 16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.chat_bubble_outline_rounded,
-                size: 14,
-                color: AppColors.green,
-              ),
-              SizedBox(width: AppResponsive.value(context, 5)),
-              Text(
-                'NUTRIVISION AI',
-                style: TextStyle(
-                  color: AppColors.green,
-                  fontSize: AppResponsive.font(context, 10.5),
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.6,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 6)),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(AppResponsive.value(context, 14)),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(4),
-                topRight: Radius.circular(18),
-                bottomLeft: Radius.circular(18),
-                bottomRight: Radius.circular(18),
-              ),
-              border: Border.all(color: const Color(0xFFDCE4D2)),
+  @override
+  Widget build(BuildContext context) {
+    final profile = _maybeRead<OnboardingBloc>(
+      context,
+      listen: true,
+    )?.state.profile;
+    final recipes =
+        _maybeRead<RecommendationsBloc>(context, listen: true)?.state.recipes ??
+        const <Recipe>[];
+
+    Widget screen = BlocConsumer<AiAssistantBloc, AiAssistantState>(
+      listenWhen: (previous, current) =>
+          current.messages.length != previous.messages.length ||
+          current.isSending != previous.isSending,
+      listener: (context, state) {
+        _scrollToEnd();
+        final error = state.errorMessage;
+        // Load failures show inline; a failed reply gets a toast.
+        if (error != null && state.status != AiAssistantStatus.failure) {
+          AppToast.show(context, message: error, type: AppToastType.error);
+        }
+      },
+      builder: (context, state) => AppOverlayScaffold(
+        header: MealFlowHeader(
+          title: 'Let’s talk dinner.',
+          subtitle: 'AI assistant · Ideas that fit your day',
+          bodyHeight: AiConversationScreen.headerHeight,
+          trailingLabel: 'NutriVision AI',
+          onBack: _goBack,
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: _buildConversation(context, state, profile, recipes),
             ),
-            child: Text(
-              message.text,
-              style: TextStyle(
-                color: AppColors.darkGreen,
-                fontSize: AppResponsive.font(context, 13.5),
-                height: 1.45,
-              ),
+            _buildComposer(context, state),
+          ],
+        ),
+      ),
+    );
+
+    if (_maybeRead<MealsBloc>(context) != null) {
+      screen = BlocListener<MealsBloc, MealsState>(
+        listenWhen: _listenForSave,
+        listener: _onMealsChanged,
+        child: screen,
+      );
+    }
+    return screen;
+  }
+
+  Widget _buildConversation(
+    BuildContext context,
+    AiAssistantState state,
+    OnboardingProfile? profile,
+    List<Recipe> recipes,
+  ) {
+    double v(double base) => AppResponsive.value(context, base);
+    final messages = state.messages;
+    final loading =
+        messages.isEmpty &&
+        (state.status == AiAssistantStatus.initial ||
+            state.status == AiAssistantStatus.loading);
+    final failed =
+        messages.isEmpty && state.status == AiAssistantStatus.failure;
+    final lastSuggestionIndex = messages.lastIndexWhere(
+      (m) => m.sender == AiChatSender.assistant && m.suggestedRecipeId != null,
+    );
+    final gap = SizedBox(height: v(20));
+
+    return ListView(
+      controller: _scrollController,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(
+        v(20),
+        AppOverlayScaffold.contentTop(
+              context,
+              AiConversationScreen.headerHeight,
+            ) +
+            v(20),
+        v(20),
+        v(16),
+      ),
+      children: [
+        AiAssistantBubble(
+          text:
+              'Hi! I’m your NutriVision AI. I can suggest meals, track '
+              'nutrients, and help you hit your goals — guided by your saved '
+              'preferences and allergies.',
+          footer: AiProfileChip(label: _profileLabel(profile)),
+        ),
+        gap,
+        AiPromptSuggestions(
+          prompts: AiConversationScreen.starterPrompts,
+          onSelected: state.isSending || failed ? null : _send,
+        ),
+        gap,
+        if (loading)
+          Padding(
+            padding: EdgeInsets.all(v(24)),
+            child: const Center(
+              child: CircularProgressIndicator(color: AppColors.green),
             ),
+          )
+        else if (failed)
+          AiStatusMessage(
+            title: 'Couldn’t load your conversation',
+            actionLabel: 'Try again',
+            onAction: () => _bloc.add(const AiAssistantStarted()),
+          )
+        else if (messages.isNotEmpty) ...[
+          AiConversationMeta(
+            '${_dayLabel(messages.first.timestamp)} · '
+            'Based on your latest food log',
           ),
-          if (suggestedRecipe != null) ...[
-            SizedBox(height: AppResponsive.value(context, 8)),
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.all(AppResponsive.value(context, 14)),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEDF0E1),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white, width: 1.5),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.network(
-                          suggestedRecipe!.imageUrl,
-                          width: AppResponsive.value(context, 66),
-                          height: AppResponsive.value(context, 66),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Container(
-                            width: AppResponsive.value(context, 66),
-                            height: AppResponsive.value(context, 66),
-                            color: AppColors.softGreen,
-                            child: const Icon(
-                              Icons.restaurant_rounded,
-                              color: AppColors.green,
-                            ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: AppResponsive.value(context, 12)),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Suggested recipe',
-                              style: TextStyle(
-                                color: AppColors.green,
-                                fontSize: AppResponsive.font(context, 11),
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            SizedBox(height: AppResponsive.value(context, 2)),
-                            Text(
-                              suggestedRecipe!.title,
-                              style: TextStyle(
-                                color: AppColors.darkGreen,
-                                fontSize: AppResponsive.font(context, 15),
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            SizedBox(height: AppResponsive.value(context, 4)),
-                            Text(
-                              '${suggestedRecipe!.calories} kcal · P ${suggestedRecipe!.protein} · C ${suggestedRecipe!.carbs} · F ${suggestedRecipe!.fat}',
-                              style: TextStyle(
-                                color: AppColors.mutedGreen,
-                                fontSize: AppResponsive.font(context, 11.5),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 10)),
-                  Text(
-                    suggestedRecipe!.description,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.darkGreen.withValues(alpha: 0.8),
-                      fontSize: AppResponsive.font(context, 12),
-                      height: 1.35,
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 10)),
-                  SizedBox(
-                    width: double.infinity,
-                    height: AppResponsive.value(context, 42),
-                    child: OutlinedButton.icon(
-                      onPressed: onViewRecipe,
-                      icon: const Icon(Icons.arrow_outward_rounded, size: 16),
-                      label: Text(
-                        'View recipe',
-                        style: TextStyle(
-                          fontSize: AppResponsive.font(context, 13),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppColors.green,
-                        side: const BorderSide(color: AppColors.green),
-                        shape: const StadiumBorder(),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+          gap,
+          for (var i = 0; i < messages.length; i++) ...[
+            if (i > 0) gap,
+            ..._buildMessage(
+              messages[i],
+              recipes,
+              question: _questionBefore(messages, i),
+              canRefresh: i == lastSuggestionIndex && !state.isSending,
             ),
           ],
         ],
+        if (state.isSending) ...[gap, const AiReplyPendingBubble()],
+        if (messages.isNotEmpty && !state.isSending) ...[
+          SizedBox(height: v(8)),
+          Center(
+            child: TextButton.icon(
+              onPressed: () => _bloc.add(const AiHistoryCleared()),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.darkGreen,
+                minimumSize: Size(0, v(44)),
+              ),
+              icon: Icon(Icons.refresh_rounded, size: v(18)),
+              label: Text(
+                'Start a new chat',
+                style: TextStyle(
+                  fontSize: AppResponsive.font(context, 14),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _buildMessage(
+    AiChatMessage message,
+    List<Recipe> recipes, {
+    required String question,
+    required bool canRefresh,
+  }) {
+    if (message.sender == AiChatSender.user) {
+      return [AiUserBubble(text: message.text)];
+    }
+    Recipe? recipe;
+    for (final r in recipes) {
+      if (r.id == message.suggestedRecipeId) recipe = r;
+    }
+    if (recipe == null) return [AiAssistantBubble(text: message.text)];
+
+    final slot = _slotFor(recipe, question: question);
+    final slotName = slot.toLowerCase();
+    final found = recipe;
+    return [
+      AiAssistantBubble(
+        text: message.text,
+        note:
+            'This idea uses your saved preferences and allergy settings. '
+            'Review ingredient labels before planning.',
+      ),
+      SizedBox(height: AppResponsive.value(context, 20)),
+      DiaryAiSuggestionCard(
+        title: found.title,
+        description: found.description,
+        tag: 'For $slotName',
+        imageUrl: found.imageUrl,
+        calories: found.calories,
+        proteinGrams: found.proteinGrams,
+        carbsGrams: found.carbsGrams,
+        fatGrams: found.fatGrams,
+        onTap: () => _openRecipe(found),
+        onAddToDiary: _savingMessageId == message.id
+            ? null
+            : () => _addToDiary(message, found, slot),
+        onRefresh: canRefresh
+            ? () => _send('Could you suggest another $slotName?')
+            : null,
+        refreshLabel: 'Suggest another $slotName',
+      ),
+    ];
+  }
+
+  Widget _buildComposer(BuildContext context, AiAssistantState state) {
+    double v(double base) => AppResponsive.value(context, base);
+    final failed =
+        state.messages.isEmpty && state.status == AiAssistantStatus.failure;
+    return ColoredBox(
+      color: AppColors.cream,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(v(20), v(8), v(20), v(12)),
+          child: AiComposer(
+            controller: _inputController,
+            onSend: state.isSending || failed ? null : _send,
+          ),
+        ),
       ),
     );
   }

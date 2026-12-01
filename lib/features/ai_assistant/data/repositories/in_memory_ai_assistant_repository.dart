@@ -185,7 +185,24 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
         }
         return false;
       }).toList();
-      final pick = matching.isNotEmpty ? matching.first : safeRecipes.first;
+      // "Another"/"different" asks for a recipe not suggested before; the
+      // list starts over once every option has been suggested.
+      final wantsAnother =
+          lower.contains('another') || lower.contains('different');
+      final suggested = _messages
+          .map((m) => m.suggestedRecipeId)
+          .whereType<String>()
+          .toSet();
+      final pool = matching.isNotEmpty ? matching : safeRecipes;
+      final fresh = wantsAnother
+          ? pool.where((r) => !suggested.contains(r.id)).toList()
+          : pool;
+      final pick = fresh.isNotEmpty
+          ? fresh.first
+          : (pool.firstWhere(
+              (r) => r.id != _lastSuggestedId,
+              orElse: () => pool.first,
+            ));
       suggestedId = pick.id;
       final allergyNote = profile.activeAllergies.isEmpty
           ? ''
@@ -208,6 +225,14 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
     await _persist();
     _emitMessages();
     return assistantMessage;
+  }
+
+  String? get _lastSuggestedId {
+    for (final message in _messages.reversed) {
+      final id = message.suggestedRecipeId;
+      if (id != null) return id;
+    }
+    return null;
   }
 
   @override
