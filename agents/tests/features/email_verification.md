@@ -55,3 +55,6 @@ management, cases 6–7).
    verified." and the card disappears; it stays hidden after a restart.
 4. Tap "I've verified" before opening the link: "Not verified yet…".
 5. A Google account never shows the card.
+
+Result: all five checks passed on real devices, as reported by the owner on
+2026-12-01.

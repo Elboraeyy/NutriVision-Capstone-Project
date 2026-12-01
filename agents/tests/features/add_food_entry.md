@@ -24,6 +24,10 @@ screen is open", and `test/features/favorite_foods_live_test.dart`
 (repository announcements and `FoodCatalogBloc`; against a repository that
 never announces, the four live cases fail).
 
+Manual check (two devices, same account): a star added on one device shows
+on the other while Add Food is open. Passed, as reported by the owner on
+2026-12-01.
+
 Modes: superseded on 2026-11-30. The screen has one mode (Home "+", Diary
 meal slots): "Home" / "Your food entry"; "Edit entry" starts a manual draft
 and opens Make it your meal (see the update below). The former **draft** mode
