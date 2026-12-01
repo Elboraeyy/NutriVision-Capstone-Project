@@ -118,8 +118,9 @@ Every feature except `splash` and `welcome` has data, domain, and
 presentation layers. Per-user data is stored in Firestore under
 `users/{uid}` (see [`docs/user-data-architecture.md`](docs/user-data-architecture.md)),
 the recipe catalog is read from Supabase, and the AI assistant chat stays on
-the device. `nutrition` has no state manager of its own; its repository is
-used by the `meals` feature. `splash` and `welcome` remain
+the device. `nutrition`'s `FoodCatalogBloc` (food search and favorite
+foods) serves the `meals` food finder, and `MealsBloc` also uses its
+repository. `splash` and `welcome` remain
 presentation-only until they gain business behavior; adding empty domain
 layers to static screens would create noise rather than improve the
 architecture.

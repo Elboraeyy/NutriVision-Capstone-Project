@@ -96,8 +96,9 @@ chicken", "Protein · 165 kcal") replace the Figma sample rows; the portion
 card and "Create custom food" are extra; the CTA label differs as decided.
 At 1.3 text scale the Amount field is a few px taller than the Unit dropdown.
 
-**Deferred (not changed):** the screen reads `NutritionRepository` directly
-(deferred violation #1).
+**Repaired on 2026-12-01:** the screen reads foods and favorites through
+`FoodCatalogBloc` instead of `NutritionRepository` (was deferred violation
+#1); the layout is unchanged.
 
 Renders: `build/visual_review/meals/add-manually/after/` (320×568, 390×844,
 430×932 at text scale 1.0 and 1.3, top and end, plus 390×1300 log and draft).

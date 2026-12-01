@@ -482,6 +482,7 @@ class InMemoryNutritionRepository implements NutritionRepository {
           : remote.add(scope, foodId);
       unawaited(write.catchError((Object _) {}));
     }
+    _announceFavoritesChanged();
     return Set<String>.unmodifiable(updated);
   }
 
@@ -510,8 +511,17 @@ class InMemoryNutritionRepository implements NutritionRepository {
         .listen(
           (ids) {
             if (_favoritesScope != scope) return;
+            final changed =
+                ids.length != _remoteFavorites.length ||
+                !_remoteFavorites.containsAll(ids);
             _remoteFavorites = {...ids};
-            if (!first.isCompleted) first.complete();
+            if (!first.isCompleted) {
+              first.complete();
+            } else if (changed) {
+              // Another device's change (this device's own toggle was
+              // already announced and comes back unchanged).
+              _announceFavoritesChanged();
+            }
           },
           // A rejected listen (for example rules not deployed) keeps the
           // current set; loading still completes.
@@ -525,8 +535,19 @@ class InMemoryNutritionRepository implements NutritionRepository {
     );
   }
 
+  final StreamController<void> _favoritesChanged =
+      StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get favoriteFoodsChanges => _favoritesChanged.stream;
+
+  void _announceFavoritesChanged() {
+    if (!_favoritesChanged.isClosed) _favoritesChanged.add(null);
+  }
+
   void dispose() {
     _favoritesSub?.cancel();
+    _favoritesChanged.close();
   }
 
   // --- Device-local favorites (no remote source) ---------------------------
@@ -556,6 +577,7 @@ class InMemoryNutritionRepository implements NutritionRepository {
     }
     _memoryFavoritesByScope[key] = current;
     await _store?.setString(key, jsonEncode(current.toList(growable: false)));
+    _announceFavoritesChanged();
     return Set<String>.unmodifiable(current);
   }
 }

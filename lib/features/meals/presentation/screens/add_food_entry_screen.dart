@@ -9,12 +9,8 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
-// Deferred violation #1 (agents/skills/architecture-audit-refactor.md): this
-// screen reads NutritionRepository directly. Kept until the owner approves a
-// repair; do not copy this pattern.
-import '../../../nutrition/data/repositories/in_memory_nutrition_repository.dart';
 import '../../../nutrition/domain/entities/food_nutrition_item.dart';
-import '../../../nutrition/domain/repositories/nutrition_repository.dart';
+import '../../../nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
@@ -60,9 +56,9 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   final TextEditingController _amountCtrl = TextEditingController(text: '120');
 
-  late NutritionRepository _nutritionRepo;
-  List<FoodNutritionItem> _foods = const [];
-  Set<String> _favoriteIds = const {};
+  /// Foods created with "Create custom food", shown before the results
+  /// until the next search.
+  List<FoodNutritionItem> _customFoods = const [];
   FoodNutritionItem? _selectedFood;
   bool _showFavoritesOnly = false;
   late String _selectedCategory;
@@ -88,17 +84,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     _selectedCategory = _occasions.contains(widget.initialCategory)
         ? widget.initialCategory!
         : MealDraft.inferCategoryForTime(_selectedDateTime);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    try {
-      _nutritionRepo = context.read<NutritionRepository>();
-    } catch (_) {
-      _nutritionRepo = InMemoryNutritionRepository();
-    }
-    _loadFoods();
+    context.read<FoodCatalogBloc>().add(const FoodCatalogStarted());
   }
 
   @override
@@ -116,17 +102,17 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     }
   }
 
-  Future<void> _loadFoods([String query = '']) async {
-    final results = await _nutritionRepo.searchFoods(query);
-    final favs = await _nutritionRepo.getFavoriteFoodIds();
-    if (!mounted) return;
-    setState(() {
-      _foods = results;
-      _favoriteIds = favs;
-      if (_selectedFood == null && results.isNotEmpty) {
-        _selectFood(results.first);
-      }
-    });
+  void _search([String query = '']) {
+    if (_customFoods.isNotEmpty) setState(() => _customFoods = const []);
+    context.read<FoodCatalogBloc>().add(FoodCatalogSearched(query));
+  }
+
+  /// The first result is selected once results arrive, until the user picks
+  /// a food.
+  void _onCatalogChanged(BuildContext context, FoodCatalogState state) {
+    if (_selectedFood == null && state.foods.isNotEmpty) {
+      setState(() => _selectFood(state.foods.first));
+    }
   }
 
   void _selectFood(FoodNutritionItem item) {
@@ -137,10 +123,16 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     _selectedUnit = _units.contains(item.defaultUnit) ? item.defaultUnit : 'g';
   }
 
+  /// Stars or unstars [foodId] and completes with the updated favorites (the
+  /// full results screen shows them too).
   Future<Set<String>> _toggleFavorite(String foodId) async {
-    final updated = await _nutritionRepo.toggleFavoriteFood(foodId);
-    if (mounted) setState(() => _favoriteIds = updated);
-    return updated;
+    final bloc = context.read<FoodCatalogBloc>();
+    final wasFavorite = bloc.state.favoriteIds.contains(foodId);
+    bloc.add(FoodFavoriteToggled(foodId));
+    final updated = await bloc.stream
+        .firstWhere((s) => s.favoriteIds.contains(foodId) != wasFavorite)
+        .timeout(const Duration(seconds: 5), onTimeout: () => bloc.state);
+    return updated.favoriteIds;
   }
 
   /// Opens every result on its own screen; a food picked there becomes the
@@ -152,7 +144,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
       'food-search-results',
       extra: FoodSearchResultsArgs(
         results: List.unmodifiable(results),
-        favoriteIds: _favoriteIds,
+        favoriteIds: context.read<FoodCatalogBloc>().state.favoriteIds,
         onToggleFavorite: _toggleFavorite,
         query: _searchCtrl.text,
         selectedId: _selectedFood?.id,
@@ -330,7 +322,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
                   );
                   setState(() {
                     _selectFood(custom);
-                    _foods = [custom, ..._foods];
+                    _customFoods = [custom, ..._customFoods];
                   });
                   Navigator.of(dialogCtx).pop();
                 },
@@ -408,15 +400,19 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
-      child: AppOverlayScaffold(
-        header: AppFlowHeader(
-          title: 'Your food entry',
-          subtitle: 'Add or edit food · Not saved yet',
-          backLabel: 'Home',
-          bodyHeight: AddFoodEntryScreen.headerHeight,
-          onBack: _leave,
+      child: BlocConsumer<FoodCatalogBloc, FoodCatalogState>(
+        listenWhen: (previous, current) => previous.foods != current.foods,
+        listener: _onCatalogChanged,
+        builder: (context, catalog) => AppOverlayScaffold(
+          header: AppFlowHeader(
+            title: 'Your food entry',
+            subtitle: 'Add or edit food · Not saved yet',
+            backLabel: 'Home',
+            bodyHeight: AddFoodEntryScreen.headerHeight,
+            onBack: _leave,
+          ),
+          body: _buildBody(context, catalog),
         ),
-        body: _buildBody(context),
       ),
     );
   }
@@ -427,6 +423,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     BuildContext context,
     List<FoodNutritionItem> displayed,
     FoodNutritionItem? selected,
+    Set<String> favoriteIds,
   ) {
     double v(double base) => AppResponsive.value(context, base);
     final customFood = AddFoodCustomFoodButton(
@@ -467,7 +464,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
         AddFoodResultRow(
           item: visible[i],
           selected: selected?.id == visible[i].id,
-          favorite: _favoriteIds.contains(visible[i].id),
+          favorite: favoriteIds.contains(visible[i].id),
           onSelect: () => setState(() => _selectFood(visible[i])),
           onToggleFavorite: () => _toggleFavorite(visible[i].id),
         ),
@@ -491,12 +488,14 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     ];
   }
 
-  Widget _buildBody(BuildContext context) {
+  Widget _buildBody(BuildContext context, FoodCatalogState catalog) {
     double v(double base) => AppResponsive.value(context, base);
     final userAllergies = _userAllergies(context);
+    final favoriteIds = catalog.favoriteIds;
+    final foods = [..._customFoods, ...catalog.foods];
     final displayed = _showFavoritesOnly
-        ? _foods.where((f) => _favoriteIds.contains(f.id)).toList()
-        : _foods;
+        ? foods.where((f) => favoriteIds.contains(f.id)).toList()
+        : foods;
     final selected = _selectedFood;
     final matchedAllergens = selected == null
         ? const <String>[]
@@ -526,10 +525,10 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
           SizedBox(height: v(10)),
           AddFoodSearchField(
             controller: _searchCtrl,
-            onChanged: _loadFoods,
+            onChanged: _search,
             onClear: () {
               _searchCtrl.clear();
-              _loadFoods('');
+              _search();
             },
           ),
           SizedBox(height: v(13)),
@@ -545,7 +544,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
                 : 'Food database · Estimates per 100 g',
           ),
           SizedBox(height: v(12)),
-          ..._buildResults(context, displayed, selected),
+          ..._buildResults(context, displayed, selected, favoriteIds),
           if (selected != null) ...[
             SizedBox(height: v(12)),
             AddFoodPortionCard(

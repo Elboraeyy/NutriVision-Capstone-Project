@@ -45,6 +45,10 @@ import '../features/meals/presentation/bloc/meals_bloc.dart';
 import '../features/nutrition/data/datasources/favorite_foods_remote_data_source.dart';
 import '../features/nutrition/data/repositories/in_memory_nutrition_repository.dart';
 import '../features/nutrition/domain/repositories/nutrition_repository.dart';
+import '../features/nutrition/domain/usecases/get_favorite_foods.dart';
+import '../features/nutrition/domain/usecases/search_foods.dart';
+import '../features/nutrition/domain/usecases/toggle_favorite_food.dart';
+import '../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../features/onboarding/data/datasources/onboarding_remote_data_source.dart';
 import '../features/onboarding/data/repositories/in_memory_onboarding_repository.dart';
 import '../features/onboarding/domain/repositories/onboarding_repository.dart';
@@ -332,6 +336,17 @@ class NutriVisionApp extends StatelessWidget {
                 nutritionRepository: context.read<NutritionRepository>(),
                 onboardingRepository: context.read<OnboardingRepository>(),
               )..add(const MealsStarted());
+            },
+          ),
+          BlocProvider(
+            create: (context) {
+              final repository = context.read<NutritionRepository>();
+              return FoodCatalogBloc(
+                searchFoods: SearchFoods(repository),
+                getFavoriteFoods: GetFavoriteFoods(repository),
+                toggleFavoriteFood: ToggleFavoriteFood(repository),
+                repository: repository,
+              );
             },
           ),
           BlocProvider(

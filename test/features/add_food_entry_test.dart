@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
+import 'package:nutrivision_capstone_project/features/auth/data/repositories/in_memory_auth_repository.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/repositories/in_memory_meals_repository.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/logged_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/delete_meal.dart';
@@ -14,6 +15,12 @@ import 'package:nutrivision_capstone_project/features/meals/presentation/screens
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/food_search_results_screen.dart';
 import 'package:nutrivision_capstone_project/features/nutrition/data/repositories/in_memory_nutrition_repository.dart';
 import 'package:nutrivision_capstone_project/features/nutrition/domain/repositories/nutrition_repository.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/get_favorite_foods.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/search_foods.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/toggle_favorite_food.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/presentation/bloc/food_catalog_bloc.dart';
+
+import 'fakes/favorite_foods_remote_fake.dart';
 
 // Add Manually ("Your food entry", route `food-entry`). Plan:
 // agents/tests/features/add_food_entry.md.
@@ -81,8 +88,17 @@ Future<MealsBloc> _openFoodEntry(
   WidgetTester tester,
   _FlakyMealsRepository repository, {
   String query = 'Grilled',
+  NutritionRepository? nutrition,
 }) async {
   _setPhoneViewport(tester);
+  final nutritionRepository = nutrition ?? InMemoryNutritionRepository();
+  final catalog = FoodCatalogBloc(
+    searchFoods: SearchFoods(nutritionRepository),
+    getFavoriteFoods: GetFavoriteFoods(nutritionRepository),
+    toggleFavoriteFood: ToggleFavoriteFood(nutritionRepository),
+    repository: nutritionRepository,
+  );
+  addTearDown(catalog.close);
   final bloc = MealsBloc(
     getRecentMeals: GetRecentMeals(repository),
     saveMeal: SaveMeal(repository),
@@ -130,16 +146,12 @@ Future<MealsBloc> _openFoodEntry(
   );
   addTearDown(router.dispose);
   await tester.pumpWidget(
-    MultiRepositoryProvider(
+    MultiBlocProvider(
       providers: [
-        RepositoryProvider<NutritionRepository>(
-          create: (_) => InMemoryNutritionRepository(),
-        ),
+        BlocProvider.value(value: bloc),
+        BlocProvider.value(value: catalog),
       ],
-      child: BlocProvider.value(
-        value: bloc,
-        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
-      ),
+      child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
     ),
   );
   await _flushUi(tester);
@@ -443,5 +455,30 @@ void main() {
         });
       }
     }
+  });
+
+  testWidgets('a star added on another device shows while the screen is open', (
+    tester,
+  ) async {
+    final auth = InMemoryAuthRepository();
+    await tester.runAsync(
+      () => auth.signIn(email: 'a@test.com', password: 'Password1'),
+    );
+    final remote = FakeFavoriteFoodsRemote();
+    final nutrition = InMemoryNutritionRepository(
+      authRepository: auth,
+      favoriteFoodsRemote: remote,
+    );
+    addTearDown(nutrition.dispose);
+    await _openFoodEntry(tester, _FlakyMealsRepository(), nutrition: nutrition);
+    expect(find.byTooltip('Add Grilled chicken to favorites'), findsOneWidget);
+
+    remote.otherDevice('a@test.com', {'grilled-chicken'});
+    await _flushUi(tester);
+
+    expect(
+      find.byTooltip('Remove Grilled chicken from favorites'),
+      findsOneWidget,
+    );
   });
 }
