@@ -1,0 +1,66 @@
+# Progress Tab Test Plan
+
+## Scope
+
+Presentation alignment of `ProgressScreen` (route `progress`) with Figma
+frame `206:6306` "Progress" (see
+`docs/figma/progress/progress/design-notes.md`). `ProgressBloc`, domain,
+data, routes and dependencies are unchanged; Insights (#28) still uses
+`ProgressHeader` and its own widgets unchanged.
+
+Changes:
+
+- `progress_widgets.dart`: new `ProgressTabHeader` (green backdrop,
+  "NutriVision", profile avatar, "Your progress.", subtitle with the user's
+  first name), `TodayNutritionCard` (four full-width rows: label, "… logged",
+  dark green bar on the light track, "0 …" / "Target …"), `WeeklyProgressCard`
+  (date range, day-of-month header, six earlier days with a dash for no data
+  or a mini bar, today's value and bar, legend), `InsightsLinkRow`. The old
+  `DailyIntakeFloatingCard`, `_CompactNutrientTile`, `WeeklyNutritionCard`,
+  `_WeeklyNutrientRow` and `InsightsLinkCard` (only used here, with
+  hard-coded colours) were replaced.
+- `progress_screen.dart` rewritten.
+
+Decisions (2026-11-29):
+
+- The header and both cards scroll together (a green strip stays behind the
+  status bar). The Figma card is ~340 high; as a fixed floating card it would
+  leave almost no room on small phones.
+- Copy follows Figma ("Today’s nutrition", "Daily", "From logged food", the
+  disclaimer and legend) in the presentation layer; the repository strings,
+  shared with Insights, are unchanged. The date line says "No meals logged
+  yet" when nothing is logged today; the legend drops "Only today is
+  available…" once earlier days have data.
+- Week dates are derived from today (the snapshot holds the last seven days
+  ending today); the range reads "Oct 8–14" (or "Oct 30–Nov 5").
+- Progress always shows the `today` range: if the shared bloc holds another
+  range (left by Insights), it asks for today again, but never while Insights
+  is on top.
+- The failure toast was removed; a failed load shows "Couldn’t load your
+  progress" with "Try again" inline.
+
+## Verification Cases
+
+1. Header (name, avatar, title, subtitle), Today's nutrition with "Daily",
+   the date line, four rows with logged values, targets and semantics,
+   disclaimer; This week with range, "Day in <Month>", "<day> · Today", four
+   rows, today's value, and the "only today" legend; the insights link.
+2. Earlier logged days are announced and change the legend.
+3. No meals today: "No meals logged yet", "0 kcal logged", today "no data".
+4. The avatar opens Profile; "Explore nutrition insights" opens Insights.
+5. A non-today range in the bloc switches back to today.
+6. A failed load shows "Try again" (no exception text), which recovers.
+7. No overflow at 320×568, 390×844, 430×932 and text scale 1.0 / 1.3 while
+   scrolling to the end.
+8. Accessibility: header semantics; each today row and weekly row reads as
+   one label (value, target, percent / logged days); dashes are explained
+   by the legend.
+
+## Executable Proof
+
+- [`test/features/progress_screen_test.dart`](../../../test/features/progress_screen_test.dart)
+  covers cases 1–7.
+- [`test/features/progress_test.dart`](../../../test/features/progress_test.dart)
+  covers the repository, bloc and Insights.
+- Visual comparison: local renders in
+  `build/visual_review/progress/progress/after/`.

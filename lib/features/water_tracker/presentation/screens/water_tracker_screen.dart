@@ -4,267 +4,146 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
+import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../bloc/water_bloc.dart';
 import '../widgets/custom_water_input_section.dart';
 import '../widgets/quick_add_water_section.dart';
 import '../widgets/water_progress_card.dart';
+import '../widgets/water_tracker_header.dart';
 
+/// Thin route screen for logging daily water intake.
 class WaterTrackerScreen extends StatelessWidget {
   const WaterTrackerScreen({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: AppSystemUi.greenHeader,
-      child: BlocConsumer<WaterBloc, WaterState>(
-        listener: (context, state) {
-          if (state.status == WaterStatus.failure && state.message != null) {
-            AppToast.show(
-              context,
-              message: state.message!,
-              type: AppToastType.error,
-            );
-          }
-        },
-        builder: (context, state) {
-          final overlap = AppResponsive.value(context, 24);
-
-          return Scaffold(
-            backgroundColor: AppColors.cream,
-            extendBody: true,
-            body: Stack(
-              children: [
-                Positioned.fill(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _WaterTrackerHeader(
-                          onBack: () {
-                            if (Navigator.of(context).canPop()) {
-                              context.pop();
-                            } else {
-                              context.goNamed('home');
-                            }
-                          },
-                        ),
-                        Transform.translate(
-                          offset: Offset(0, -overlap),
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              AppResponsive.value(context, 20),
-                              0,
-                              AppResponsive.value(context, 20),
-                              AppResponsive.value(context, 100),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                WaterProgressCard(water: state.water),
-                                SizedBox(
-                                  height: AppResponsive.value(context, 20),
-                                ),
-                                QuickAddWaterSection(
-                                  selectedAmountMl: state.selectedQuickAddMl,
-                                  onAddWater: (amount) {
-                                    context.read<WaterBloc>().add(
-                                      WaterAdded(amount),
-                                    );
-                                    AppToast.show(
-                                      context,
-                                      message: 'Added $amount ml water',
-                                      type: AppToastType.success,
-                                    );
-                                  },
-                                ),
-                                SizedBox(
-                                  height: AppResponsive.value(context, 20),
-                                ),
-                                CustomWaterInputSection(
-                                  onAddWater: (amount) {
-                                    context.read<WaterBloc>().add(
-                                      WaterAdded(amount),
-                                    );
-                                    AppToast.show(
-                                      context,
-                                      message: 'Added $amount ml water',
-                                      type: AppToastType.success,
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: AppResponsive.value(context, 14),
-                  right: AppResponsive.value(context, 14),
-                  bottom: AppFloatingNavigationBar.bottomOffset(context),
-                  child: AppFloatingNavigationBar(
-                    selectedIndex: 0,
-                    onSelected: (index) {
-                      switch (index) {
-                        case 0:
-                          if (Navigator.of(context).canPop()) {
-                            context.pop();
-                          } else {
-                            context.goNamed('home');
-                          }
-                        case 1:
-                          context.go('/meal-plan');
-                          break;
-                        case 2:
-                          context.go('/discover');
-                          break;
-                        case 3:
-                          context.go('/progress');
-                          break;
-                        case 4:
-                          context.go('/profile');
-                          break;
-                      }
-                    },
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
+  void _goBack(BuildContext context) {
+    if (Navigator.of(context).canPop()) {
+      context.pop();
+    } else {
+      context.goNamed('home');
+    }
   }
-}
 
-class _WaterTrackerHeader extends StatelessWidget {
-  const _WaterTrackerHeader({required this.onBack});
-
-  final VoidCallback onBack;
+  void _onNavigationSelected(BuildContext context, int index) {
+    switch (index) {
+      case 0:
+        _goBack(context);
+      case 1:
+        context.go('/meal-plan');
+      case 2:
+        context.go('/discover');
+      case 3:
+        context.go('/progress');
+      case 4:
+        context.go('/profile');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final topInset = MediaQuery.paddingOf(context).top;
-    final formattedDate = DateFormat('EEEE, MMM d').format(DateTime.now());
+    final dateLabel = DateFormat('EEEE, MMM d').format(DateTime.now());
 
-    return Container(
-      width: double.infinity,
-      height:
-          topInset +
-          AppResponsive.value(context, AppResponsive.standardHeaderHeight),
-      padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 18),
-        topInset + AppResponsive.value(context, 8),
-        AppResponsive.value(context, 18),
-        AppResponsive.value(context, 12),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.green,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(AppResponsive.value(context, 38)),
-          bottomRight: Radius.circular(AppResponsive.value(context, 38)),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: onBack,
-                  borderRadius: BorderRadius.circular(100),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppResponsive.value(context, 6),
-                      vertical: AppResponsive.value(context, 4),
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppSystemUi.greenHeader,
+        child: BlocConsumer<WaterBloc, WaterState>(
+          listenWhen: (previous, current) =>
+              previous.status != current.status ||
+              previous.message != current.message,
+          listener: (context, state) {
+            if (state.status == WaterStatus.failure && state.message != null) {
+              AppToast.show(
+                context,
+                message: state.message!,
+                type: AppToastType.error,
+              );
+            }
+          },
+          builder: (context, state) {
+            final sidePadding = AppResponsive.value(context, 20);
+            final cardTop = AppOverlayScaffold.contentTop(
+              context,
+              WaterTrackerHeader.cardTop,
+            );
+            final cardHeight = AppResponsive.value(
+              context,
+              WaterProgressCard.height,
+            );
+            final navigationBottom = AppFloatingNavigationBar.bottomOffset(
+              context,
+            );
+            // The floating navigation would cover the custom amount input
+            // while typing, so it is hidden while the keyboard is open.
+            final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+
+            return AppOverlayScaffold(
+              header: WaterTrackerHeader(
+                subtitle: 'Water tracker · $dateLabel',
+                onBack: () => _goBack(context),
+                onProfileTap: () => context.go('/profile'),
+              ),
+              body: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  sidePadding,
+                  cardTop + cardHeight + AppResponsive.value(context, 16),
+                  sidePadding,
+                  navigationBottom + AppResponsive.value(context, 60 + 24),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    QuickAddWaterSection(
+                      selectedAmountMl: state.selectedQuickAddMl,
+                      onAddWater: (amount) =>
+                          context.read<WaterBloc>().add(WaterAdded(amount)),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.arrow_back,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                        SizedBox(width: AppResponsive.value(context, 6)),
-                        Text(
-                          'Home',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: AppResponsive.font(context, 14),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+                    SizedBox(height: AppResponsive.value(context, 16)),
+                    CustomWaterInputSection(
+                      onAddWater: (amount) {
+                        context.read<WaterBloc>().add(WaterAdded(amount));
+                        AppToast.show(
+                          context,
+                          message: 'Added $amount ml water',
+                          type: AppToastType.success,
+                        );
+                      },
+                      onInvalidAmount: () => AppToast.show(
+                        context,
+                        message: 'Enter an amount above 0 ml.',
+                        type: AppToastType.warning,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-              InkWell(
-                onTap: () => context.go('/profile'),
-                customBorder: const CircleBorder(),
-                child: Container(
-                  width: AppResponsive.value(context, 38),
-                  height: AppResponsive.value(context, 38),
-                  decoration: BoxDecoration(
-                    color: AppColors.peach,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                  ),
-                  child: Icon(
-                    Icons.person,
-                    color: AppColors.green,
-                    size: AppResponsive.value(context, 20),
-                  ),
+              foregrounds: [
+                Positioned(
+                  top: cardTop,
+                  left: sidePadding,
+                  right: sidePadding,
+                  height: cardHeight,
+                  child: WaterProgressCard(water: state.water),
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 6)),
-          Center(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  'Every sip counts.',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: AppResponsive.font(context, 24),
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
+                if (!isKeyboardOpen)
+                  Positioned(
+                    left: AppResponsive.value(context, 10),
+                    right: AppResponsive.value(context, 10),
+                    bottom: navigationBottom,
+                    child: AppFloatingNavigationBar(
+                      selectedIndex: 0,
+                      onSelected: (index) =>
+                          _onNavigationSelected(context, index),
+                    ),
                   ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 2)),
-                Text(
-                  'Water tracker · $formattedDate',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.softGreen,
-                    fontSize: AppResponsive.font(context, 12),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
               ],
-            ),
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }

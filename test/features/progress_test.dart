@@ -254,10 +254,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Progress'), findsWidgets);
-      expect(find.text('Daily intake'), findsOneWidget);
-      expect(find.text('On track'), findsOneWidget);
+      expect(find.text('Your progress.'), findsOneWidget);
+      expect(find.text('Today’s nutrition'), findsOneWidget);
+      expect(find.text('Daily'), findsOneWidget);
       expect(find.text('This week'), findsOneWidget);
-      expect(find.text('View Insights & Patterns'), findsOneWidget);
+      expect(find.text('Explore nutrition insights'), findsOneWidget);
     });
 
     testWidgets('ProgressScreen adapts cleanly on narrow 360x640 viewport', (
@@ -276,7 +277,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Daily intake'), findsOneWidget);
+      expect(find.text('Today’s nutrition'), findsOneWidget);
     });
 
     testWidgets(
@@ -287,20 +288,26 @@ void main() {
         await tester.pumpWidget(wrapScreen(const InsightsScreen(), repo));
         await tester.pumpAndSettle();
 
-        final todayTitle = ProgressRange.today.title;
-        expect(find.text('Insights'), findsOneWidget);
-        expect(find.text(todayTitle), findsOneWidget);
-        expect(find.text('Nutrition comparisons'), findsOneWidget);
-        expect(find.text('PROTEIN SUGGESTION'), findsOneWidget);
+        final now = DateTime.now();
+        final todayLabel = InsightsScreen.periodLabel(ProgressRange.today, now);
+        final weekLabel = InsightsScreen.periodLabel(
+          ProgressRange.last7Days,
+          now,
+        );
+        expect(find.text('Nutrition insights.'), findsOneWidget);
+        expect(find.text(todayLabel), findsOneWidget);
+        expect(find.text('Today vs. your targets'), findsOneWidget);
+        expect(find.text('A next-meal idea · Today only'), findsOneWidget);
         expect(find.text('Active rhythm'), findsOneWidget);
 
-        await tester.tap(find.text(todayTitle));
+        await tester.tap(find.text(todayLabel));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Last 7 days'));
+        await tester.tap(find.text(weekLabel));
         await tester.pumpAndSettle();
 
-        expect(find.text('Last 7 days'), findsOneWidget);
+        expect(find.text(weekLabel), findsOneWidget);
+        expect(find.text('Daily average vs. your targets'), findsOneWidget);
         expect(find.text('Weekly consistency'), findsOneWidget);
       },
     );

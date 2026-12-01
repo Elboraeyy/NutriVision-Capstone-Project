@@ -36,7 +36,7 @@ class AllergiesScreen extends StatelessWidget {
                 title: 'Common allergens',
                 subtitle: 'Select all that apply, or select None.',
               ),
-              SizedBox(height: AppResponsive.value(context, 8)),
+              SizedBox(height: AppResponsive.value(context, 10)),
               OnboardingChoiceWrap(
                 values: const [
                   'Peanuts',
@@ -48,21 +48,38 @@ class AllergiesScreen extends StatelessWidget {
                   'Fish',
                   'Shellfish',
                   'Sesame',
-                  'None',
                 ],
                 selected: state.profile.noAllergies
-                    ? {'None'}
+                    ? const {}
                     : state.profile.allergies,
                 onTap: (value) =>
                     context.read<OnboardingBloc>().add(AllergyToggled(value)),
               ),
-              SizedBox(height: AppResponsive.value(context, 12)),
-              Text(
-                'Choosing None clears the allergen selections above.',
-                style: onboardingBodyStyle(context),
+              SizedBox(height: AppResponsive.value(context, 10)),
+              // Figma: "None" sits on its own row with the explanation.
+              Row(
+                children: [
+                  OnboardingChoiceChip(
+                    label: 'None',
+                    selected: state.profile.noAllergies,
+                    onTap: () => context.read<OnboardingBloc>().add(
+                      const AllergyToggled('None'),
+                    ),
+                  ),
+                  SizedBox(width: AppResponsive.value(context, 11)),
+                  Expanded(
+                    child: Text(
+                      'Choosing None clears the allergen selections above.',
+                      style: onboardingBodyStyle(
+                        context,
+                      ).copyWith(fontSize: AppResponsive.font(context, 11)),
+                    ),
+                  ),
+                ],
               ),
-              SizedBox(height: AppResponsive.value(context, 15)),
+              SizedBox(height: AppResponsive.value(context, 18)),
               const OnboardingSafetyNotice(),
+              SizedBox(height: AppResponsive.value(context, 24)),
               const Spacer(),
               Text(
                 state.profile.noAllergies
@@ -70,10 +87,9 @@ class AllergiesScreen extends StatelessWidget {
                     : state.profile.allergies.isEmpty
                     ? 'No restrictions selected · tap Continue to review targets'
                     : 'Saved exclusions: ${state.profile.allergies.join(', ')}',
-                textAlign: TextAlign.center,
                 style: onboardingBodyStyle(context),
               ),
-              SizedBox(height: AppResponsive.value(context, 10)),
+              SizedBox(height: AppResponsive.value(context, 13)),
               AppActionButton(
                 label: 'Continue to daily targets',
                 onPressed: () {
@@ -83,7 +99,6 @@ class AllergiesScreen extends StatelessWidget {
                   context.pushNamed('daily-targets');
                 },
               ),
-              SizedBox(height: AppResponsive.value(context, 12)),
             ],
           ),
         ),

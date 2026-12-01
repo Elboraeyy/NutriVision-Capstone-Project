@@ -17,3 +17,50 @@
 - [ ] Save/complete use case tests.
 - [ ] Widget tests for all step validation and navigation.
 - [ ] Integration test for account creation through onboarding completion.
+
+## Figma alignment: Your Goal, Food Preferences, Allergies (2026-11-29)
+
+Scope: presentation of `GoalScreen` (`206:5513`), `FoodPreferencesScreen`
+(`206:5440`) and `AllergiesScreen` (`206:5372`); see the design notes under
+`docs/figma/onboarding/`. `OnboardingBloc`, events, routes and the 5-step
+flow are unchanged. The shared `OnboardingScaffold` / `OnboardingHeader` /
+`OnboardingContent` also restyle the non-Figma steps Your profile and Daily
+targets.
+
+Changes:
+
+- Header on `AppGreenHeader`: back row, "STEP n OF 5" + progress bar
+  (`eyebrowTrailing`), left-aligned title and subtitle, 192 + status bar.
+  Figma's "OF 3" label is not used; its 5-segment bar matches the app flow.
+- Goal cards 76 high with rounded-square tiles, Figma selected state, button
+  and selected semantics; sprout asset for "Eat healthier".
+- Chips 35 high, `surfaceGreen` / `borderGreen`, selected semantics;
+  "Add custom food" as a chip; skip link as a 44 pt button.
+- Allergies: "None" row with its helper; safety card without hard line
+  breaks.
+- Body bottom stays above the home indicator.
+
+Verification cases:
+
+1. Header: step label and bar sit between Back and the title, left-aligned;
+   the bar is announced as "Step 1 of 5".
+2. Tapping a goal card selects it (shared Bloc state) and announces it.
+3. Chips announce selection; "Add custom food" is present; the skip link is
+   ≥ 44 pt.
+4. "None" sits beside its helper; choosing it clears picked allergens.
+5. The safety notice text has no hard line breaks.
+6. No overflow for all five onboarding routes at 320×568, 390×844, 430×932
+   and text scale 1.0 / 1.3.
+7. The full 5-step flow still reaches Home.
+
+Executable proof:
+
+- [`test/features/onboarding_screens_test.dart`](../../../test/features/onboarding_screens_test.dart)
+  covers cases 1–6.
+- [`test/features/full_figma_flow_test.dart`](../../../test/features/full_figma_flow_test.dart)
+  covers case 7 (it now pumps a frame after scrolling to "Save & go to Home",
+  which sits lower under the taller header).
+- [`test/features/onboarding_cubit_test.dart`](../../../test/features/onboarding_cubit_test.dart)
+  covers the Bloc state.
+- Visual comparison: `build/visual_review/onboarding/<frame>/after/` (before:
+  `…/before/`; selected states: `…/selected/`).
