@@ -24,7 +24,7 @@ Each phase adds its executable tests and updates the status below.
 | 2 Rules and emulator tests | Done; deployed to `nutrivision-apk` by the owner on 2026-12-01 |
 | 3 Saved recipes, favorite foods | Done in code and tests; manual two-device check pending (see Manual checks) |
 | 4 Unified preferences, onboarding | Done in code and tests; manual new-device check pending (see Manual checks) |
-| 5 Meal logs, water | Planned |
+| 5 Meal logs, water | Done in code and tests; manual two-device check pending (see Manual checks) |
 | 6 Meal plans | Planned |
 | 7 Account deletion, export, cleanup | Planned |
 
@@ -123,6 +123,20 @@ online). Shared fakes: `test/features/fakes/preferences_remote_fakes.dart`.
 slow start is applied" (a fix made in Phase 4: an answer arriving after the
 first-answer timeout used to be dropped).
 
+Phase 5 executable tests: `test/features/meal_logs_sync_test.dart` (a new
+meal goes to the signed-in account and not the device, editing a recent meal
+keeps `createdAt`, editing a meal older than the 35-day window looks it up
+first, older dates and meals are read from Firestore, offline older dates fall
+back to the recent list, account isolation, a meal from another device
+appears, updates for a previous account are ignored, the first list after a
+slow start is applied, deletes, signed-out memory only, meal and water
+documents match the rules' field lists and limits, and a stored meal reads
+back unchanged). The Firestore water data source
+(`FirestoreWaterDataSource`) has no unit tests (it needs Firestore); its
+increments, per-day goal, daily limit, and offline reads are covered by the
+manual checks, and the repository's account-switch handling by
+`user_data_isolation_test.dart`.
+
 ### Deletion, export, cleanup (Phase 7)
 
 16. After deletion no document remains under `users/{uid}` and no local key
@@ -173,3 +187,18 @@ Phase 4:
    onboarding; turn the network on and tap "Try again": Home opens and the
    console still shows A's profile unchanged.
 4. Account B on device 2: B's own profile only.
+
+Phase 5:
+
+1. Device 1, account A: log a meal and add 250 ml of water. The console
+   shows `users/<uid>/mealLogs/<mealId>` (with `createdAt`, `loggedAt` as a
+   timestamp) and `users/<uid>/waterDays/<today>` with `consumedMl: 250` and
+   the day's goal.
+2. Device 2, account A: the meal appears in the diary without a restart;
+   the water total shows when the Water screen is opened.
+3. Add 250 ml on both devices at about the same time: the day ends at 750
+   ml (increments add up).
+4. Airplane mode on device 1: log a meal and add water (both shown at once);
+   turn the network on: both reach the console and device 2.
+5. Edit and delete a meal: the console follows; `createdAt` does not change.
+6. Account B: none of A's meals or water.
