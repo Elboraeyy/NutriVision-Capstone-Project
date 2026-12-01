@@ -169,15 +169,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: BlocListener<AuthSessionBloc, AuthSessionState>(
+        // A session that ended outside the app is handled app-wide by
+        // AuthSessionGuard; this screen reacts only to its own sign-out.
+        listenWhen: (previous, current) =>
+            (previous.status != current.status &&
+                current.status == AuthSessionStatus.signedOut &&
+                current.signOutReason == AuthSignOutReason.userRequested) ||
+            (current.message == AuthSessionBloc.signOutFailedMessage &&
+                previous.message != current.message),
         listener: (context, state) {
-          if (state.status == AuthSessionStatus.signedOut) {
+          if (state.message == AuthSessionBloc.signOutFailedMessage) {
             AppToast.show(
               context,
-              message: 'You have been logged out.',
-              type: AppToastType.success,
+              message: state.message!,
+              type: AppToastType.error,
             );
-            context.go('/sign-in');
+            return;
           }
+          AppToast.show(
+            context,
+            message: 'You have been logged out.',
+            type: AppToastType.success,
+          );
+          context.go('/sign-in');
         },
         child: AppOverlayScaffold(
           header: const ProfileHeader(),

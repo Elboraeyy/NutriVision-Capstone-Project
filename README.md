@@ -58,6 +58,47 @@ run `flutter run --dart-define-from-file=.env`. Use the same flags for
 Never use the `service_role` key in the app. Tests do not need credentials:
 they use the in-memory repositories and fake data sources.
 
+## Firebase Authentication
+
+Sign-in uses Firebase Authentication (email/password and Google), and each
+user's profile is stored in Cloud Firestore at `users/{uid}`. Recipes stay in
+Supabase. One-time setup for project `nutrivision-apk`:
+
+1. **Android Google sign-in (debug):** print the debug key fingerprints:
+
+   ```bash
+   keytool -list -v -alias androiddebugkey -storepass android -keypass android \
+     -keystore ~/.android/debug.keystore
+   ```
+
+   (Windows: `%USERPROFILE%\.android\debug.keystore`; or run
+   `cd android && ./gradlew signingReport`.) In the Firebase console open
+   Project settings → Your apps → the Android app
+   `com.example.nutrivision_capstone_project` → Add fingerprint, add the
+   **SHA-1** and **SHA-256**, then download `google-services.json` again into
+   `android/app/`.
+2. **Android release:** when you create the upload keystore, add its SHA-1
+   and SHA-256 the same way. If the app uses Play App Signing, also add the
+   **app signing key** fingerprints from Play Console → Test and release →
+   App integrity. Download `google-services.json` again after each change.
+   (The release build is still signed with the debug key; see
+   `android/app/build.gradle.kts`.)
+3. **iOS (on macOS):** the app targets iOS 15.0 (required by Firebase).
+   Run `flutter pub get`, then `flutter build ios --no-codesign` (or
+   `flutter run` on a simulator). Flutter resolves the plugins with Swift
+   Package Manager; if it falls back to CocoaPods, run
+   `cd ios && pod install --repo-update`. Google Sign-In returns to the app
+   through the URL scheme in `ios/Runner/Info.plist`.
+4. **Web:** keep `localhost` and your hosting domain under Authentication →
+   Settings → Authorized domains. Google uses a popup; if the browser blocks
+   it, the app asks the user to allow pop-ups.
+5. **Firestore rules:** deploy [`firestore.rules`](firestore.rules) with
+   `firebase deploy --only firestore:rules` (or paste them in the console).
+   Until then profile writes are rejected (they are retried later).
+
+Tests do not need Firebase: they use the memory-only
+`InMemoryAuthRepository` and hand-written fakes.
+
 ## Architecture
 
 The project follows Clean Architecture by feature:

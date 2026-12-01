@@ -69,7 +69,7 @@ void main() {
     },
   );
 
-  testWidgets('Password reset dialog validates and updates password', (
+  testWidgets('Password reset dialog sends a reset link by email', (
     tester,
   ) async {
     await _launchRoute(tester, '/sign-in');
@@ -79,7 +79,8 @@ void main() {
     await _flushUi(tester);
 
     expect(find.text('Reset password'), findsOneWidget);
-    expect(find.text('Update'), findsOneWidget);
+    expect(find.text('Send link'), findsOneWidget);
+    expect(find.text('New password'), findsNothing);
     await tester.tap(find.text('Cancel'));
     await _flushUi(tester);
   });

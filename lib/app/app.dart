@@ -17,6 +17,7 @@ import '../features/auth/domain/usecases/sign_in.dart';
 import '../features/auth/domain/usecases/sign_out.dart';
 import '../features/auth/domain/usecases/sign_up.dart';
 import '../features/auth/presentation/bloc/auth_session_bloc.dart';
+import '../features/auth/presentation/widgets/auth_session_guard.dart';
 import '../features/home/data/repositories/in_memory_home_repository.dart';
 import '../features/home/domain/repositories/home_repository.dart';
 import '../features/home/domain/usecases/get_home_dashboard.dart';
@@ -79,12 +80,17 @@ class NutriVisionApp extends StatelessWidget {
   const NutriVisionApp({
     super.key,
     this.mealCatalogDataSource,
+    this.authRepository,
   });
 
   /// Remote meal catalog used for recommendations. `main.dart` passes the
   /// Supabase data source in production; when null (widget tests), the
   /// in-memory sample catalog is used instead.
   final MealCatalogRemoteDataSource? mealCatalogDataSource;
+
+  /// Authentication. `main.dart` passes the Firebase repository in
+  /// production; when null (widget tests), local accounts are used.
+  final AuthRepository? authRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +100,7 @@ class NutriVisionApp extends StatelessWidget {
           create: (_) => SharedPreferencesKeyValueStore(),
         ),
         RepositoryProvider<AuthRepository>(
-          create: (_) => InMemoryAuthRepository(),
+          create: (_) => authRepository ?? InMemoryAuthRepository(),
         ),
         RepositoryProvider<NutritionRepository>(
           create: (context) => InMemoryNutritionRepository(
@@ -315,6 +321,10 @@ class NutriVisionApp extends StatelessWidget {
           title: 'NutriVision',
           theme: AppTheme.light,
           routerConfig: AppRouter.router,
+          builder: (context, child) => AuthSessionGuard(
+            router: AppRouter.router,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );
