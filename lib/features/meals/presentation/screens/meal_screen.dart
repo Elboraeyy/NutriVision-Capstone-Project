@@ -14,10 +14,14 @@ import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../bloc/meals_bloc.dart';
+import '../widgets/meal_details_widgets.dart';
+import '../widgets/meal_flow_header.dart';
+import '../widgets/meal_prompt_dialogs.dart';
 import '../widgets/meal_review_widgets.dart';
 import '../widgets/meal_saved_sheet.dart';
 
-/// Route screen for reviewing, adjusting, and saving scanned or manual meals.
+/// Route screen for reviewing, adjusting, and saving scanned or manual meals
+/// (Figma "Edit Entry", 206:7560).
 class MealScreen extends StatefulWidget {
   const MealScreen({super.key, this.onAddFood, this.onConfirm, this.mode});
 
@@ -25,7 +29,7 @@ class MealScreen extends StatefulWidget {
   final VoidCallback? onConfirm;
   final String? mode;
 
-  static const double _headerHeight = 148;
+  static const double _headerHeight = MealFlowHeader.height;
 
   @override
   State<MealScreen> createState() => _MealScreenState();
@@ -33,6 +37,78 @@ class MealScreen extends StatefulWidget {
 
 class _MealScreenState extends State<MealScreen> {
   int? _handledSaveCounter;
+
+  /// Meals state when "Confirm & save" was tapped; non-null while that save is
+  /// in progress, which disables the action against repeated taps.
+  MealsState? _stateAtConfirmStart;
+
+  Widget _header({required bool isEditing, required bool isScan}) {
+    final text = mealReviewHeaderText(isEditing: isEditing, isScan: isScan);
+    return MealFlowHeader(
+      title: text.title,
+      subtitle: text.subtitle,
+      onBack: () => Navigator.maybePop(context),
+    );
+  }
+
+  void _confirmSave(MealDraft draft) {
+    if (draft.foods.isEmpty) {
+      AppToast.show(
+        context,
+        message: 'Add at least one food item first.',
+        type: AppToastType.warning,
+      );
+      return;
+    }
+    if (!draft.isEditing) {
+      _openReview(draft);
+      return;
+    }
+    final bloc = context.read<MealsBloc>();
+    setState(() => _stateAtConfirmStart = bloc.state);
+    bloc.add(const MealDraftConfirmed());
+  }
+
+  /// New meals are saved from Meal details (Figma flow: Make it your meal →
+  /// "Review meal details" → Meal details → "Confirm & save").
+  void _openReview(MealDraft draft) {
+    if (!draft.foods.any((f) => f.numericAmount > 0)) {
+      AppToast.show(
+        context,
+        message: 'Enter a portion amount greater than zero.',
+        type: AppToastType.warning,
+      );
+      return;
+    }
+    GoRouter.maybeOf(
+      context,
+    )?.pushNamed('meal-details', queryParameters: const {'mode': 'review'});
+  }
+
+  /// Ends an in-flight save. Returns true when [state] was its failure, which
+  /// is then reported here instead of by the generic failure toast.
+  bool _settleSaveInFlight(MealsState state) {
+    final start = _stateAtConfirmStart;
+    if (start == null || identical(state, start)) return false;
+    if (state.saveCounter > start.saveCounter) {
+      setState(() => _stateAtConfirmStart = null);
+      return false;
+    }
+    if (state.status != MealsStatus.failure) return false;
+    // Re-enables "Confirm & save" so the user can fix the draft or retry.
+    setState(() => _stateAtConfirmStart = null);
+    final message = state.message ?? '';
+    final isStorageFailure =
+        message.isEmpty || message.startsWith('Unable to save');
+    AppToast.show(
+      context,
+      message: isStorageFailure
+          ? 'Couldn’t save this meal. Try again.'
+          : message,
+      type: isStorageFailure ? AppToastType.error : AppToastType.warning,
+    );
+    return true;
+  }
 
   @override
   void initState() {
@@ -92,15 +168,19 @@ class _MealScreenState extends State<MealScreen> {
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: AppSystemUi.greenHeader,
         child: AppOverlayScaffold(
-          header: const MealReviewHeader(
-            headerHeight: MealScreen._headerHeight,
-          ),
+          header: _header(isEditing: false, isScan: true),
           body: _MealReviewBody(
             headerHeight: MealScreen._headerHeight,
             draft: fallbackDraft,
             userAllergies: const {},
             onAddFood: widget.onAddFood,
-            onConfirm: widget.onConfirm,
+            onConfirm:
+                widget.onConfirm ??
+                () => AppToast.show(
+                  context,
+                  message: 'Confirmed draft preview.',
+                  type: AppToastType.info,
+                ),
           ),
         ),
       );
@@ -110,13 +190,22 @@ class _MealScreenState extends State<MealScreen> {
       value: AppSystemUi.greenHeader,
       child: BlocConsumer<MealsBloc, MealsState>(
         listener: (context, state) {
-          if (state.status == MealsStatus.failure && state.message != null) {
+          // Only saves started here (editing a diary meal) are handled here;
+          // new meals are saved and confirmed on Meal details.
+          final startedHere = _stateAtConfirmStart != null;
+          if (_settleSaveInFlight(state)) return;
+          // Meal details on top reports its own save failures.
+          final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+          if (state.status == MealsStatus.failure &&
+              state.message != null &&
+              isCurrent) {
             AppToast.show(
               context,
               message: state.message!,
               type: AppToastType.error,
             );
-          } else if (_handledSaveCounter != null &&
+          } else if (startedHere &&
+              _handledSaveCounter != null &&
               state.saveCounter > _handledSaveCounter!) {
             _handledSaveCounter = state.saveCounter;
             final router = GoRouter.maybeOf(context);
@@ -160,10 +249,10 @@ class _MealScreenState extends State<MealScreen> {
                 foods: const [],
               );
           final allergies = _userAllergies(context);
+          final saving = _stateAtConfirmStart != null;
 
           return AppOverlayScaffold(
-            header: MealReviewHeader(
-              headerHeight: MealScreen._headerHeight,
+            header: _header(
               isEditing: draft.isEditing,
               isScan: draft.source == 'scan',
             ),
@@ -172,7 +261,9 @@ class _MealScreenState extends State<MealScreen> {
               draft: draft,
               userAllergies: allergies,
               onAddFood: widget.onAddFood,
-              onConfirm: widget.onConfirm,
+              onConfirm:
+                  widget.onConfirm ??
+                  (saving ? null : () => _confirmSave(draft)),
             ),
           );
         },
@@ -194,13 +285,15 @@ class _MealReviewBody extends StatelessWidget {
   final MealDraft draft;
   final Set<String> userAllergies;
   final VoidCallback? onAddFood;
+
+  /// Saves the draft; null disables the action (a save is in progress).
   final VoidCallback? onConfirm;
 
   @override
   Widget build(BuildContext context) {
     final topPadding =
         AppOverlayScaffold.contentTop(context, headerHeight) +
-        AppResponsive.value(context, 14);
+        AppResponsive.value(context, 22);
     final nutrition = draft.nutrition;
     final warningItems = draft.warningItems;
     final allergenMatches = <String>{};
@@ -216,10 +309,10 @@ class _MealReviewBody extends StatelessWidget {
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 18),
+        AppResponsive.value(context, 20),
         topPadding,
-        AppResponsive.value(context, 18),
-        AppResponsive.value(context, 32),
+        AppResponsive.value(context, 20),
+        MediaQuery.paddingOf(context).bottom + AppResponsive.value(context, 24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,48 +327,25 @@ class _MealReviewBody extends StatelessWidget {
                 _showCategoryPicker(context, draft.category),
             onSelectTime: () => _showTimePicker(context, draft.loggedAt),
           ),
-          SizedBox(height: AppResponsive.value(context, 18)),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Foods & portions',
-                  style: TextStyle(
-                    fontSize: AppResponsive.font(context, 18),
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.darkGreen,
-                  ),
-                ),
+          SizedBox(height: AppResponsive.value(context, 15)),
+          Semantics(
+            header: true,
+            child: Text(
+              'Foods & portions',
+              style: TextStyle(
+                fontSize: AppResponsive.font(context, 18),
+                fontWeight: FontWeight.w800,
+                color: AppColors.darkGreen,
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 9),
-                  vertical: AppResponsive.value(context, 4),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.softGreen,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  '${draft.foods.length} ${draft.foods.length == 1 ? 'item' : 'items'}',
-                  style: TextStyle(
-                    fontSize: AppResponsive.font(context, 11),
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkGreen,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
           SizedBox(height: AppResponsive.value(context, 4)),
           Text(
             draft.foods.isEmpty
                 ? 'Tap "Add a food" below to build your meal and calculate macros.'
-                : 'Adjust foods and portions before saving.',
+                : 'Correct detected foods and portions before saving.',
             style: TextStyle(
-              fontSize: AppResponsive.font(context, 12),
+              fontSize: AppResponsive.font(context, 13),
               color: AppColors.mutedGreen,
             ),
           ),
@@ -324,7 +394,7 @@ class _MealReviewBody extends StatelessWidget {
               final item = draft.foods[index];
               return Padding(
                 padding: EdgeInsets.only(
-                  bottom: AppResponsive.value(context, 10),
+                  bottom: AppResponsive.value(context, 9),
                 ),
                 child: FoodItemCard(
                   item: item,
@@ -339,36 +409,36 @@ class _MealReviewBody extends StatelessWidget {
                 ),
               );
             }),
-          SizedBox(height: AppResponsive.value(context, 12)),
+          SizedBox(height: AppResponsive.value(context, 1)),
           SizedBox(
             width: double.infinity,
-            height: AppResponsive.value(context, 44),
+            height: AppResponsive.value(context, 43),
             child: OutlinedButton.icon(
               onPressed:
                   onAddFood ??
                   () {
                     final router = GoRouter.maybeOf(context);
                     if (router != null) {
-                      context.pushNamed(
-                        'food-entry',
-                        queryParameters: {'mode': 'draft'},
-                      );
+                      // An ingredient the scan or entry missed, added as a
+                      // new row in place (not another meal).
+                      _addMissedFood(context);
                     } else {
                       _showFoodPickerSheet(context);
                     }
                   },
               icon: Icon(
                 Icons.add_rounded,
-                size: AppResponsive.value(context, 18),
+                size: AppResponsive.value(context, 22),
               ),
               label: Text(
                 draft.foods.isEmpty ? 'Add a food' : 'Add a missed food',
                 style: TextStyle(
-                  fontSize: AppResponsive.font(context, 13),
-                  fontWeight: FontWeight.w600,
+                  fontSize: AppResponsive.font(context, 15),
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.cream,
                 foregroundColor: AppColors.darkGreen,
                 side: const BorderSide(color: AppColors.borderGreen),
                 shape: const StadiumBorder(),
@@ -376,62 +446,45 @@ class _MealReviewBody extends StatelessWidget {
             ),
           ),
           if (allergenMatches.isNotEmpty) ...[
-            SizedBox(height: AppResponsive.value(context, 16)),
+            SizedBox(height: AppResponsive.value(context, 17)),
             PortionWarningCard(
               title: 'Allergen alert: ${allergenMatches.join(', ')}',
               subtitle:
                   'Matches your saved allergy settings. Review or remove before eating.',
             ),
           ] else if (warningItems.isNotEmpty) ...[
-            SizedBox(height: AppResponsive.value(context, 16)),
+            SizedBox(height: AppResponsive.value(context, 17)),
             PortionWarningCard(
               title:
                   '${warningItems.map((e) => e.name).join(', ')} portion may need checking',
               subtitle: 'Check the amount before saving.',
             ),
           ],
-          SizedBox(height: AppResponsive.value(context, 16)),
+          SizedBox(height: AppResponsive.value(context, 17)),
           MealNutritionBreakdown(nutrition: nutrition),
-          SizedBox(height: AppResponsive.value(context, 14)),
+          SizedBox(height: AppResponsive.value(context, 18)),
           Text(
-            'Nutrition values are calculated from listed portions and are not medical advice.',
+            'Nutrition values are estimates, not medical advice.',
             style: TextStyle(
-              fontSize: AppResponsive.font(context, 11),
+              fontSize: AppResponsive.font(context, 13),
               color: AppColors.mutedGreen,
             ),
           ),
-          SizedBox(height: AppResponsive.value(context, 18)),
-          ConfirmSaveButton(
-            label: draft.isEditing ? 'Update meal' : 'Confirm & save',
-            onPressed:
-                onConfirm ??
-                () {
-                  if (draft.foods.isEmpty) {
-                    AppToast.show(
-                      context,
-                      message: 'Add at least one food item first.',
-                      type: AppToastType.warning,
-                    );
-                    return;
-                  }
-                  try {
-                    context.read<MealsBloc>().add(const MealDraftConfirmed());
-                  } catch (_) {
-                    AppToast.show(
-                      context,
-                      message: 'Confirmed draft preview.',
-                      type: AppToastType.info,
-                    );
-                  }
-                },
+          SizedBox(height: AppResponsive.value(context, 16)),
+          MealPrimaryPillButton(
+            label: draft.isEditing ? 'Update meal' : 'Review meal details',
+            icon: draft.isEditing
+                ? Icons.check_rounded
+                : Icons.arrow_outward_rounded,
+            onPressed: onConfirm,
           ),
-          SizedBox(height: AppResponsive.value(context, 10)),
+          SizedBox(height: AppResponsive.value(context, 12)),
           Center(
             child: Text(
               'Confirmed food updates Diary, Home and Progress together.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: AppResponsive.font(context, 11),
+                fontSize: AppResponsive.font(context, 13),
                 color: AppColors.mutedGreen,
               ),
             ),
@@ -441,35 +494,19 @@ class _MealReviewBody extends StatelessWidget {
     );
   }
 
+  Future<void> _addMissedFood(BuildContext context) async {
+    final item = await showAddMissedFoodDialog(context);
+    if (item == null || !context.mounted) return;
+    context.read<MealsBloc>().add(MealDraftFoodAdded(item));
+  }
+
   Future<void> _showNameDialog(BuildContext context, String current) async {
-    final controller = TextEditingController(text: current);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.cream,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Meal name'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'e.g. Grilled chicken bowl',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+    final result = await showMealTextPrompt(
+      context,
+      title: 'Meal name',
+      initialValue: current,
+      hintText: 'e.g. Grilled chicken bowl',
     );
-    controller.dispose();
     if (result != null && result.isNotEmpty && context.mounted) {
       context.read<MealsBloc>().add(MealDraftMetadataUpdated(name: result));
     }
@@ -543,32 +580,12 @@ class _MealReviewBody extends StatelessWidget {
     int index,
     MealFoodItem item,
   ) async {
-    final controller = TextEditingController(text: item.name);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.cream,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Rename food item'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'Food name'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+    final result = await showMealTextPrompt(
+      context,
+      title: 'Rename food item',
+      initialValue: item.name,
+      hintText: 'Food name',
     );
-    controller.dispose();
     if (result != null && result.isNotEmpty && context.mounted) {
       context.read<MealsBloc>().add(
         MealDraftFoodUpdated(index: index, name: result),
@@ -581,33 +598,14 @@ class _MealReviewBody extends StatelessWidget {
     int index,
     MealFoodItem item,
   ) async {
-    final controller = TextEditingController(text: item.amount);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.cream,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Portion (${item.unit})'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(hintText: 'Enter amount in ${item.unit}'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Update'),
-          ),
-        ],
-      ),
+    final result = await showMealTextPrompt(
+      context,
+      title: 'Portion (${item.unit})',
+      initialValue: item.amount,
+      hintText: 'Enter amount in ${item.unit}',
+      confirmLabel: 'Update',
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
     );
-    controller.dispose();
     if (result != null && context.mounted) {
       final parsed = double.tryParse(result);
       if (parsed == null || parsed <= 0) {

@@ -9,32 +9,35 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
+// Deferred violation #1 (agents/skills/architecture-audit-refactor.md): this
+// screen reads NutritionRepository directly. Kept until the owner approves a
+// repair; do not copy this pattern.
 import '../../../nutrition/data/repositories/in_memory_nutrition_repository.dart';
 import '../../../nutrition/domain/entities/food_nutrition_item.dart';
 import '../../../nutrition/domain/repositories/nutrition_repository.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
-import '../../domain/entities/logged_meal.dart';
 import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
-import '../../domain/entities/meal_nutrition.dart';
 import '../bloc/meals_bloc.dart';
-import '../widgets/meal_saved_sheet.dart';
+import '../widgets/add_food_entry_widgets.dart';
+import '../widgets/meal_details_widgets.dart';
+import '../widgets/meal_flow_header.dart';
+import 'food_search_results_screen.dart';
 
-/// Full-screen food finder and portion editor matching Figma
-/// `NutriVision · Add or edit food entry` (`185:3790`).
+/// Food finder and portion editor (Figma "Add Manually", 206:7112).
 class AddFoodEntryScreen extends StatefulWidget {
-  const AddFoodEntryScreen({
-    super.key,
-    this.mode = 'log',
-    this.initialCategory,
-    this.dateIso,
-  });
+  const AddFoodEntryScreen({super.key, this.initialCategory, this.dateIso});
 
-  /// `'log'` logs directly as a consumed diary entry; `'draft'` appends to
-  /// the active [MealsBloc] meal review draft.
-  final String mode;
   final String? initialCategory;
   final String? dateIso;
+
+  /// Header height below the status bar at the 390 reference width (the
+  /// 184 Figma flow header, like Meal Details).
+  static const double headerHeight = 140;
+
+  /// Results shown inline; "Show all N results" opens the rest on the
+  /// separate results screen.
+  static const int collapsedResultCount = 3;
 
   @override
   State<AddFoodEntryScreen> createState() => _AddFoodEntryScreenState();
@@ -105,6 +108,14 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     super.dispose();
   }
 
+  MealsBloc? _maybeMealsBloc() {
+    try {
+      return context.read<MealsBloc>();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _loadFoods([String query = '']) async {
     final results = await _nutritionRepo.searchFoods(query);
     final favs = await _nutritionRepo.getFavoriteFoodIds();
@@ -126,10 +137,29 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     _selectedUnit = _units.contains(item.defaultUnit) ? item.defaultUnit : 'g';
   }
 
-  Future<void> _toggleFavorite(String foodId) async {
+  Future<Set<String>> _toggleFavorite(String foodId) async {
     final updated = await _nutritionRepo.toggleFavoriteFood(foodId);
-    if (!mounted) return;
-    setState(() => _favoriteIds = updated);
+    if (mounted) setState(() => _favoriteIds = updated);
+    return updated;
+  }
+
+  /// Opens every result on its own screen; a food picked there becomes the
+  /// selected food here.
+  Future<void> _openAllResults(List<FoodNutritionItem> results) async {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
+    final picked = await router.pushNamed<FoodNutritionItem>(
+      'food-search-results',
+      extra: FoodSearchResultsArgs(
+        results: List.unmodifiable(results),
+        favoriteIds: _favoriteIds,
+        onToggleFavorite: _toggleFavorite,
+        query: _searchCtrl.text,
+        selectedId: _selectedFood?.id,
+        favoritesOnly: _showFavoritesOnly,
+      ),
+    );
+    if (picked != null && mounted) setState(() => _selectFood(picked));
   }
 
   Future<void> _pickTime() async {
@@ -160,107 +190,160 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     }
   }
 
+  void _leave() {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) {
+      Navigator.maybePop(context);
+    } else if (router.canPop()) {
+      router.pop();
+    } else {
+      router.go('/home');
+    }
+  }
+
   void _openCustomFoodDialog() {
     final nameCtrl = TextEditingController(text: _searchCtrl.text.trim());
     final calCtrl = TextEditingController(text: '180');
     final protCtrl = TextEditingController(text: '10');
     final carbsCtrl = TextEditingController(text: '20');
     final fatCtrl = TextEditingController(text: '6');
+    String? nameError;
+    String? valuesError;
+
+    double? parse(TextEditingController ctrl) {
+      final value = double.tryParse(ctrl.text.trim());
+      return value == null || value < 0 ? null : value;
+    }
 
     showDialog<void>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: AppColors.cream,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text(
-          'Add custom food (per 100g)',
-          style: TextStyle(
-            color: AppColors.darkGreen,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Food name'),
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) {
+          Widget field(
+            String label,
+            TextEditingController ctrl, {
+            bool number = true,
+            String? error,
+          }) => TextField(
+            controller: ctrl,
+            keyboardType: number
+                ? const TextInputType.numberWithOptions(decimal: true)
+                : TextInputType.text,
+            textCapitalization: number
+                ? TextCapitalization.none
+                : TextCapitalization.sentences,
+            style: const TextStyle(color: AppColors.darkGreen),
+            decoration: addFoodDialogInputDecoration(label, errorText: error),
+          );
+
+          return AlertDialog(
+            backgroundColor: AppColors.cream,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+            ),
+            title: const Text(
+              'Create custom food',
+              style: TextStyle(
+                color: AppColors.darkGreen,
+                fontWeight: FontWeight.w800,
               ),
-              Row(
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: calCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'kcal'),
-                    ),
+                  const AddFoodCaption('Values per 100 g'),
+                  const SizedBox(height: 12),
+                  field('Food name', nameCtrl, number: false, error: nameError),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(child: field('kcal', calCtrl)),
+                      const SizedBox(width: 10),
+                      Expanded(child: field('Protein g', protCtrl)),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: protCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Protein g'),
-                    ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(child: field('Carbs g', carbsCtrl)),
+                      const SizedBox(width: 10),
+                      Expanded(child: field('Fat g', fatCtrl)),
+                    ],
                   ),
+                  if (valuesError != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      valuesError!,
+                      style: TextStyle(
+                        color: Theme.of(dialogCtx).colorScheme.error,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ],
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: carbsCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Carbs g'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: fatCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Fat g'),
-                    ),
-                  ),
-                ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.darkGreen,
+                ),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.green,
+                  foregroundColor: AppColors.cream,
+                ),
+                onPressed: () {
+                  final name = nameCtrl.text.trim();
+                  final kcal = parse(calCtrl);
+                  final protein = parse(protCtrl);
+                  final carbs = parse(carbsCtrl);
+                  final fat = parse(fatCtrl);
+                  final valuesOk = [
+                    kcal,
+                    protein,
+                    carbs,
+                    fat,
+                  ].every((v) => v != null);
+                  if (name.isEmpty || !valuesOk) {
+                    setDialogState(() {
+                      nameError = name.isEmpty ? 'Enter a food name' : null;
+                      valuesError = valuesOk
+                          ? null
+                          : 'Enter numbers of 0 or more for every value.';
+                    });
+                    return;
+                  }
+                  final custom = FoodNutritionItem(
+                    id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+                    name: name,
+                    category: 'Custom',
+                    caloriesPer100g: kcal!,
+                    proteinPer100g: protein!,
+                    carbsPer100g: carbs!,
+                    fatPer100g: fat!,
+                  );
+                  setState(() {
+                    _selectFood(custom);
+                    _foods = [custom, ..._foods];
+                  });
+                  Navigator.of(dialogCtx).pop();
+                },
+                child: const Text('Use food'),
               ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.green),
-            onPressed: () {
-              final name = nameCtrl.text.trim();
-              if (name.isEmpty) return;
-              final custom = FoodNutritionItem(
-                id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
-                name: name,
-                category: 'Custom',
-                caloriesPer100g: double.tryParse(calCtrl.text.trim()) ?? 180,
-                proteinPer100g: double.tryParse(protCtrl.text.trim()) ?? 10,
-                carbsPer100g: double.tryParse(carbsCtrl.text.trim()) ?? 20,
-                fatPer100g: double.tryParse(fatCtrl.text.trim()) ?? 6,
-              );
-              setState(() {
-                _selectFood(custom);
-                _foods = [custom, ..._foods];
-              });
-              Navigator.of(dialogCtx).pop();
-            },
-            child: const Text('Use food'),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 
-  Future<void> _saveEntry() async {
+  void _saveEntry() {
     final food = _selectedFood;
     if (food == null) {
       AppToast.show(
@@ -296,62 +379,128 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
       allergens: food.allergens,
     );
 
-    MealsBloc? mealsBloc;
-    try {
-      mealsBloc = context.read<MealsBloc>();
-    } catch (_) {
-      mealsBloc = null;
-    }
+    final mealsBloc = _maybeMealsBloc();
 
-    if (widget.mode == 'draft') {
-      mealsBloc?.add(MealDraftFoodAdded(foodItem));
+    // Figma flow: Add Manually → "Edit entry" → Make it your meal → Meal
+    // details → Confirm & save. The selected food starts a manual draft.
+    if (mealsBloc == null) {
       AppToast.show(
         context,
-        message: 'Added "${foodItem.name}" to your meal.',
-        type: AppToastType.success,
+        message: 'Meal review is unavailable right now.',
+        type: AppToastType.info,
       );
-      if (context.canPop()) context.pop();
       return;
     }
-
-    final nutrition = MealNutrition.fromItems([foodItem]);
-    final isToday =
-        _selectedDateTime.year == DateTime.now().year &&
-        _selectedDateTime.month == DateTime.now().month &&
-        _selectedDateTime.day == DateTime.now().day;
-    final dayLabel = isToday
-        ? 'Today'
-        : DateFormat('EEE, MMM d').format(_selectedDateTime);
-    final timeStr = DateFormat('h:mm a').format(_selectedDateTime);
-
-    final meal = LoggedMeal(
-      id: 'manual_${_selectedDateTime.microsecondsSinceEpoch}',
-      name: foodItem.name,
-      category: _selectedCategory,
-      timeLabel: '$dayLabel · $timeStr',
-      servingLabel: '${foodItem.amount} ${foodItem.unit} · Added manually',
-      imageUrl: '',
-      nutrition: nutrition,
-      foods: [foodItem],
-      loggedAt: _selectedDateTime,
-    );
-
-    mealsBloc?.add(MealSaveRequested(meal));
-    await showMealSavedConfirmation(context, savedMeal: meal);
+    mealsBloc
+      ..add(
+        MealManualDraftStarted(
+          category: _selectedCategory,
+          loggedAt: _selectedDateTime,
+        ),
+      )
+      ..add(MealDraftFoodAdded(foodItem));
+    GoRouter.maybeOf(
+      context,
+    )?.pushNamed('meal-review', queryParameters: const {'mode': 'manual'});
   }
 
   @override
   Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppSystemUi.greenHeader,
+      child: AppOverlayScaffold(
+        header: MealFlowHeader(
+          title: 'Your food entry',
+          subtitle: 'Add or edit food · Not saved yet',
+          backLabel: 'Home',
+          bodyHeight: AddFoodEntryScreen.headerHeight,
+          onBack: _leave,
+        ),
+        body: _buildBody(context),
+      ),
+    );
+  }
+
+  /// Inline results: the first few (with the selected food kept visible),
+  /// then "Show all N results" and, in Meals only, "Create custom food".
+  List<Widget> _buildResults(
+    BuildContext context,
+    List<FoodNutritionItem> displayed,
+    FoodNutritionItem? selected,
+  ) {
+    double v(double base) => AppResponsive.value(context, base);
+    final customFood = AddFoodCustomFoodButton(
+      onPressed: _openCustomFoodDialog,
+    );
+
+    if (displayed.isEmpty) {
+      return [
+        if (_showFavoritesOnly)
+          const AddFoodEmptyResults(
+            message: 'No favorite foods yet',
+            hint: 'Tap the star on a food in Meals to keep it here.',
+          )
+        else
+          AddFoodEmptyResults(
+            message: 'No matching foods in catalog',
+            hint: 'Check the spelling or create your own food.',
+            action: customFood,
+          ),
+      ];
+    }
+
+    const limit = AddFoodEntryScreen.collapsedResultCount;
+    final visible = displayed.take(limit).toList();
+    // A food picked on the full results screen stays visible here.
+    if (selected != null &&
+        !visible.any((f) => f.id == selected.id) &&
+        displayed.any((f) => f.id == selected.id)) {
+      visible
+        ..removeLast()
+        ..insert(0, selected);
+    }
+    final hasMore = displayed.length > limit;
+
+    return [
+      for (var i = 0; i < visible.length; i++) ...[
+        if (i > 0) SizedBox(height: v(12)),
+        AddFoodResultRow(
+          item: visible[i],
+          selected: selected?.id == visible[i].id,
+          favorite: _favoriteIds.contains(visible[i].id),
+          onSelect: () => setState(() => _selectFood(visible[i])),
+          onToggleFavorite: () => _toggleFavorite(visible[i].id),
+        ),
+      ],
+      if (hasMore || !_showFavoritesOnly) ...[
+        SizedBox(height: v(6)),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: v(16),
+          runSpacing: v(2),
+          children: [
+            if (hasMore)
+              AddFoodShowAllLink(
+                count: displayed.length,
+                onPressed: () => _openAllResults(displayed),
+              ),
+            if (!_showFavoritesOnly) customFood,
+          ],
+        ),
+      ],
+    ];
+  }
+
+  Widget _buildBody(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
     final userAllergies = _userAllergies(context);
     final displayed = _showFavoritesOnly
         ? _foods.where((f) => _favoriteIds.contains(f.id)).toList()
         : _foods;
-
-    final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0;
-    final preview = _selectedFood?.calculateFor(amount, _selectedUnit);
-    final matchedAllergens = _selectedFood == null
+    final selected = _selectedFood;
+    final matchedAllergens = selected == null
         ? const <String>[]
-        : _selectedFood!.allergens
+        : selected.allergens
               .where(
                 (a) => userAllergies.any(
                   (ua) => ua.toLowerCase() == a.toLowerCase(),
@@ -359,646 +508,99 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
               )
               .toList();
 
-    final topInset = MediaQuery.paddingOf(context).top;
-    const headerBaseHeight = 148.0;
-    final headerHeight = AppOverlayScaffold.contentTop(
-      context,
-      headerBaseHeight,
-    );
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: AppSystemUi.greenHeader,
-      child: AppOverlayScaffold(
-        header: Container(
-          width: double.infinity,
-          height: topInset + AppResponsive.value(context, headerBaseHeight),
-          padding: EdgeInsets.fromLTRB(
-            AppResponsive.value(context, 20),
-            topInset + AppResponsive.value(context, 8),
-            AppResponsive.value(context, 20),
-            AppResponsive.value(context, 16),
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        v(20),
+        AppOverlayScaffold.contentTop(
+              context,
+              AddFoodEntryScreen.headerHeight,
+            ) +
+            v(22),
+        v(20),
+        MediaQuery.paddingOf(context).bottom + v(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AddFoodSectionTitle('Find your food'),
+          SizedBox(height: v(10)),
+          AddFoodSearchField(
+            controller: _searchCtrl,
+            onChanged: _loadFoods,
+            onClear: () {
+              _searchCtrl.clear();
+              _loadFoods('');
+            },
           ),
-          decoration: BoxDecoration(
-            color: AppColors.green,
-            borderRadius: BorderRadius.only(
-              bottomLeft: Radius.circular(AppResponsive.value(context, 38)),
-              bottomRight: Radius.circular(AppResponsive.value(context, 38)),
+          SizedBox(height: v(13)),
+          AddFoodSourceTabs(
+            showFavorites: _showFavoritesOnly,
+            onChanged: (favorites) =>
+                setState(() => _showFavoritesOnly = favorites),
+          ),
+          SizedBox(height: v(10)),
+          AddFoodCaption(
+            _showFavoritesOnly
+                ? 'Your starred foods · Estimates per 100 g'
+                : 'Food database · Estimates per 100 g',
+          ),
+          SizedBox(height: v(12)),
+          ..._buildResults(context, displayed, selected),
+          if (selected != null) ...[
+            SizedBox(height: v(12)),
+            AddFoodPortionCard(
+              food: selected,
+              amountController: _amountCtrl,
+              onAmountChanged: (_) => setState(() {}),
+              unit: _selectedUnit,
+              units: _units,
+              onUnitChanged: (unit) => setState(() => _selectedUnit = unit),
+              matchedAllergens: matchedAllergens,
+            ),
+          ],
+          SizedBox(height: v(25)),
+          Text(
+            DateFormat('EEEE, MMM d').format(_selectedDateTime),
+            style: TextStyle(
+              color: AppColors.darkGreen,
+              fontSize: AppResponsive.font(context, 15),
+              fontWeight: FontWeight.w700,
             ),
           ),
-          child: Column(
+          SizedBox(height: v(20)),
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              InkWell(
-                onTap: () {
-                  if (context.canPop()) {
-                    context.pop();
-                  } else {
-                    context.go('/home');
-                  }
-                },
-                borderRadius: BorderRadius.circular(20),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.arrow_back_rounded,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        widget.mode == 'draft' ? 'Back' : 'Home',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: AppResponsive.font(context, 13),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
+              Expanded(
+                child: AddFoodSelectField(
+                  label: 'Meal',
+                  value: _selectedCategory,
+                  options: _occasions,
+                  onChanged: (category) =>
+                      setState(() => _selectedCategory = category),
                 ),
               ),
-              SizedBox(height: AppResponsive.value(context, 8)),
-              Text(
-                widget.mode == 'draft' ? 'Add food to meal' : 'Your food entry',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: AppResponsive.font(context, 26),
-                  fontWeight: FontWeight.w800,
-                  height: 1.15,
-                ),
-              ),
-              SizedBox(height: AppResponsive.value(context, 4)),
-              Text(
-                'Add or edit food · Not saved yet',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: AppColors.softGreen,
-                  fontSize: AppResponsive.font(context, 12.5),
+              SizedBox(width: v(12)),
+              Expanded(
+                child: AddFoodTapField(
+                  label: 'Time eaten',
+                  value: DateFormat('h:mm a').format(_selectedDateTime),
+                  onTap: _pickTime,
                 ),
               ),
             ],
           ),
-        ),
-        body: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            AppResponsive.value(context, 20),
-            headerHeight + AppResponsive.value(context, 16),
-            AppResponsive.value(context, 20),
-            AppResponsive.value(context, 32),
+          SizedBox(height: v(25)),
+          MealPrimaryPillButton(
+            label: 'Edit entry',
+            icon: Icons.arrow_outward_rounded,
+            onPressed: _saveEntry,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Find your food',
-                style: TextStyle(
-                  color: AppColors.darkGreen,
-                  fontSize: AppResponsive.font(context, 17),
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              SizedBox(height: AppResponsive.value(context, 10)),
-              // Search field
-              TextField(
-                controller: _searchCtrl,
-                onChanged: _loadFoods,
-                decoration: InputDecoration(
-                  hintText: 'Search chicken, oats, yogurt, avocado...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: _searchCtrl.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            _loadFoods('');
-                          },
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(100),
-                    borderSide: const BorderSide(color: AppColors.borderGreen),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(100),
-                    borderSide: BorderSide(
-                      color: AppColors.borderGreen.withValues(alpha: 0.7),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(height: AppResponsive.value(context, 10)),
-              // Meals / Favorites pill switcher matching Figma
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: AppColors.softGreen,
-                  borderRadius: BorderRadius.circular(100),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _SourceTab(
-                        label: 'Meals',
-                        selected: !_showFavoritesOnly,
-                        onTap: () => setState(() => _showFavoritesOnly = false),
-                      ),
-                    ),
-                    Expanded(
-                      child: _SourceTab(
-                        label: _favoriteIds.isNotEmpty
-                            ? 'Favorites (${_favoriteIds.length})'
-                            : 'Favorites',
-                        selected: _showFavoritesOnly,
-                        onTap: () => setState(() => _showFavoritesOnly = true),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: AppResponsive.value(context, 8)),
-              Text(
-                'Food database · Estimates per 100 g',
-                style: TextStyle(
-                  color: AppColors.mutedGreen,
-                  fontSize: AppResponsive.font(context, 11.5),
-                ),
-              ),
-              SizedBox(height: AppResponsive.value(context, 10)),
-              // Results list
-              if (displayed.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.all(AppResponsive.value(context, 18)),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppColors.softGreen),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        _showFavoritesOnly
-                            ? 'No favorite foods starred yet'
-                            : 'No matching foods in catalog',
-                        style: TextStyle(
-                          color: AppColors.darkGreen,
-                          fontSize: AppResponsive.font(context, 14),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      SizedBox(height: AppResponsive.value(context, 8)),
-                      OutlinedButton.icon(
-                        onPressed: _openCustomFoodDialog,
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('Add custom food'),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 240),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: displayed.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (_, index) {
-                      final item = displayed[index];
-                      final isSelected = _selectedFood?.id == item.id;
-                      final isFav = _favoriteIds.contains(item.id);
-                      final baseline = item.calculateFor(
-                        item.defaultAmount,
-                        item.defaultUnit,
-                      );
-                      return InkWell(
-                        onTap: () => setState(() => _selectFood(item)),
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: AppResponsive.value(context, 14),
-                            vertical: AppResponsive.value(context, 10),
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.softGreen
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.green
-                                  : AppColors.softGreen,
-                              width: isSelected ? 1.5 : 1,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      item.name,
-                                      style: TextStyle(
-                                        color: AppColors.darkGreen,
-                                        fontSize: AppResponsive.font(
-                                          context,
-                                          14,
-                                        ),
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${item.defaultAmount.toStringAsFixed(0)} ${item.defaultUnit} · '
-                                      '${baseline.calories} kcal · ${baseline.protein.round()}g P',
-                                      style: TextStyle(
-                                        color: AppColors.mutedGreen,
-                                        fontSize: AppResponsive.font(
-                                          context,
-                                          11.5,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  isFav
-                                      ? Icons.star_rounded
-                                      : Icons.star_border_rounded,
-                                  color: isFav
-                                      ? const Color(0xFFD19A00)
-                                      : AppColors.mutedGreen,
-                                ),
-                                onPressed: () => _toggleFavorite(item.id),
-                              ),
-                              Container(
-                                width: 26,
-                                height: 26,
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? AppColors.green
-                                      : Colors.transparent,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? AppColors.green
-                                        : AppColors.borderGreen,
-                                  ),
-                                ),
-                                child: Icon(
-                                  isSelected
-                                      ? Icons.check_rounded
-                                      : Icons.add_rounded,
-                                  size: 16,
-                                  color: isSelected
-                                      ? Colors.white
-                                      : AppColors.mutedGreen,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: _openCustomFoodDialog,
-                  icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
-                  label: const Text('Create custom food'),
-                ),
-              ),
-              if (_selectedFood != null) ...[
-                SizedBox(height: AppResponsive.value(context, 8)),
-                // Portion + live macro card
-                Container(
-                  padding: EdgeInsets.all(AppResponsive.value(context, 16)),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.softGreen),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Portion for ${_selectedFood!.name}',
-                        style: TextStyle(
-                          color: AppColors.darkGreen,
-                          fontSize: AppResponsive.font(context, 14.5),
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      SizedBox(height: AppResponsive.value(context, 10)),
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 2,
-                            child: TextField(
-                              controller: _amountCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              onChanged: (_) => setState(() {}),
-                              decoration: InputDecoration(
-                                labelText: 'Amount',
-                                filled: true,
-                                fillColor: AppColors.cream,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            flex: 2,
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _selectedUnit,
-                              isExpanded: true,
-                              decoration: InputDecoration(
-                                labelText: 'Unit',
-                                filled: true,
-                                fillColor: AppColors.cream,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              items: _units
-                                  .map(
-                                    (u) => DropdownMenuItem(
-                                      value: u,
-                                      child: Text(u),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setState(() => _selectedUnit = val);
-                                }
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (preview != null) ...[
-                        SizedBox(height: AppResponsive.value(context, 12)),
-                        Container(
-                          width: double.infinity,
-                          padding: EdgeInsets.all(
-                            AppResponsive.value(context, 12),
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.softGreen,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  '${preview.calories} kcal',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: AppColors.darkGreen,
-                                    fontSize: AppResponsive.font(context, 17),
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: AppResponsive.value(context, 8)),
-                              Flexible(
-                                child: Text(
-                                  'P ${preview.protein.round()}g · C ${preview.carbs.round()}g · F ${preview.fat.round()}g',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.right,
-                                  style: TextStyle(
-                                    color: AppColors.darkGreen,
-                                    fontSize: AppResponsive.font(context, 12),
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      if (matchedAllergens.isNotEmpty) ...[
-                        SizedBox(height: AppResponsive.value(context, 10)),
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppColors.peach,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.warning_amber_rounded,
-                                color: AppColors.darkGreen,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Allergen alert: matches ${matchedAllergens.join(', ')} in your profile.',
-                                  style: const TextStyle(
-                                    color: AppColors.darkGreen,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-              if (widget.mode != 'draft') ...[
-                SizedBox(height: AppResponsive.value(context, 14)),
-                Text(
-                  DateFormat('EEEE, MMM d').format(_selectedDateTime),
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 14),
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 8)),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _selectedCategory,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: 'Meal',
-                          filled: true,
-                          fillColor: Colors.white,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        items: _occasions
-                            .map(
-                              (c) => DropdownMenuItem(value: c, child: Text(c)),
-                            )
-                            .toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _selectedCategory = val);
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: InkWell(
-                        onTap: _pickTime,
-                        borderRadius: BorderRadius.circular(14),
-                        child: InputDecorator(
-                          decoration: InputDecoration(
-                            labelText: 'Time eaten',
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                DateFormat('h:mm a').format(_selectedDateTime),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                size: 18,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              SizedBox(height: AppResponsive.value(context, 20)),
-              SizedBox(
-                width: double.infinity,
-                height: AppResponsive.value(context, 52),
-                child: ElevatedButton(
-                  onPressed: _saveEntry,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.green,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppResponsive.value(context, 18),
-                    ),
-                    shape: const StadiumBorder(),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.mode == 'draft'
-                              ? 'Add to meal review'
-                              : 'Save entry to diary',
-                          style: TextStyle(
-                            fontSize: AppResponsive.font(context, 15),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        width: AppResponsive.value(context, 32),
-                        height: AppResponsive.value(context, 32),
-                        decoration: const BoxDecoration(
-                          color: AppColors.lime,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.north_east_rounded,
-                          color: AppColors.darkGreen,
-                          size: 18,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              SizedBox(height: AppResponsive.value(context, 8)),
-              Center(
-                child: Text(
-                  widget.mode == 'draft'
-                      ? 'Macros recalculate automatically inside your meal review.'
-                      : 'Saved entries update Diary, Home and Progress.',
-                  style: TextStyle(
-                    color: AppColors.mutedGreen,
-                    fontSize: AppResponsive.font(context, 11.5),
-                  ),
-                ),
-              ),
-            ],
+          SizedBox(height: v(14)),
+          const AddFoodCaption(
+            'Saved entries update Diary, Home and Progress.',
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SourceTab extends StatelessWidget {
-  const _SourceTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.green : Colors.transparent,
-          borderRadius: BorderRadius.circular(100),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? Colors.white : AppColors.darkGreen,
-            fontSize: AppResponsive.font(context, 12.5),
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        ],
       ),
     );
   }
