@@ -98,7 +98,7 @@ class FoodPreferencesScreen extends StatelessWidget {
                 title: 'Dietary pattern',
                 subtitle: 'Choose one, or leave it open.',
               ),
-              SizedBox(height: AppResponsive.value(context, 7)),
+              SizedBox(height: AppResponsive.value(context, 10)),
               OnboardingChoiceWrap(
                 values: const [
                   'No preference',
@@ -112,12 +112,12 @@ class FoodPreferencesScreen extends StatelessWidget {
                   DietaryPreferenceToggled(value),
                 ),
               ),
-              SizedBox(height: AppResponsive.value(context, 17)),
+              SizedBox(height: AppResponsive.value(context, 19)),
               const OnboardingSectionLabel(
                 title: 'Favorite foods',
                 subtitle: 'Choose a few. You can add your own.',
               ),
-              SizedBox(height: AppResponsive.value(context, 7)),
+              SizedBox(height: AppResponsive.value(context, 10)),
               OnboardingChoiceWrap(
                 values: mergedFavorites,
                 selected: state.profile.favoriteFoods,
@@ -125,45 +125,32 @@ class FoodPreferencesScreen extends StatelessWidget {
                   FavoriteFoodToggled(value),
                 ),
               ),
-              SizedBox(height: AppResponsive.value(context, 10)),
+              SizedBox(height: AppResponsive.value(context, 8)),
+              // Not in the Figma frame; styled as a chip to match it.
               Align(
                 alignment: Alignment.centerLeft,
-                child: ActionChip(
-                  avatar: const Icon(
-                    Icons.add_rounded,
-                    size: 16,
-                    color: AppColors.green,
-                  ),
-                  label: Text(
-                    'Add custom food',
-                    style: TextStyle(
-                      color: AppColors.darkGreen,
-                      fontSize: AppResponsive.font(context, 12),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: AppColors.borderGreen),
-                  onPressed: () => _showAddFavoriteDialog(context),
+                child: OnboardingChoiceChip(
+                  label: 'Add custom food',
+                  selected: false,
+                  leadingIcon: Icons.add_rounded,
+                  onTap: () => _showAddFavoriteDialog(context),
                 ),
               ),
+              SizedBox(height: AppResponsive.value(context, 24)),
               const Spacer(),
               Text(
                 'Optional. Skipping never clears allergy restrictions.',
-                textAlign: TextAlign.center,
                 style: onboardingBodyStyle(context),
               ),
-              SizedBox(height: AppResponsive.value(context, 10)),
+              SizedBox(height: AppResponsive.value(context, 13)),
               AppActionButton(
                 label: 'Continue',
                 onPressed: () => context.pushNamed('allergies'),
               ),
-              SizedBox(height: AppResponsive.value(context, 12)),
               OnboardingTextLink(
                 label: 'Skip food preferences',
                 onTap: () => context.pushNamed('allergies'),
               ),
-              SizedBox(height: AppResponsive.value(context, 9)),
             ],
           );
         },

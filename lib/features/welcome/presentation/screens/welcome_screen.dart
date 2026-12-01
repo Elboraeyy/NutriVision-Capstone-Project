@@ -11,6 +11,9 @@ import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_green_header.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 
+/// Header body height below the status bar (Figma Welcome, 206:5696).
+const double _headerHeight = 141;
+
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key, this.onSignIn, this.onSignUp});
 
@@ -81,8 +84,12 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             child: const AppGreenHeader(
               title: 'NutriVision',
               subtitle: 'A little clarity. Every day.',
-              height: AppResponsive.standardHeaderHeight,
-              cornerRadius: 70,
+              height: _headerHeight,
+              cornerRadius: 60,
+              alignment: Alignment(0, -.49),
+              titleSize: 25,
+              subtitleSize: 11.5,
+              subtitleGap: 22,
             ),
           ),
         ),
@@ -104,7 +111,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                       top:
                           AppOverlayScaffold.contentTop(
                             context,
-                            AppResponsive.standardHeaderHeight,
+                            _headerHeight,
                           ) +
                           AppResponsive.value(context, 18),
                     ),
@@ -114,11 +121,18 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _Introduction(compact: isCompact),
+                          SizedBox(height: AppResponsive.value(context, 16)),
                           const Spacer(),
                           _EntryActions(
                             compact: isCompact,
                             onSignIn: widget.onSignIn,
                             onSignUp: widget.onSignUp,
+                          ),
+                          // Keeps the footer above the home indicator.
+                          SizedBox(
+                            height:
+                                MediaQuery.paddingOf(context).bottom +
+                                AppResponsive.value(context, 11),
                           ),
                         ],
                       ),
@@ -151,7 +165,7 @@ class _Introduction extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: AppResponsive.value(context, compact ? 195 : 220),
+          height: AppResponsive.value(context, compact ? 190 : 220),
           child: Center(
             child: SvgPicture.asset(
               AppAssets.foodIllustration,
@@ -160,9 +174,9 @@ class _Introduction extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(height: AppResponsive.value(context, compact ? 10 : 14)),
-        const _ValueProposition(),
-        SizedBox(height: AppResponsive.value(context, compact ? 12 : 18)),
+        SizedBox(height: AppResponsive.value(context, compact ? 16 : 24)),
+        _ValueProposition(compact: compact),
+        SizedBox(height: AppResponsive.value(context, compact ? 14 : 22)),
         _Benefits(compact: compact),
       ],
     );
@@ -170,7 +184,9 @@ class _Introduction extends StatelessWidget {
 }
 
 class _ValueProposition extends StatelessWidget {
-  const _ValueProposition();
+  const _ValueProposition({this.compact = false});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +202,7 @@ class _ValueProposition extends StatelessWidget {
             height: 1.15,
           ),
         ),
-        SizedBox(height: AppResponsive.value(context, 5)),
+        SizedBox(height: AppResponsive.value(context, compact ? 8 : 13)),
         Text(
           'Find your balance.',
           style: TextStyle(
@@ -196,14 +212,12 @@ class _ValueProposition extends StatelessWidget {
             height: 1.15,
           ),
         ),
-        SizedBox(height: AppResponsive.value(context, 10)),
+        SizedBox(height: AppResponsive.value(context, 12)),
         Text(
           'Log your meals, understand your nutrition, and discover food that fits your life.',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: AppColors.mutedGreen,
-            fontSize: AppResponsive.font(context, 13),
+            fontSize: AppResponsive.font(context, 13.5),
             fontWeight: FontWeight.w400,
             height: 1.4,
           ),
@@ -220,35 +234,39 @@ class _Benefits extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _Benefit(
-            compact: compact,
-            backgroundColor: AppColors.softGreen,
-            assetPath: AppAssets.scanLine,
-            label: 'Scan meals',
+    // Equal tile heights when one label wraps at a large text size.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _Benefit(
+              compact: compact,
+              backgroundColor: AppColors.softGreen,
+              assetPath: AppAssets.scanLine,
+              label: 'Scan meals',
+            ),
           ),
-        ),
-        SizedBox(width: AppResponsive.value(context, 9)),
-        Expanded(
-          child: _Benefit(
-            compact: compact,
-            backgroundColor: AppColors.yellow,
-            assetPath: AppAssets.utensils,
-            label: 'Find recipes',
+          SizedBox(width: AppResponsive.value(context, 9)),
+          Expanded(
+            child: _Benefit(
+              compact: compact,
+              backgroundColor: AppColors.yellow,
+              assetPath: AppAssets.utensils,
+              label: 'Find recipes',
+            ),
           ),
-        ),
-        SizedBox(width: AppResponsive.value(context, 9)),
-        Expanded(
-          child: _Benefit(
-            compact: compact,
-            backgroundColor: AppColors.peach,
-            assetPath: AppAssets.sprout,
-            label: 'Your goals',
+          SizedBox(width: AppResponsive.value(context, 9)),
+          Expanded(
+            child: _Benefit(
+              compact: compact,
+              backgroundColor: AppColors.peach,
+              assetPath: AppAssets.sprout,
+              label: 'Your goals',
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -268,12 +286,15 @@ class _Benefit extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A minimum (not fixed) height lets the label wrap at large text sizes.
     return Container(
-      height: AppResponsive.value(context, compact ? 66 : 72),
+      constraints: BoxConstraints(
+        minHeight: AppResponsive.value(context, compact ? 64 : 68),
+      ),
       padding: EdgeInsets.all(AppResponsive.value(context, 13)),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 18)),
+        borderRadius: BorderRadius.circular(AppResponsive.value(context, 16)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,10 +305,9 @@ class _Benefit extends StatelessWidget {
             width: AppResponsive.value(context, 22),
             height: AppResponsive.value(context, 22),
           ),
+          SizedBox(height: AppResponsive.value(context, compact ? 5 : 9)),
           Text(
             label,
-            maxLines: 1,
-            overflow: TextOverflow.clip,
             style: TextStyle(
               color: AppColors.darkGreen,
               fontSize: AppResponsive.font(context, 11),
@@ -321,7 +341,7 @@ class _EntryActions extends StatelessWidget {
           circleColor: AppColors.lime,
           onPressed: onSignUp,
         ),
-        SizedBox(height: AppResponsive.value(context, compact ? 8 : 11)),
+        SizedBox(height: AppResponsive.value(context, compact ? 8 : 10)),
         _ActionButton(
           compact: compact,
           label: 'Sign In',
@@ -331,13 +351,13 @@ class _EntryActions extends StatelessWidget {
           borderColor: AppColors.borderGreen,
           onPressed: onSignIn,
         ),
-        SizedBox(height: AppResponsive.value(context, compact ? 8 : 11)),
+        SizedBox(height: AppResponsive.value(context, compact ? 8 : 10)),
         Text(
           'Your preferences. Your pace.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppColors.mutedGreen,
-            fontSize: AppResponsive.font(context, compact ? 10 : 11),
+            fontSize: AppResponsive.font(context, compact ? 10 : 10.5),
             fontWeight: FontWeight.w400,
             height: 1.2,
           ),
@@ -368,51 +388,54 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(100),
-        child: Ink(
-          height: AppResponsive.value(context, compact ? 52 : 56),
-          padding: EdgeInsets.only(
-            left: AppResponsive.value(context, 21),
-            right: AppResponsive.value(context, 8),
-          ),
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(100),
-            border: borderColor == null
-                ? null
-                : Border.all(color: borderColor!),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: labelColor,
-                  fontSize: AppResponsive.font(context, 16),
-                  fontWeight: FontWeight.w800,
-                  height: 1,
+    return Semantics(
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(100),
+          child: Ink(
+            height: AppResponsive.value(context, compact ? 50 : 52),
+            padding: EdgeInsets.only(
+              left: AppResponsive.value(context, 21),
+              right: AppResponsive.value(context, 8),
+            ),
+            decoration: BoxDecoration(
+              color: backgroundColor,
+              borderRadius: BorderRadius.circular(100),
+              border: borderColor == null
+                  ? null
+                  : Border.all(color: borderColor!),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: labelColor,
+                    fontSize: AppResponsive.font(context, 16),
+                    fontWeight: FontWeight.w800,
+                    height: 1,
+                  ),
                 ),
-              ),
-              Container(
-                width: AppResponsive.value(context, compact ? 38 : 40),
-                height: AppResponsive.value(context, compact ? 38 : 40),
-                decoration: BoxDecoration(
-                  color: circleColor,
-                  shape: BoxShape.circle,
+                Container(
+                  width: AppResponsive.value(context, compact ? 34 : 36),
+                  height: AppResponsive.value(context, compact ? 34 : 36),
+                  decoration: BoxDecoration(
+                    color: circleColor,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: SvgPicture.asset(
+                    AppAssets.arrowRight,
+                    width: AppResponsive.value(context, 20),
+                    height: AppResponsive.value(context, 20),
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: SvgPicture.asset(
-                  AppAssets.arrowRight,
-                  width: AppResponsive.value(context, 21),
-                  height: AppResponsive.value(context, 21),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

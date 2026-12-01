@@ -24,7 +24,7 @@ class GoalScreen extends StatelessWidget {
               ...onboardingGoalOptions.map(
                 (option) => Padding(
                   padding: EdgeInsets.only(
-                    bottom: AppResponsive.value(context, 8),
+                    bottom: AppResponsive.value(context, 10),
                   ),
                   child: OnboardingGoalOption(
                     option: option,
@@ -35,19 +35,19 @@ class GoalScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              SizedBox(height: AppResponsive.value(context, 3)),
+              SizedBox(height: AppResponsive.value(context, 9)),
               Text(
-                'A starting point, not a strict rule. We’ll keep your preferences\nand restrictions in mind.',
-                textAlign: TextAlign.center,
+                'A starting point, not a strict rule. We’ll keep your '
+                'preferences and restrictions in mind.',
                 style: onboardingBodyStyle(context),
               ),
+              SizedBox(height: AppResponsive.value(context, 24)),
               const Spacer(),
               Text(
                 'You can change your goal anytime in your profile.',
-                textAlign: TextAlign.center,
                 style: onboardingBodyStyle(context),
               ),
-              SizedBox(height: AppResponsive.value(context, 10)),
+              SizedBox(height: AppResponsive.value(context, 13)),
               AppActionButton(
                 label: 'Continue',
                 onPressed: () {
@@ -62,7 +62,6 @@ class GoalScreen extends StatelessWidget {
                   context.pushNamed('onboarding-profile');
                 },
               ),
-              SizedBox(height: AppResponsive.value(context, 12)),
             ],
           );
         },
