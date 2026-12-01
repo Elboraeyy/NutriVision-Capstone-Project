@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_responsive.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_responsive.dart';
 
-/// Green, left-aligned header used by the meal logging flow screens, matching
-/// the Figma "Flow header" (back action, large title, short subtitle).
-class MealFlowHeader extends StatelessWidget {
-  const MealFlowHeader({
+/// Green, left-aligned flow header shared by the meals, meal plan, profile,
+/// and AI assistant screens, matching the Figma "Flow header" (back action,
+/// large title, short subtitle).
+class AppFlowHeader extends StatelessWidget {
+  const AppFlowHeader({
     super.key,
     required this.title,
     required this.subtitle,

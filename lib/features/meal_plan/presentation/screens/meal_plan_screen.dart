@@ -10,7 +10,7 @@ import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../meals/domain/entities/logged_meal.dart';
 import '../../../meals/presentation/bloc/meals_bloc.dart';
-import '../../../meals/presentation/widgets/food_diary_widgets.dart';
+import '../../../../core/widgets/app_date_switcher.dart';
 import '../../../meals/presentation/widgets/meal_details_widgets.dart';
 import '../../domain/entities/daily_meal_plan.dart';
 import '../../domain/entities/planned_meal.dart';
@@ -273,7 +273,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DiaryDateSwitcher(
+          AppDateSwitcher(
             date: selectedDate,
             isToday: DateUtils.isSameDay(selectedDate, today),
             onPrevious: () => _changeDate(

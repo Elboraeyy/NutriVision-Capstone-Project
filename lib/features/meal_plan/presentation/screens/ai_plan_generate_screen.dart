@@ -8,7 +8,7 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_action_button.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
-import '../../../meals/presentation/widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 import '../../../onboarding/domain/entities/onboarding_profile.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/daily_meal_plan.dart';
@@ -246,7 +246,7 @@ class _AiPlanGenerateScreenState extends State<AiPlanGenerateScreen> {
       listenWhen: _listenWhen,
       listener: _onResult,
       builder: (context, state) => AppOverlayScaffold(
-        header: MealFlowHeader(
+        header: AppFlowHeader(
           title: 'Make room for good food.',
           subtitle: 'AI Meal Plan Generator, Preview & Edit',
           bodyHeight: AiPlanGenerateScreen.headerHeight,

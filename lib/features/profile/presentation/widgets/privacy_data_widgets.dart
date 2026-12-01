@@ -6,7 +6,7 @@ import '../../../../core/theme/app_responsive.dart';
 // Privacy & Data Management sections, matching the Figma "Privacy & Data
 // Management" frame (206:5750) at the 390 reference width. See
 // docs/figma/profile/privacy-data-management/design-notes.md. The header is
-// the shared MealFlowHeader.
+// the shared AppFlowHeader.
 
 TextStyle _cardTitleStyle(BuildContext context) => TextStyle(
   color: AppColors.darkGreen,

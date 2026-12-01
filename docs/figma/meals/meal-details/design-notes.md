@@ -74,11 +74,11 @@ None open; see the decisions below.
 
 Code: `meals/presentation/screens/meal_details_screen.dart`,
 `meals/presentation/widgets/meal_details_widgets.dart` (shared
-`MealFlowHeader`, `bodyHeight: 140`).
+`AppFlowHeader`, `bodyHeight: 140`).
 
 | Item | Decision |
 | --- | --- |
-| Header | Shared `MealFlowHeader` ("Back", "Meal details", date · slot at time); the old `MealDetailsHeader` is removed |
+| Header | Shared `AppFlowHeader` ("Back", "Meal details", date · slot at time); the old `MealDetailsHeader` is removed |
 | Photo | 236 high, radius 24, no shadow, semantic label "Photo of <meal>" |
 | Status chip | "Eaten · Included in daily totals" (eaten), "Planned · Not in daily totals" (not eaten), "AI scan review · Not yet in diary" (scan review, before saving) |
 | Ingredients | One `yellow` card with dividers (was separate cards with a raw hex colour). Row subtitles show the item's calculated kcal and macros: the model has no food description such as "Skinless, cooked", so Figma's descriptions are not shown |

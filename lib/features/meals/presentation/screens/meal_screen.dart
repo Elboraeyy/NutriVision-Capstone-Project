@@ -15,7 +15,7 @@ import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../bloc/meals_bloc.dart';
 import '../widgets/meal_details_widgets.dart';
-import '../widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 import '../widgets/meal_prompt_dialogs.dart';
 import '../widgets/meal_review_widgets.dart';
 import '../widgets/meal_saved_sheet.dart';
@@ -29,7 +29,7 @@ class MealScreen extends StatefulWidget {
   final VoidCallback? onConfirm;
   final String? mode;
 
-  static const double _headerHeight = MealFlowHeader.height;
+  static const double _headerHeight = AppFlowHeader.height;
 
   @override
   State<MealScreen> createState() => _MealScreenState();
@@ -44,7 +44,7 @@ class _MealScreenState extends State<MealScreen> {
 
   Widget _header({required bool isEditing, required bool isScan}) {
     final text = mealReviewHeaderText(isEditing: isEditing, isScan: isScan);
-    return MealFlowHeader(
+    return AppFlowHeader(
       title: text.title,
       subtitle: text.subtitle,
       onBack: () => Navigator.maybePop(context),

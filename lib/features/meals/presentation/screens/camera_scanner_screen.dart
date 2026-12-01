@@ -9,7 +9,7 @@ import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../bloc/meals_bloc.dart';
 import '../widgets/camera_scanner_widgets.dart';
-import '../widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 
 /// Thin route screen for scanning a meal using the camera or gallery.
 class CameraScannerScreen extends StatelessWidget {
@@ -24,7 +24,7 @@ class CameraScannerScreen extends StatelessWidget {
   final VoidCallback? onChoosePhoto;
   final VoidCallback? onTakePhoto;
 
-  static const double _headerHeight = MealFlowHeader.height;
+  static const double _headerHeight = AppFlowHeader.height;
 
   void _openAnalyzing(BuildContext context, String sourceLabel) {
     try {
@@ -42,7 +42,7 @@ class CameraScannerScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
-        header: MealFlowHeader(
+        header: AppFlowHeader(
           title: 'Scan your meal',
           subtitle: 'A quick photo. A clearer food diary.',
           onBack: onBack ?? () => Navigator.maybePop(context),

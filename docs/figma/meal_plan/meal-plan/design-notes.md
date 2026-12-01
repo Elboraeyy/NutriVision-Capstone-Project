@@ -72,7 +72,7 @@ from the "Weekly Meal Plan" link.)
   "NutriVision" 15 Bold, title 30 ExtraBold wrapping at the Figma width,
   subtitle 14 `softGreen`; the text block scales down instead of clipping.
 - One scrolling body (the nutrition card no longer floats over the header):
-  reused `DiaryDateSwitcher`; "Generate plan" with `MealPrimaryPillButton`;
+  reused `AppDateSwitcher`; "Generate plan" with `MealPrimaryPillButton`;
   `PlannedNutritionCard`; day header 20 ExtraBold + "Edit plan ↗" and the
   planned/logged summary; `PlannedMealRow`s; `WeeklyMealPlanLink`.
 - `PlannedNutritionCard` (shared): `surfaceGreen`, radius 30, title 20,

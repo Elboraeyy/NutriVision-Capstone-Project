@@ -69,7 +69,7 @@ Primary CTA reads "Edit entry" on an add screen. **Decided (owner,
 
 - Sections live in `widgets/add_food_entry_widgets.dart`; the screen keeps
   state and the save flow only (1,005 → 603 lines).
-- Header: shared `MealFlowHeader` with body height 140 (the 184 flow header,
+- Header: shared `AppFlowHeader` with body height 140 (the 184 flow header,
   like Meal Details). Log: "Home" / "Your food entry"; draft: "Back" /
   "Add food to meal".
 - "Find your food" 20 ExtraBold; white pill search (`borderGreen`, ✕ clear);

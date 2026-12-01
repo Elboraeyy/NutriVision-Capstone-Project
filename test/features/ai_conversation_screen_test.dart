@@ -17,7 +17,7 @@ import 'package:nutrivision_capstone_project/features/meals/domain/usecases/dele
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/get_recent_meals.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/save_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/bloc/meals_bloc.dart';
-import 'package:nutrivision_capstone_project/features/meals/presentation/widgets/food_diary_widgets.dart';
+import 'package:nutrivision_capstone_project/core/widgets/app_meal_suggestion_card.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/data/repositories/in_memory_recommendations_repository.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/domain/usecases/get_recipe_details.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/domain/usecases/get_recommended_recipes.dart';
@@ -252,7 +252,7 @@ void main() {
     );
     await _scrollTo(tester, find.text(messages.last.text));
     expect(find.textContaining('Review ingredient labels'), findsOneWidget);
-    expect(find.byType(DiaryAiSuggestionCard), findsOneWidget);
+    expect(find.byType(AppMealSuggestionCard), findsOneWidget);
     expect(find.text('AI suggestion'), findsOneWidget);
     expect(find.text('For dinner'), findsOneWidget);
     expect(find.bySemanticsLabel('Add to diary'), findsOneWidget);

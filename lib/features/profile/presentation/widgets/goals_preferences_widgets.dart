@@ -7,7 +7,7 @@ import '../../../../core/theme/app_responsive.dart';
 // Goals & Dietary Preferences sections, matching the Figma "Goals & Dietary
 // Preferences" frame (206:5938) at the 390 reference width. See
 // docs/figma/profile/goals-dietary-preferences/design-notes.md. The header
-// is the shared MealFlowHeader.
+// is the shared AppFlowHeader.
 
 TextStyle _cardTitleStyle(BuildContext context) => TextStyle(
   color: AppColors.darkGreen,

@@ -19,7 +19,9 @@ import '../../domain/entities/meal_food_item.dart';
 import '../../domain/entities/meal_nutrition.dart';
 import '../bloc/meals_bloc.dart';
 import '../widgets/food_diary_widgets.dart';
-import '../widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_date_switcher.dart';
+import '../../../../core/widgets/app_flow_header.dart';
+import '../../../../core/widgets/app_meal_suggestion_card.dart';
 import '../widgets/meal_saved_sheet.dart';
 
 /// Meal slot shown as a section of the diary.
@@ -316,7 +318,7 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
-        header: MealFlowHeader(
+        header: AppFlowHeader(
           title: 'Your food diary',
           subtitle: 'A little more clarity, meal by meal.',
           backLabel: 'Home',
@@ -359,7 +361,7 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DiaryDateSwitcher(
+          AppDateSwitcher(
             date: _selectedDate,
             isToday: _isToday,
             onPrevious: () => _changeDay(-1),
@@ -414,7 +416,7 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
         widgets
           ..add(gap)
           ..add(
-            DiaryAiSuggestionCard(
+            AppMealSuggestionCard(
               title: suggestion.title,
               description: suggestion.description,
               tag: suggestion.tag,

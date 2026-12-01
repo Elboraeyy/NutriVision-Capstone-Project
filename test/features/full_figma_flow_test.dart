@@ -7,7 +7,7 @@ import 'package:nutrivision_capstone_project/features/ai_assistant/presentation/
 import 'package:nutrivision_capstone_project/features/home/presentation/screens/home_screen.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/ai_plan_generate_screen.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/meal_plan_screen.dart';
-import 'package:nutrivision_capstone_project/features/meals/presentation/widgets/food_diary_widgets.dart';
+import 'package:nutrivision_capstone_project/core/widgets/app_meal_suggestion_card.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/add_food_entry_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/analyzing_meal_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/food_diary_screen.dart';
@@ -204,7 +204,7 @@ void main() {
       await _flushUi(tester);
 
       // The AI suggestion card opens its recipe.
-      final suggestion = find.byType(DiaryAiSuggestionCard).first;
+      final suggestion = find.byType(AppMealSuggestionCard).first;
       await tester.runAsync(
         () => Scrollable.ensureVisible(
           tester.element(suggestion),

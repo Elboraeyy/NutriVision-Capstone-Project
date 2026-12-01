@@ -54,7 +54,7 @@ None.
 
 ## Implementation (2026-11-29)
 
-- Header: shared `MealFlowHeader` (body height 134 = the 174 flow header):
+- Header: shared `AppFlowHeader` (body height 134 = the 174 flow header):
   "Back", "A good day ahead.", "<Weekday, Mon d, yyyy> · Daily Meal Plan".
 - One scrolling body: `PlannedNutritionCard` (restyled with Meal Plan),
   "On your menu" 20 ExtraBold, meal cards, footnote 13. The nutrition card no

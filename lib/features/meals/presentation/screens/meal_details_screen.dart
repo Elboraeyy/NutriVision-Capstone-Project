@@ -13,7 +13,7 @@ import '../../domain/entities/meal_food_item.dart';
 import '../../domain/entities/meal_nutrition.dart';
 import '../bloc/meals_bloc.dart';
 import '../widgets/meal_details_widgets.dart';
-import '../widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 import '../widgets/meal_saved_sheet.dart';
 
 /// Thin route screen displaying logged meal details, macros, and ingredients,
@@ -108,7 +108,7 @@ class _MealDetailsScreenState extends State<MealDetailsScreen> {
 
   void _goBack() => Navigator.maybePop(context);
 
-  Widget _header(String subtitle) => MealFlowHeader(
+  Widget _header(String subtitle) => AppFlowHeader(
     title: 'Meal details',
     subtitle: subtitle,
     bodyHeight: MealDetailsScreen.headerHeight,

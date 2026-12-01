@@ -7,7 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
-import '../../../meals/presentation/widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 import '../bloc/meal_plan_bloc.dart';
 import '../widgets/meal_plan_widgets.dart';
 
@@ -56,7 +56,7 @@ class EditMealPlanScreen extends StatelessWidget {
       builder: (context, state) {
         final plan = state.activePlan;
         return AppOverlayScaffold(
-          header: MealFlowHeader(
+          header: AppFlowHeader(
             title: 'A good day ahead.',
             subtitle: plan == null
                 ? 'Daily Meal Plan'

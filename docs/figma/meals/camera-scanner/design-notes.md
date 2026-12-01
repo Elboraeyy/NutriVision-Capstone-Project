@@ -32,7 +32,7 @@ Status: implemented
 
 | Item | Decision | Class |
 | --- | --- | --- |
-| Header | New shared `MealFlowHeader` (meals feature), left-aligned like the already aligned Meal Details header | Confirmed |
+| Header | New shared `AppFlowHeader` (meals feature), left-aligned like the already aligned Meal Details header | Confirmed |
 | Back label | Figma shows "Home"; kept "Back", because the scanner is also opened from Meal Plan | Proposed |
 | "SCANNER" chip and "zoom · AI ready" text | Removed; not in Figma | Confirmed |
 | Viewfinder photo | Kept the existing sample image (no camera integration exists), with an icon fallback | Inferred |

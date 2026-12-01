@@ -11,7 +11,7 @@ import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
-import '../../../meals/presentation/widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 import '../../domain/entities/profile_settings.dart';
 import '../bloc/profile_bloc.dart';
 import '../widgets/notifications_settings_widgets.dart';
@@ -183,7 +183,7 @@ class _NotificationsSettingsScreenState
             _syncedFromBloc = state.status == ProfileStatus.loaded;
           }
           return AppOverlayScaffold(
-            header: MealFlowHeader(
+            header: AppFlowHeader(
               title: 'Notifications settings.',
               subtitle: 'A routine that works for you.',
               backLabel: 'Profile & Settings',

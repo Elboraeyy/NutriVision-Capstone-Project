@@ -21,7 +21,7 @@ import 'package:nutrivision_capstone_project/features/meals/presentation/bloc/me
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/add_food_entry_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/food_diary_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_details_screen.dart';
-import 'package:nutrivision_capstone_project/features/meals/presentation/widgets/food_diary_widgets.dart';
+import 'package:nutrivision_capstone_project/core/widgets/app_meal_suggestion_card.dart';
 import 'package:nutrivision_capstone_project/main.dart';
 
 void _setPhoneViewport(WidgetTester tester) {
@@ -223,8 +223,8 @@ Future<MealsBloc> _pumpIsolatedDiary(
   return mealsBloc;
 }
 
-DiaryAiSuggestionCard _suggestionCard(WidgetTester tester) =>
-    tester.widget<DiaryAiSuggestionCard>(find.byType(DiaryAiSuggestionCard));
+AppMealSuggestionCard _suggestionCard(WidgetTester tester) =>
+    tester.widget<AppMealSuggestionCard>(find.byType(AppMealSuggestionCard));
 
 /// Taps "Add to diary" and waits for the save result.
 Future<void> _tapAddToDiary(WidgetTester tester) async {
@@ -401,9 +401,9 @@ void main() {
       await tester.pump();
       // A second tap is impossible: the action is disabled while saving, and
       // the card disappears once the slot has an entry.
-      final card = find.byType(DiaryAiSuggestionCard);
+      final card = find.byType(AppMealSuggestionCard);
       if (card.evaluate().isNotEmpty) {
-        expect(tester.widget<DiaryAiSuggestionCard>(card).onAddToDiary, isNull);
+        expect(tester.widget<AppMealSuggestionCard>(card).onAddToDiary, isNull);
         await tester.tap(add, warnIfMissed: false);
       }
       await _flushUi(tester);

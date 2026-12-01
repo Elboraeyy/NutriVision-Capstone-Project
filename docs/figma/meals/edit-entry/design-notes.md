@@ -63,7 +63,7 @@ Edit/delete icons need labels ("Edit Grilled chicken", "Remove Grilled chicken")
 
 ## Implementation (2026-11-29)
 
-- Header: shared `MealFlowHeader` at `MealFlowHeader.height` (same 177 Figma
+- Header: shared `AppFlowHeader` at `AppFlowHeader.height` (same 177 Figma
   flow header as Camera Scanner and Analyzing Meal). The screen-specific
   `MealReviewHeader` was removed.
 - Fields: cream fill, `borderGreen` outline; meal name radius 18, occasion and

@@ -9,7 +9,7 @@ import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../bloc/meals_bloc.dart';
 import '../widgets/analyzing_meal_widgets.dart';
-import '../widgets/meal_flow_header.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 
 /// Thin route screen shown while an uploaded or captured meal photo is analyzed.
 class AnalyzingMealScreen extends StatefulWidget {
@@ -18,7 +18,7 @@ class AnalyzingMealScreen extends StatefulWidget {
   final VoidCallback? onCancel;
   final VoidCallback? onContinue;
 
-  static const double _headerHeight = MealFlowHeader.height;
+  static const double _headerHeight = AppFlowHeader.height;
 
   @override
   State<AnalyzingMealScreen> createState() => _AnalyzingMealScreenState();
@@ -57,7 +57,7 @@ class _AnalyzingMealScreenState extends State<AnalyzingMealScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
-        header: MealFlowHeader(
+        header: AppFlowHeader(
           title: 'A closer look',
           subtitle: 'Getting to know your meal.',
           onBack: () => _handleCancel(context),
