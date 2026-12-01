@@ -39,6 +39,7 @@ dependencies:
   go_router: ^16.2.4
   shared_preferences: ^2.5.3
   intl: ^0.20.3
+  supabase_flutter: ^2.18.3
 
 dev_dependencies:
   flutter_test:

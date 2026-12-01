@@ -53,7 +53,9 @@ import '../features/progress/data/repositories/in_memory_progress_repository.dar
 import '../features/progress/domain/repositories/progress_repository.dart';
 import '../features/progress/domain/usecases/get_progress_snapshot.dart';
 import '../features/progress/presentation/bloc/progress_bloc.dart';
+import '../features/recommendations/data/datasources/meal_catalog_remote_data_source.dart';
 import '../features/recommendations/data/repositories/in_memory_recommendations_repository.dart';
+import '../features/recommendations/data/repositories/supabase_recommendations_repository.dart';
 import '../features/recommendations/domain/repositories/recommendations_repository.dart';
 import '../features/recommendations/domain/usecases/get_recipe_details.dart';
 import '../features/recommendations/domain/usecases/get_recommended_recipes.dart';
@@ -74,7 +76,15 @@ import '../features/water_tracker/presentation/bloc/water_bloc.dart';
 /// state managers in one composition root so UI screens rely on single sources
 /// of truth instead of isolated placeholder fixtures.
 class NutriVisionApp extends StatelessWidget {
-  const NutriVisionApp({super.key});
+  const NutriVisionApp({
+    super.key,
+    this.mealCatalogDataSource,
+  });
+
+  /// Remote meal catalog used for recommendations. `main.dart` passes the
+  /// Supabase data source in production; when null (widget tests), the
+  /// in-memory sample catalog is used instead.
+  final MealCatalogRemoteDataSource? mealCatalogDataSource;
 
   @override
   Widget build(BuildContext context) {
@@ -119,11 +129,22 @@ class NutriVisionApp extends StatelessWidget {
           ),
         ),
         RepositoryProvider<RecommendationsRepository>(
-          create: (context) => InMemoryRecommendationsRepository(
-            store: context.read<LocalKeyValueStore>(),
-            authRepository: context.read<AuthRepository>(),
-            onboardingRepository: context.read<OnboardingRepository>(),
-          ),
+          create: (context) {
+            final remote = mealCatalogDataSource;
+            if (remote == null) {
+              return InMemoryRecommendationsRepository(
+                store: context.read<LocalKeyValueStore>(),
+                authRepository: context.read<AuthRepository>(),
+                onboardingRepository: context.read<OnboardingRepository>(),
+              );
+            }
+            return SupabaseRecommendationsRepository(
+              remoteDataSource: remote,
+              store: context.read<LocalKeyValueStore>(),
+              authRepository: context.read<AuthRepository>(),
+              onboardingRepository: context.read<OnboardingRepository>(),
+            );
+          },
         ),
         RepositoryProvider<HomeRepository>(
           create: (context) => InMemoryHomeRepository(

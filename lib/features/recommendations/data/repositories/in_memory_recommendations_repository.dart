@@ -531,8 +531,13 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
   @override
   Future<List<Recipe>> getSavedRecipes() async {
     await _ensureInitialized();
-    return _recipes
-        .where((r) => _savedRecipeIds.contains(r.id))
+    // Most recently saved first; the id set keeps insertion order.
+    final byId = {for (final recipe in _recipes) recipe.id: recipe};
+    return _savedRecipeIds
+        .toList()
+        .reversed
+        .map((id) => byId[id])
+        .whereType<Recipe>()
         .map((r) => r.copyWith(isSaved: true))
         .toList(growable: false);
   }
