@@ -260,8 +260,9 @@ class PrivacyAndAiDataCard extends StatelessWidget {
           _SwitchRow(
             title: 'Use goals & intake in AI assistant',
             subtitle:
-                'Lets meal scans and AI suggestions use your daily targets '
-                'and allergies.',
+                'Lets the AI assistant use your daily targets, daily totals, '
+                'diet and allergies to answer. They are sent to the AI '
+                'service with your question; your name and email never are.',
             value: allowAiContext,
             onChanged: onToggleAiContext,
           ),

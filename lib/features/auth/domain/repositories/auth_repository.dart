@@ -104,4 +104,11 @@ abstract interface class AuthRepository {
   /// returns [emailNeedsVerification] afterwards. Offline or other errors
   /// keep the last known value.
   Future<bool> refreshEmailVerification();
+
+  // --- Calling protected services --------------------------------------------
+
+  /// A current Firebase ID token proving who the signed-in user is to a
+  /// protected service (the AI proxy), or null when signed out or when it
+  /// cannot be obtained (for example offline). Never log or store it.
+  Future<String?> getIdToken();
 }

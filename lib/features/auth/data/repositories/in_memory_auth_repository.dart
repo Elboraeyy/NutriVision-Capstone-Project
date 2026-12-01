@@ -184,6 +184,10 @@ class InMemoryAuthRepository implements AuthRepository {
   @override
   Future<bool> refreshEmailVerification() async => false;
 
+  /// Local test accounts have no server token.
+  @override
+  Future<String?> getIdToken() async => null;
+
   @override
   Future<void> deleteAccount() async {
     final user = _currentUser;

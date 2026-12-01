@@ -5,13 +5,18 @@ import '../../../../core/storage/local_key_value_store.dart';
 import '../../../../core/storage/user_scope_gate.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../meals/domain/repositories/meals_repository.dart';
+import '../../../onboarding/domain/entities/nutrition_targets.dart';
 import '../../../onboarding/domain/entities/onboarding_profile.dart';
 import '../../../onboarding/domain/repositories/onboarding_repository.dart';
 import '../../../onboarding/domain/services/nutrition_target_calculator.dart';
+import '../../../profile/domain/repositories/profile_repository.dart';
+import '../../../recommendations/domain/entities/recipe.dart';
 import '../../../recommendations/domain/repositories/recommendations_repository.dart';
 import '../../../water_tracker/domain/repositories/water_repository.dart';
 import '../../domain/entities/ai_chat_message.dart';
 import '../../domain/repositories/ai_assistant_repository.dart';
+import '../datasources/ai_chat_remote_data_source.dart';
+import '../models/ai_chat_request.dart';
 
 /// Persistent local [AiAssistantRepository] answering with live user targets,
 /// logged intake, hydration status, and allergy-safe recipes until a remote
@@ -24,18 +29,24 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
     MealsRepository? mealsRepository,
     WaterRepository? waterRepository,
     RecommendationsRepository? recommendationsRepository,
+    ProfileRepository? profileRepository,
+    AiChatRemoteDataSource? remote,
+    this.remoteTimeout = const Duration(seconds: 15),
   }) : _store = store,
        _authRepository = authRepository,
        _onboardingRepository = onboardingRepository,
        _mealsRepository = mealsRepository,
        _waterRepository = waterRepository,
-       _recommendationsRepository = recommendationsRepository {
+       _recommendationsRepository = recommendationsRepository,
+       _profileRepository = profileRepository,
+       _remote = remote {
     _authSub = _authRepository?.userChanges.listen((_) {
       unawaited(_reloadFromStore());
     });
   }
 
   static const _storagePrefix = 'ai_chat_v1';
+  static const _guestScope = 'guest';
 
   final LocalKeyValueStore? _store;
   final AuthRepository? _authRepository;
@@ -43,6 +54,11 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
   final MealsRepository? _mealsRepository;
   final WaterRepository? _waterRepository;
   final RecommendationsRepository? _recommendationsRepository;
+  final ProfileRepository? _profileRepository;
+  final AiChatRemoteDataSource? _remote;
+
+  /// Longest wait for the AI proxy overall; after it the local reply is used.
+  final Duration remoteTimeout;
   final StreamController<List<AiChatMessage>> _messagesController =
       StreamController<List<AiChatMessage>>.broadcast();
 
@@ -123,6 +139,9 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
       text: trimmed,
       timestamp: now,
     );
+    // The earlier messages of this exchange, taken before any await (an
+    // account switch can clear [_messages] meanwhile).
+    final previous = List<AiChatMessage>.of(_messages);
     _messages.add(userMessage);
 
     final profile = _onboardingRepository?.draft ?? const OnboardingProfile();
@@ -222,6 +241,24 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
           'Today you are at $consumedKcal / ${targets.calories} kcal ($consumedProtein g / ${targets.proteinGrams} g protein). You have $remainingKcal kcal remaining for your ${profile.goal?.toLowerCase() ?? 'nutrition'} target.';
     }
 
+    final remoteReply = await _askRemote(
+      scope: scope,
+      message: trimmed,
+      previous: previous,
+      profile: profile,
+      targets: targets,
+      consumedKcal: consumedKcal,
+      consumedProtein: consumedProtein,
+      remainingKcal: remainingKcal,
+      remainingProtein: remainingProtein,
+      waterMl: water?.consumedMl ?? 0,
+      recipes: safeRecipes,
+    );
+    if (remoteReply != null) {
+      replyText = remoteReply.text;
+      suggestedId = remoteReply.recipeId;
+    }
+
     final assistantMessage = AiChatMessage(
       id: 'msg_a_${DateTime.now().microsecondsSinceEpoch}',
       sender: AiChatSender.assistant,
@@ -249,6 +286,99 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
     _emitMessages();
     return assistantMessage;
   }
+
+  /// The AI proxy's reply, or null when the local reply should be used (no
+  /// proxy, not signed in, or the proxy could not give a valid answer).
+  Future<AiRemoteReply?> _askRemote({
+    required String scope,
+    required String message,
+    required List<AiChatMessage> previous,
+    required OnboardingProfile profile,
+    required NutritionTargets targets,
+    required int consumedKcal,
+    required int consumedProtein,
+    required int remainingKcal,
+    required int remainingProtein,
+    required int waterMl,
+    required List<Recipe> recipes,
+  }) async {
+    final remote = _remote;
+    if (remote == null || scope == _guestScope) return null;
+
+    // "AI context" decides what leaves the device. Without the profile
+    // repository the setting is unknown, so no context is shared.
+    var shareContext = false;
+    try {
+      shareContext =
+          (await _profileRepository?.getSettings())?.allowAiContext ?? false;
+    } on Object {
+      shareContext = false;
+    }
+
+    final candidates = shareContext
+        ? [
+            for (final recipe in recipes.take(_maxCandidates))
+              AiCandidateRecipe(
+                id: recipe.id,
+                title: recipe.title,
+                calories: recipe.calories,
+                protein: recipe.protein,
+              ),
+          ]
+        : const <AiCandidateRecipe>[];
+    final request = AiChatRequest(
+      message: message,
+      history: [
+        for (final turn
+            in previous.reversed.take(_historyTurns).toList().reversed)
+          AiHistoryTurn(
+            fromUser: turn.sender == AiChatSender.user,
+            text: turn.text,
+          ),
+      ],
+      context: shareContext
+          ? AiNutritionContext(
+              goal: profile.goal,
+              dietaryPreferences: profile.dietaryPreferences.toList(),
+              allergies: profile.activeAllergies.toList(),
+              targets: {
+                'calories': targets.calories,
+                'proteinGrams': targets.proteinGrams,
+                'carbsGrams': targets.carbsGrams,
+                'fatGrams': targets.fatGrams,
+                'waterMl': targets.waterMl,
+              },
+              today: {
+                'consumedKcal': consumedKcal,
+                'consumedProtein': consumedProtein,
+                'remainingKcal': remainingKcal,
+                'remainingProtein': remainingProtein,
+                'waterMl': waterMl,
+              },
+            )
+          : null,
+      candidates: candidates,
+    );
+
+    try {
+      final reply = await remote.ask(request).timeout(remoteTimeout);
+      final text = reply.text.trim();
+      if (text.isEmpty || text.length > _maxReplyChars) return null;
+      final recipeId = reply.recipeId;
+      return AiRemoteReply(
+        text: text,
+        // Only a recipe that was offered can become a suggestion card.
+        recipeId: candidates.any((c) => c.id == recipeId) ? recipeId : null,
+      );
+    } on Object {
+      // Offline, timeout, quota, or a bad answer: the local reply is used.
+      return null;
+    }
+  }
+
+  static const _maxCandidates = 8;
+  static const _historyTurns = 6;
+  static const _maxReplyChars = 1200;
 
   String? get _lastSuggestedId {
     for (final message in _messages.reversed) {

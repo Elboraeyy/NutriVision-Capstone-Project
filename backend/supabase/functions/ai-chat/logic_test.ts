@@ -1,0 +1,92 @@
+// Run with: deno test backend/supabase/functions/ai-chat/logic_test.ts
+import { assertEquals } from "jsr:@std/assert@1";
+import {
+  buildGeminiBody,
+  MAX_CANDIDATES,
+  MAX_HISTORY_MESSAGES,
+  parseGeminiReply,
+  parseRequest,
+} from "./logic.ts";
+
+const context = {
+  goal: "Lose weight",
+  dietaryPreferences: ["Vegetarian"],
+  allergies: ["Peanuts"],
+  targets: { calories: 2000, proteinGrams: 120, name: "ignored" },
+  today: { consumedKcal: 800, remainingKcal: 1200 },
+};
+
+Deno.test("rejects a missing or empty message", () => {
+  assertEquals(typeof parseRequest({}), "string");
+  assertEquals(typeof parseRequest({ message: "   " }), "string");
+  assertEquals(typeof parseRequest("hi"), "string");
+});
+
+Deno.test("keeps only known context fields and drops personal data", () => {
+  const parsed = parseRequest({
+    message: "What should I eat?",
+    email: "a@b.com",
+    uid: "u1",
+    context: { ...context, email: "a@b.com", name: "Maya" },
+    candidates: [{ id: "r1", title: "Bowl", calories: 500, protein: "30 g" }],
+  });
+  if (typeof parsed === "string") throw new Error(parsed);
+  const body = JSON.stringify(parsed);
+  assertEquals(body.includes("a@b.com"), false);
+  assertEquals(body.includes("Maya"), false);
+  assertEquals(body.includes("u1"), false);
+  assertEquals(parsed.context?.targets, { calories: 2000, proteinGrams: 120 });
+});
+
+Deno.test("without context there are no candidates and a general prompt", () => {
+  const parsed = parseRequest({
+    message: "Hi",
+    candidates: [{ id: "r1", title: "Bowl", calories: 500, protein: "30 g" }],
+  });
+  if (typeof parsed === "string") throw new Error(parsed);
+  assertEquals(parsed.context, null);
+  assertEquals(parsed.candidates.length, 0);
+  const prompt = JSON.stringify(buildGeminiBody(parsed));
+  assertEquals(prompt.includes("No personal data is shared"), true);
+});
+
+Deno.test("limits history and candidates", () => {
+  const history = Array.from({ length: 20 }, (_, i) => ({ role: "user", text: `m${i}` }));
+  const candidates = Array.from({ length: 30 }, (_, i) => ({
+    id: `r${i}`,
+    title: "T",
+    calories: 100,
+    protein: "1 g",
+  }));
+  const parsed = parseRequest({ message: "Hi", history, context, candidates });
+  if (typeof parsed === "string") throw new Error(parsed);
+  assertEquals(parsed.history.length, MAX_HISTORY_MESSAGES);
+  assertEquals(parsed.candidates.length, MAX_CANDIDATES);
+});
+
+Deno.test("accepts a valid reply and a candidate recipe id", () => {
+  const data = {
+    candidates: [
+      { content: { parts: [{ text: JSON.stringify({ reply: "Try the bowl.", recipeId: "r1" }) }] } },
+    ],
+  };
+  assertEquals(parseGeminiReply(data, new Set(["r1"])), { reply: "Try the bowl.", recipeId: "r1" });
+});
+
+Deno.test("drops a recipe id that is not a candidate", () => {
+  const data = {
+    candidates: [
+      { content: { parts: [{ text: JSON.stringify({ reply: "Try this.", recipeId: "x9" }) }] } },
+    ],
+  };
+  assertEquals(parseGeminiReply(data, new Set(["r1"])), { reply: "Try this.", recipeId: null });
+});
+
+Deno.test("rejects malformed, empty, or oversized replies", () => {
+  assertEquals(parseGeminiReply({}, new Set()), null);
+  assertEquals(parseGeminiReply({ candidates: [{ content: { parts: [{ text: "not json" }] } }] }, new Set()), null);
+  const empty = { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: " " }) }] } }] };
+  assertEquals(parseGeminiReply(empty, new Set()), null);
+  const long = { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "a".repeat(5000) }) }] } }] };
+  assertEquals(parseGeminiReply(long, new Set()), null);
+});

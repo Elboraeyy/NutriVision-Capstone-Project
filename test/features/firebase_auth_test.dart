@@ -208,6 +208,12 @@ class FakeAuthDataSource implements FirebaseAuthRemoteDataSource {
   AuthException? verificationError;
   AuthException? verificationReloadError;
 
+  /// The token [getIdToken] returns while signed in.
+  String? idToken = 'test-token';
+
+  @override
+  Future<String?> getIdToken() async => current == null ? null : idToken;
+
   @override
   bool get isCurrentEmailVerified => current != null && emailVerified;
 
@@ -2506,6 +2512,23 @@ void main() {
           ),
         ),
       );
+      s.repository.dispose();
+    });
+  });
+
+  group('FirebaseAuthRepository: ID token for protected services', () {
+    test('a signed-in account gets its token; signed out gets none', () async {
+      final s = _setUp();
+      expect(await s.repository.getIdToken(), isNull);
+
+      await _signUpMaya(s.repository);
+      expect(await s.repository.getIdToken(), 'test-token');
+
+      s.auth.idToken = null;
+      expect(await s.repository.getIdToken(), isNull);
+
+      await s.repository.signOut();
+      expect(await s.repository.getIdToken(), isNull);
       s.repository.dispose();
     });
   });

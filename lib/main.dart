@@ -11,6 +11,7 @@ import 'core/config/supabase_config.dart';
 import 'core/storage/firestore_fresh_start_cleanup.dart';
 import 'core/storage/legacy_account_data_cleanup.dart';
 import 'core/storage/local_key_value_store.dart';
+import 'features/ai_assistant/data/datasources/ai_chat_remote_data_source.dart';
 import 'features/auth/data/datasources/firebase_auth_remote_data_source.dart';
 import 'features/auth/data/datasources/user_profile_remote_data_source.dart';
 import 'features/auth/data/repositories/firebase_auth_repository.dart';
@@ -109,6 +110,12 @@ Future<void> main() async {
       mealPlansRemoteDataSource: FirestoreMealPlansRemoteDataSource(firestore),
       accountDataRemoteDataSource: FirestoreAccountDataRemoteDataSource(
         firestore,
+      ),
+      // Gemini through the Supabase Edge Function `ai-chat`: the model key
+      // lives only there. The user's Firebase ID token proves who asks.
+      aiChatRemoteDataSource: SupabaseAiChatRemoteDataSource(
+        Supabase.instance.client.functions,
+        authRepository.getIdToken,
       ),
     ),
   );
