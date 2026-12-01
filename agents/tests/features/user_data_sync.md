@@ -264,3 +264,12 @@ Phase 7 (after deploying the rules):
    message.
 4. Sign out in airplane mode after a change: a warning says the change will
    sync at the next sign-in on this device.
+
+Device data after sign-out (owner decision, 2026-12-01):
+
+1. Android backups are off: `adb shell bmgr backupnow
+   com.example.nutrivision_capstone_project` reports the package as not eligible for backup, and Settings → System →
+   Backup → App data does not list NutriVision. Covered manually only; the
+   manifest has no Flutter test.
+2. Account A chats with the AI assistant, signs out, and B signs in: B's
+   chat is empty. A signs in again: A's chat is back.

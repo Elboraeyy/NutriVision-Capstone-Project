@@ -241,6 +241,20 @@ history stays stable when the catalog changes.
 | `device.push_permission_status` | OS permission of this device (D6). |
 | Firestore cache | Managed by the SDK. |
 
+After sign-out (owner decision, 2026-12-01):
+
+- The AI chat of the account stays on the device under its own UID, so the
+  same account finds it again after signing in here. Another account never
+  reads it (`UserScopeGate`), and account deletion removes it.
+- The Firestore cache stays as managed by the SDK; it also holds the queue
+  of the account's unsent writes (section 7).
+- Android backups are off (`android:allowBackup="false"` in
+  `android/app/src/main/AndroidManifest.xml`): none of this local data is
+  copied to cloud backups or restored on another device, which gets the
+  user's data from Firestore after sign-in. iOS still includes the app's
+  data in iCloud/device backups; excluding it needs native code and is a
+  known limit (section 12).
+
 ## 5. Data that stays in Supabase
 
 The catalog tables read by `MealDto.selectQuery`
@@ -570,8 +584,9 @@ Phase 7 part A as implemented:
   there again while online (D5 warns about it); if that never happens, they
   are not synced.
 - Health data remaining on the device after sign-out (Firestore cache, AI
-  chat); `android:allowBackup` is unset (defaults to true). Revisit after
-  Phase 7.
+  chat; section 4). Android backups are off; iOS backups still include it.
+  Clearing the Firestore cache on sign-out, only when every write has
+  synced, still needs the technical spike named in D5.
 - Onboarding overwrite from an offline new device (D4).
 - Rules cannot cap document counts; monitor usage.
 - Meal plan templates reference sample recipe ids that do not exist in the

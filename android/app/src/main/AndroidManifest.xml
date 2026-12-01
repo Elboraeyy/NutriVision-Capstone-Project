@@ -1,7 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Required in release builds to read the Supabase meal catalog. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- allowBackup is off: per-user data is restored from Firestore after
+         sign-in, and the Firestore cache, the local AI chat, and device keys
+         must not be copied to cloud backups or another device
+         (docs/user-data-architecture.md, section 4). -->
     <application
+        android:allowBackup="false"
         android:label="nutrivision_capstone_project"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
