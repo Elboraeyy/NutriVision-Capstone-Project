@@ -10,6 +10,11 @@ abstract interface class AccountDataRemoteDataSource {
   /// gone succeeds).
   Future<void> deleteAll(String uid);
 
+  /// Deletes every logged meal and every water day of the account (all
+  /// dates, not only the recent ones shown in the app). Needs the server,
+  /// like [deleteAll]; safe to call again.
+  Future<void> deleteLogs(String uid);
+
   /// Every stored document of the account as plain JSON values (timestamps
   /// as ISO strings): `profile` (`users/{uid}`) and one list per
   /// subcollection. Throws when neither the server nor the cache can answer.
@@ -49,26 +54,42 @@ class FirestoreAccountDataRemoteDataSource
   DocumentReference<Map<String, dynamic>> _user(String uid) =>
       _firestore.collection('users').doc(uid);
 
+  /// The subcollections holding logs (see [deleteLogs]).
+  static const logSubcollections = ['mealLogs', 'waterDays'];
+
   @override
   Future<void> deleteAll(String uid) async {
     for (final name in subcollections) {
-      final collection = _user(uid).collection(name);
-      while (true) {
-        final page = await collection
-            .limit(_pageSize)
-            .get(const GetOptions(source: Source.server))
-            .timeout(timeout);
-        if (page.docs.isEmpty) break;
-        final batch = _firestore.batch();
-        for (final doc in page.docs) {
-          batch.delete(doc.reference);
-        }
-        await batch.commit().timeout(timeout);
-        if (page.docs.length < _pageSize) break;
-      }
+      await _deleteCollection(uid, name);
     }
     // Last, so a failure above leaves the profile to retry from.
     await _user(uid).delete().timeout(timeout);
+  }
+
+  @override
+  Future<void> deleteLogs(String uid) async {
+    for (final name in logSubcollections) {
+      await _deleteCollection(uid, name);
+    }
+  }
+
+  /// Deletes every document of one subcollection in batches, reading from
+  /// the server so documents not in this device's cache are included.
+  Future<void> _deleteCollection(String uid, String name) async {
+    final collection = _user(uid).collection(name);
+    while (true) {
+      final page = await collection
+          .limit(_pageSize)
+          .get(const GetOptions(source: Source.server))
+          .timeout(timeout);
+      if (page.docs.isEmpty) return;
+      final batch = _firestore.batch();
+      for (final doc in page.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit().timeout(timeout);
+      if (page.docs.length < _pageSize) return;
+    }
   }
 
   @override

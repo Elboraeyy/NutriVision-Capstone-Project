@@ -164,6 +164,9 @@ and the deletion pending, and finishes on retry). Rules: test 07 of
 `users_rules.test.mjs` now checks that only the owner deletes `users/{uid}`
 (34/34 in the emulator). Case 17's resume on launch and case 18 in the UI
 are part B; `UserProfileSync` is discarded by `prepareAccountDeletion()`.
+"clearing logs" in the same file: a signed-in account clears every meal and
+water day in the cloud (not only the 35-day window), offline nothing is
+reported as cleared, and without an account the device meals are deleted.
 
 Executable tests: added per phase (fake data sources under `test/`, rules
 tests under `test/firestore_rules/`).

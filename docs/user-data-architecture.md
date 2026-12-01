@@ -529,6 +529,11 @@ profile screen changes are committed; the local cleanup of D7 follows Phase
   account → clear the pending marker. A failure keeps the account and can be
   retried.
 - Rules: the owner may delete `users/{uid}` (deployed by the owner).
+- "Delete logs" (`ProfileRepository.clearAllUserLogs`) deletes every meal log
+  and water day of a signed-in account in Firestore
+  (`AccountDataRemoteDataSource.deleteLogs`), not only the 35-day window the
+  app follows; it throws when offline. Without a remote source it deletes
+  the meals on the device as before.
 
 ## 12. Known risks
 

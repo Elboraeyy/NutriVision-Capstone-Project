@@ -7,6 +7,9 @@ import 'package:nutrivision_capstone_project/core/storage/local_key_value_store.
 import 'package:nutrivision_capstone_project/features/auth/data/repositories/in_memory_auth_repository.dart';
 import 'package:nutrivision_capstone_project/features/auth/domain/entities/auth_exception.dart';
 import 'package:nutrivision_capstone_project/features/auth/domain/entities/reauth_method.dart';
+import 'package:nutrivision_capstone_project/features/meals/data/repositories/in_memory_meals_repository.dart';
+import 'package:nutrivision_capstone_project/features/meals/domain/entities/logged_meal.dart';
+import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_nutrition.dart';
 import 'package:nutrivision_capstone_project/features/profile/data/datasources/account_data_remote_data_source.dart';
 import 'package:nutrivision_capstone_project/features/profile/data/repositories/in_memory_profile_repository.dart';
 import 'package:nutrivision_capstone_project/features/profile/domain/usecases/delete_account.dart';
@@ -123,6 +126,68 @@ void main() {
     });
   });
 
+  group('clearing logs', () {
+    late InMemoryAuthRepository auth;
+    late FakeAccountDataRemote remote;
+    late InMemoryMealsRepository meals;
+    late InMemoryProfileRepository profile;
+
+    setUp(() {
+      auth = InMemoryAuthRepository();
+      remote = FakeAccountDataRemote();
+      meals = InMemoryMealsRepository(
+        initialMeals: [_meal('recent', DateTime.now())],
+      );
+      profile = InMemoryProfileRepository(
+        store: InMemoryKeyValueStore(),
+        authRepository: auth,
+        mealsRepository: meals,
+        accountDataRemote: remote,
+      );
+    });
+
+    tearDown(() {
+      profile.dispose();
+      meals.dispose();
+    });
+
+    test('a signed-in account clears every meal and water day in the cloud, '
+        'not only the recent ones', () async {
+      await auth.signUp(
+        name: 'Maya',
+        email: 'maya@test.com',
+        password: 'Password1',
+      );
+
+      await profile.clearAllUserLogs();
+
+      expect(remote.clearedLogs, ['maya@test.com']);
+      expect(FirestoreAccountDataRemoteDataSource.logSubcollections, [
+        'mealLogs',
+        'waterDays',
+      ]);
+    });
+
+    test('offline nothing is reported as cleared', () async {
+      await auth.signUp(
+        name: 'Maya',
+        email: 'maya@test.com',
+        password: 'Password1',
+      );
+      remote.failDeletes = true;
+
+      await expectLater(profile.clearAllUserLogs(), throwsA(isA<StateError>()));
+      expect(remote.clearedLogs, isEmpty);
+    });
+
+    test('without an account the meals on this device are deleted', () async {
+      await profile.clearAllUserLogs();
+
+      expect(remote.clearedLogs, isEmpty);
+      expect(await meals.getRecentMeals(), isEmpty);
+    });
+  });
+
   group('export', () {
     test('includes the cloud data and the device-only AI chat', () async {
       final auth = InMemoryAuthRepository();
@@ -214,3 +279,20 @@ void main() {
     });
   });
 }
+
+LoggedMeal _meal(String id, DateTime loggedAt) => LoggedMeal(
+  id: id,
+  name: 'Lunch bowl',
+  category: 'Lunch',
+  timeLabel: 'Today',
+  servingLabel: '1 item',
+  imageUrl: '',
+  nutrition: const MealNutrition(
+    calories: 520,
+    protein: '40 g',
+    carbs: '42 g',
+    fat: '14 g',
+  ),
+  foods: const [],
+  loggedAt: loggedAt,
+);

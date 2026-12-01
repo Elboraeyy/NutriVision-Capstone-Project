@@ -269,10 +269,20 @@ class InMemoryProfileRepository implements ProfileRepository {
   @override
   Future<void> clearAllUserLogs() async {
     await initialize();
-    final meals = await _mealsRepository?.getRecentMeals() ?? const [];
-    for (final meal in meals) {
-      await _mealsRepository?.deleteMeal(meal.id);
+    final scope = _authRepository?.currentScopeId ?? _guestScope;
+    final accountRemote = _accountDataRemote;
+    if (accountRemote != null && scope != _guestScope) {
+      // Every meal and water day in the cloud, not only the recent meals the
+      // app follows. The followed lists update from Firestore. Throws when
+      // offline, so nothing is reported as cleared that was not.
+      await accountRemote.deleteLogs(scope);
+    } else {
+      final meals = await _mealsRepository?.getRecentMeals() ?? const [];
+      for (final meal in meals) {
+        await _mealsRepository?.deleteMeal(meal.id);
+      }
     }
+    // Shows today's water as zero (and notifies the water screen).
     await _waterRepository?.resetTodayWater();
   }
 
