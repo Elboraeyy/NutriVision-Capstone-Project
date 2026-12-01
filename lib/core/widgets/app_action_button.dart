@@ -5,10 +5,18 @@ import '../theme/app_responsive.dart';
 
 /// Shared rounded primary action used across application features.
 class AppActionButton extends StatelessWidget {
-  const AppActionButton({super.key, required this.label, this.onPressed});
+  const AppActionButton({
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.icon = Icons.arrow_forward,
+  });
 
   final String label;
   final VoidCallback? onPressed;
+
+  /// Icon in the lime circle; defaults to a forward arrow.
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -50,11 +58,7 @@ class AppActionButton extends StatelessWidget {
               child: SizedBox(
                 width: AppResponsive.value(context, 42),
                 height: AppResponsive.value(context, 42),
-                child: Icon(
-                  Icons.arrow_forward,
-                  color: AppColors.green,
-                  size: 20 * scale,
-                ),
+                child: Icon(icon, color: AppColors.green, size: 20 * scale),
               ),
             ),
           ],
