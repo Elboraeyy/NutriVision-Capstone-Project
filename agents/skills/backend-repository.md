@@ -14,7 +14,10 @@ mapping external data into domain entities.
 - Convert external errors into a stable failure result understood by the
   domain/presentation layers.
 - Keep credentials in environment/configuration mechanisms, never in source.
-- Do not add Firebase, Dio, or another backend unless explicitly requested.
+- Per-user data goes to Cloud Firestore under `users/{uid}` and the recipe
+  catalog stays in Supabase, as specified in
+  `docs/user-data-architecture.md`. Do not add any other backend, Dio, or
+  package unless explicitly requested.
 - Do not put network, storage, or serialization code in widgets, Blocs, or
   entities.
 

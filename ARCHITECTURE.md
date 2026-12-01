@@ -29,11 +29,20 @@ Reusable project skills and agent task templates are collected in
 - Flutter and Dart
 - `flutter_bloc` for feature workflows and local UI state
 - `go_router` for centralized navigation
-- In-memory repositories as the current backend-independent data layer
+- Firebase Authentication for accounts; the Firebase UID identifies the user
+- Cloud Firestore for per-user data under `users/{uid}` (the profile today;
+  the rest is moving there in phases)
+- Supabase for the shared, read-only recipe catalog
+- `shared_preferences` (behind `LocalKeyValueStore`) for device-only data,
+  local AI chat history, and data not yet moved to Firestore
+- In-memory repositories as test defaults
 - Flutter tests for Bloc/Cubit behavior and critical widgets
 
-No Firebase, API client, database, or other backend should be added unless the
-product owner explicitly requests it.
+The storage of every kind of user data, the Firestore model, security rules,
+offline behavior, account deletion, and the migration phases are specified in
+[`docs/user-data-architecture.md`](docs/user-data-architecture.md). No other
+API client, database, or backend should be added unless the product owner
+explicitly requests it.
 
 The repository includes an intentionally empty scaffold for the planned
 nutrition, meals, AI assistant, and recommendations features. The scaffold
@@ -172,9 +181,12 @@ backend/
   tests/           # backend and AI evaluation tests
 ```
 
-The backend scaffold is documentation-only until the team selects a provider.
-API keys, service accounts, user health data, and provider SDK calls must never
-be moved into `lib/` or committed to the repository.
+The `backend/` scaffold is documentation-only: no server-side provider has been
+selected. Firebase and Supabase are used directly from the client only through
+the public SDK configuration, with access enforced by `firestore.rules` and
+Supabase policies. API keys, service accounts, privileged credentials, and
+provider calls that need secrets must never be moved into `lib/` or committed
+to the repository.
 
 ## 5. Layer responsibilities
 
@@ -196,8 +208,11 @@ widgets.
 
 The data layer implements domain contracts.
 
-- `InMemory...Repository` is the current placeholder implementation.
-- Future API, database, Firebase, or local-storage code belongs here.
+- Firebase, Firestore, Supabase, and local-storage code belongs here, behind
+  data sources (`data/datasources/`) and DTOs (`data/models/`).
+- `InMemory...Repository` classes are test defaults; several of them also hold
+  the current device-local persistence until their data moves to Firestore.
+  Production implementations are passed in from `lib/main.dart`.
 - Convert external DTOs into domain entities before returning them to the
   presentation layer.
 - Do not leak API response models or backend exceptions into widgets.

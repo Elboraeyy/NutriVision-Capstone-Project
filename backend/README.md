@@ -10,8 +10,15 @@ inside the Flutter client:
 - Server-side aggregation or scheduled jobs.
 
 The current repository does not select Firebase Functions, Supabase Edge
-Functions, or another provider yet, so this is a documented scaffold rather
-than an active backend. Select one provider before adding runtime code.
+Functions, or another server-side provider yet, so this is a documented
+scaffold rather than an active backend. Select one provider before adding
+runtime code.
+
+The app already uses Firebase Authentication, Cloud Firestore (per-user data
+under `users/{uid}`), and Supabase (read-only recipe catalog) directly from the
+client; see [`docs/user-data-architecture.md`](../docs/user-data-architecture.md).
+Account deletion is client-side by owner decision, so nothing here is
+required for it.
 
 ## Security rules
 
