@@ -22,9 +22,9 @@ Each phase adds its executable tests and updates the status below.
 | 0 Documentation | Done |
 | 1 Local isolation and race fixes | Partly done: meals, saved recipes, profile settings, onboarding, water. AI chat and meal plans wait until the owner's local changes in those repositories are committed. Favorite foods already capture the scope per operation. |
 | 2 Rules and emulator tests | Done; deployed to `nutrivision-apk` by the owner on 2026-12-01 |
-| 3 Saved recipes, favorite foods | Done in code and tests; manual two-device check pending (see Manual checks) |
-| 4 Unified preferences, onboarding | Done in code and tests; manual new-device check pending (see Manual checks) |
-| 5 Meal logs, water | Done in code and tests; manual two-device check pending (see Manual checks) |
+| 3 Saved recipes, favorite foods | Done; manual two-device check passed (owner, 2026-12-01) |
+| 4 Unified preferences, onboarding | Done; manual new-device check passed (owner, 2026-12-01) |
+| 5 Meal logs, water | Done; manual two-device and offline checks passed (owner, 2026-12-01) |
 | 6 Meal plans | Planned |
 | 7 Account deletion, export, cleanup | Part A done (auth, data layer, `DeleteAccount` use case, full export, rules; the owner deploys the rules). Part B (UI: ProfileBloc events, privacy screen, re-authentication prompt, resume on launch) waits until the owner's profile UI changes are committed. Local cleanup (D7) waits until Phase 6. |
 
