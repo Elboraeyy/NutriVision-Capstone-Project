@@ -13,14 +13,22 @@ import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/recipe.dart';
 import '../bloc/recommendations_bloc.dart';
 import '../widgets/discover_widgets.dart';
+import '../widgets/recipe_search_widgets.dart';
 
-/// Recipe search and interactive filtering screen matching Figma node 206:6745.
+/// Recipe Search & Filters (Figma "Recipe Search & Filters", 206:6745).
+/// Filters apply as they change through [RecommendationsBloc]; "Show N
+/// recipes" scrolls to the results. With [replaceMealId] it also lets the
+/// user pick a recipe to replace a planned meal.
 class RecipeSearchScreen extends StatefulWidget {
   const RecipeSearchScreen({
     super.key,
     this.replaceMealId,
     this.isDraftPlan = false,
   });
+
+  /// Header height below the status bar at the 390 reference width (the 165
+  /// Figma header).
+  static const double headerHeight = 120;
 
   /// When non-null, allows selecting a recipe directly as a replacement
   /// for the planned meal with ID [replaceMealId].
@@ -32,8 +40,6 @@ class RecipeSearchScreen extends StatefulWidget {
 }
 
 class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
-  late final TextEditingController _searchController;
-
   static const _defaultPantry = [
     'Oats',
     'Berries',
@@ -44,6 +50,13 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
     'Spinach',
     'Avocado',
   ];
+
+  /// Suggestions shown while no ingredient is selected.
+  static const int _suggestionCount = 3;
+
+  late final TextEditingController _searchController;
+  final _resultsKey = GlobalKey();
+  bool _filtersVisible = true;
 
   @override
   void initState() {
@@ -58,7 +71,10 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
     super.dispose();
   }
 
-  List<String> _buildPantryItems(BuildContext context) {
+  RecommendationsBloc get _bloc => context.read<RecommendationsBloc>();
+
+  /// Profile favourites first, then the default pantry, without duplicates.
+  List<String> _pantry(BuildContext context) {
     final merged = <String>[];
     final seen = <String>{};
     try {
@@ -67,18 +83,61 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
         listen: true,
       ).state.profile;
       for (final food in profile.favoriteFoods) {
-        final key = food.trim().toLowerCase();
-        if (key.isNotEmpty && seen.add(key)) {
-          merged.add(food.trim());
+        final trimmed = food.trim();
+        if (trimmed.isNotEmpty && seen.add(trimmed.toLowerCase())) {
+          merged.add(trimmed);
         }
       }
-    } catch (_) {}
-    for (final base in _defaultPantry) {
-      if (seen.add(base.toLowerCase())) {
-        merged.add(base);
-      }
+    } on FlutterError {
+      // No onboarding state above this screen (e.g. in isolated tests).
+    }
+    for (final item in _defaultPantry) {
+      if (seen.add(item.toLowerCase())) merged.add(item);
     }
     return merged;
+  }
+
+  void _addIngredient(RecommendationsState state, String ingredient) {
+    final exists = state.selectedIngredients.any(
+      (item) => item.toLowerCase() == ingredient.toLowerCase(),
+    );
+    if (!exists) _bloc.add(RecipeIngredientToggled(ingredient));
+  }
+
+  void _reset() {
+    _searchController.clear();
+    _bloc.add(const RecipeFiltersReset());
+  }
+
+  void _showResults() {
+    FocusScope.of(context).unfocus();
+    final target = _resultsKey.currentContext;
+    if (target == null) return;
+    Scrollable.ensureVisible(
+      target,
+      alignment: .3,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _openRecipe(Recipe recipe) {
+    _bloc.add(RecipeDetailsRequested(recipe.id));
+    GoRouter.maybeOf(
+      context,
+    )?.pushNamed('recipe-details', queryParameters: {'id': recipe.id});
+  }
+
+  // The bookmark icon shows the new state; no toast (as on Discover).
+  void _toggleSaved(Recipe recipe) => _bloc.add(RecipeSaveToggled(recipe.id));
+
+  void _goBack() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null && router.canPop()) {
+      router.pop();
+    } else {
+      Navigator.maybePop(context);
+    }
   }
 
   void _selectRecipeForPlan(BuildContext context, Recipe recipe) {
@@ -88,7 +147,7 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
     MealPlanBloc? mealPlanBloc;
     try {
       mealPlanBloc = BlocProvider.of<MealPlanBloc>(context, listen: false);
-    } catch (_) {
+    } on FlutterError {
       mealPlanBloc = null;
     }
 
@@ -101,12 +160,13 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
       return;
     }
 
-    final targetPlan = widget.isDraftPlan
-        ? mealPlanBloc.state.draftPlan
-        : mealPlanBloc.state.activePlan;
     PlannedMeal? existing;
-    if (targetPlan != null) {
-      for (final meal in targetPlan.meals) {
+    if (widget.isDraftPlan) {
+      // Draft meal ids are unique across every day of the draft.
+      existing = mealPlanBloc.state.findDraftMeal(replaceId);
+    } else {
+      for (final meal
+          in mealPlanBloc.state.activePlan?.meals ?? const <PlannedMeal>[]) {
         if (meal.id == replaceId) {
           existing = meal;
           break;
@@ -150,9 +210,7 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
       message: 'Selected "${recipe.title}" for $slotType.',
       type: AppToastType.success,
     );
-    if (context.canPop()) {
-      context.pop();
-    }
+    _goBack();
   }
 
   static String _defaultTimeForType(String type) {
@@ -185,279 +243,178 @@ class _RecipeSearchScreenState extends State<RecipeSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isPlanReplaceMode = widget.replaceMealId != null;
-    final pantryItems = _buildPantryItems(context);
+    final replaceMode = widget.replaceMealId != null;
+    final pantry = _pantry(context);
 
     return BlocBuilder<RecommendationsBloc, RecommendationsState>(
-      builder: (context, state) {
-        final matches = state.filteredRecipes;
-        final headerHeight = AppOverlayScaffold.contentTop(
-          context,
-          AppResponsive.standardHeaderHeight,
-        );
+      builder: (context, state) => AppOverlayScaffold(
+        header: DiscoverHeader(
+          showBack: replaceMode,
+          onBackTap: _goBack,
+          title: replaceMode ? 'Choose a replacement.' : 'Find your next meal.',
+          subtitle: replaceMode
+              ? 'Pick a safe, balanced recipe for your plan.'
+              : 'A few ingredients. Plenty of possibilities.',
+          height: RecipeSearchScreen.headerHeight,
+          savedCount: state.savedRecipes.length,
+          onSavedTap: () =>
+              GoRouter.maybeOf(context)?.pushNamed('saved-recipes'),
+        ),
+        body: _buildBody(context, state, pantry, replaceMode),
+        foreground: Positioned(
+          left: AppResponsive.value(context, 14),
+          right: AppResponsive.value(context, 14),
+          bottom: AppFloatingNavigationBar.bottomOffset(context),
+          child: AppFloatingNavigationBar(
+            selectedIndex: 2,
+            onSelected: (index) {
+              switch (index) {
+                case 0:
+                  context.go('/home');
+                case 1:
+                  context.go('/meal-plan');
+                case 2:
+                  context.go('/discover');
+                case 3:
+                  context.go('/progress');
+                case 4:
+                  context.go('/profile');
+              }
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
-        return AppOverlayScaffold(
-          header: DiscoverHeader(
-            showBack: true,
-            title: isPlanReplaceMode
-                ? 'Choose a replacement.'
-                : 'Find your next meal.',
-            subtitle: isPlanReplaceMode
-                ? 'Pick a safe, balanced recipe for your meal plan.'
-                : 'A few ingredients. Plenty of possibilities.',
-            savedCount: state.savedRecipes.length,
-            onSavedTap: () => context.pushNamed('saved-recipes'),
+  Widget _buildBody(
+    BuildContext context,
+    RecommendationsState state,
+    List<String> pantry,
+    bool replaceMode,
+  ) {
+    double v(double base) => AppResponsive.value(context, base);
+    final matches = state.filteredRecipes;
+    final loading =
+        state.recipes.isEmpty &&
+        (state.status == RecommendationsStatus.initial ||
+            state.status == RecommendationsStatus.loading);
+    final failed =
+        state.recipes.isEmpty && state.status == RecommendationsStatus.failure;
+    final suggestions = pantry
+        .where(
+          (item) => !state.selectedIngredients.any(
+            (selected) => selected.toLowerCase() == item.toLowerCase(),
           ),
-          body: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              AppResponsive.value(context, 20),
-              headerHeight + AppResponsive.value(context, 14),
-              AppResponsive.value(context, 20),
-              AppResponsive.value(context, 32),
+        )
+        .take(_suggestionCount)
+        .toList();
+
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(
+        v(20),
+        AppOverlayScaffold.contentTop(
+              context,
+              RecipeSearchScreen.headerHeight,
+            ) +
+            v(20),
+        v(20),
+        AppFloatingNavigationBar.bottomOffset(context) + v(96),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (replaceMode) ...[
+            const RecipeReplaceNotice(),
+            SizedBox(height: v(14)),
+          ],
+          DiscoverSearchBar(
+            controller: _searchController,
+            hintText: 'Search by recipe or ingredient',
+            onChanged: (query) => _bloc.add(RecipeSearchChanged(query)),
+            onFilterTap: () =>
+                setState(() => _filtersVisible = !_filtersVisible),
+          ),
+          if (_filtersVisible) ...[
+            SizedBox(height: v(18)),
+            RecipeRefinePanel(
+              selectedIngredients: state.selectedIngredients,
+              suggestions: suggestions,
+              onIngredientAdded: (item) => _addIngredient(state, item),
+              onIngredientToggled: (item) =>
+                  _bloc.add(RecipeIngredientToggled(item)),
+              maxCalories: state.maxCalories,
+              onCaloriesChanged: (value) =>
+                  _bloc.add(RecipeCaloriesFilterChanged(value)),
+              minProtein: state.minProtein,
+              onProteinChanged: (value) =>
+                  _bloc.add(RecipeProteinFilterChanged(value)),
+              onReset: _reset,
+              onShowResults: _showResults,
+              matchesCount: matches.length,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (isPlanReplaceMode) ...[
-                  Container(
-                    width: double.infinity,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppResponsive.value(context, 14),
-                      vertical: AppResponsive.value(context, 10),
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.softGreen,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: AppColors.green.withValues(alpha: 0.25),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.swap_horiz_rounded,
-                          color: AppColors.green,
-                          size: AppResponsive.value(context, 18),
-                        ),
-                        SizedBox(width: AppResponsive.value(context, 8)),
-                        Expanded(
-                          child: Text(
-                            'Tap "Use for plan" on any matching recipe to swap it into your schedule.',
-                            style: TextStyle(
-                              color: AppColors.darkGreen,
-                              fontSize: AppResponsive.font(context, 11.5),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 12)),
-                ],
-                DiscoverSearchBar(
-                  controller: _searchController,
-                  hintText: 'Search by recipe or ingredient',
-                  onChanged: (val) {
-                    context.read<RecommendationsBloc>().add(
-                      RecipeSearchChanged(val),
-                    );
-                  },
-                ),
-                SizedBox(height: AppResponsive.value(context, 16)),
-                RefineRecipesPanel(
-                  pantryItems: pantryItems,
-                  selectedIngredients: state.selectedIngredients,
-                  onIngredientToggled: (ing) {
-                    context.read<RecommendationsBloc>().add(
-                      RecipeIngredientToggled(ing),
-                    );
-                  },
-                  maxCalories: state.maxCalories,
-                  onCaloriesChanged: (cal) {
-                    context.read<RecommendationsBloc>().add(
-                      RecipeCaloriesFilterChanged(cal),
-                    );
-                  },
-                  minProtein: state.minProtein,
-                  onProteinChanged: (prot) {
-                    context.read<RecommendationsBloc>().add(
-                      RecipeProteinFilterChanged(prot),
-                    );
-                  },
-                  onReset: () {
-                    _searchController.clear();
-                    context.read<RecommendationsBloc>().add(
-                      const RecipeFiltersReset(),
-                    );
-                    AppToast.show(
-                      context,
-                      message: 'Filters reset',
-                      type: AppToastType.info,
-                    );
-                  },
-                  onApply: () {
-                    AppToast.show(
-                      context,
-                      message: 'Showing ${matches.length} matching recipes',
-                      type: AppToastType.success,
-                    );
-                  },
-                  matchesCount: matches.length,
-                ),
-                SizedBox(height: AppResponsive.value(context, 24)),
-                Text(
-                  '${matches.length} ${matches.length == 1 ? 'recipe matches' : 'recipes match'}',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 17),
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
+          ],
+          SizedBox(key: _resultsKey, height: v(26)),
+          Semantics(
+            header: true,
+            child: Text(
+              loading || failed
+                  ? 'Recipes'
+                  : '${matches.length} '
+                        '${matches.length == 1 ? 'recipe matches' : 'recipes match'}',
+              style: TextStyle(
+                color: AppColors.darkGreen,
+                fontSize: AppResponsive.font(context, 21),
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          SizedBox(height: v(16)),
+          if (loading)
+            Padding(
+              padding: EdgeInsets.all(v(24)),
+              child: const Center(
+                child: CircularProgressIndicator(color: AppColors.green),
+              ),
+            )
+          else if (failed)
+            DiscoverStatusMessage(
+              title: 'Couldn’t load recipes',
+              message: 'Check your connection and try again.',
+              actionLabel: 'Try again',
+              onAction: () => _bloc.add(const RecommendationsStarted()),
+            )
+          else if (matches.isEmpty)
+            DiscoverStatusMessage(
+              title: 'No recipes match these filters',
+              message:
+                  'Try raising the calorie limit, lowering protein or '
+                  'removing an ingredient.',
+              actionLabel: 'Reset filters',
+              onAction: _reset,
+            )
+          else
+            for (var i = 0; i < matches.length; i++) ...[
+              if (i > 0) SizedBox(height: v(16)),
+              EverydayRecipeCard(
+                recipe: matches[i],
+                onTap: () => _openRecipe(matches[i]),
+                onSaveTap: () => _toggleSaved(matches[i]),
+              ),
+              if (replaceMode) ...[
+                SizedBox(height: v(8)),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: RecipeUseForPlanButton(
+                    recipeTitle: matches[i].title,
+                    onPressed: () => _selectRecipeForPlan(context, matches[i]),
                   ),
                 ),
-                SizedBox(height: AppResponsive.value(context, 12)),
-                if (matches.isEmpty)
-                  Container(
-                    width: double.infinity,
-                    padding: EdgeInsets.all(AppResponsive.value(context, 24)),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFDCE1D2)),
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.search_off_rounded,
-                          size: AppResponsive.value(context, 42),
-                          color: AppColors.mutedGreen,
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 10)),
-                        Text(
-                          'No recipes found matching these filters',
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 14),
-                            fontWeight: FontWeight.w700,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 4)),
-                        Text(
-                          'Try relaxing calorie or protein limits or clearing selected ingredients.',
-                          style: TextStyle(
-                            color: AppColors.mutedGreen,
-                            fontSize: AppResponsive.font(context, 12),
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  ...matches.map(
-                    (recipe) => Padding(
-                      padding: EdgeInsets.only(
-                        bottom: AppResponsive.value(context, 12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          EverydayRecipeCard(
-                            recipe: recipe,
-                            onTap: () {
-                              context.read<RecommendationsBloc>().add(
-                                RecipeDetailsRequested(recipe.id),
-                              );
-                              context.pushNamed(
-                                'recipe-details',
-                                queryParameters: {'id': recipe.id},
-                              );
-                            },
-                            onSaveTap: () {
-                              context.read<RecommendationsBloc>().add(
-                                RecipeSaveToggled(recipe.id),
-                              );
-                              AppToast.show(
-                                context,
-                                message: recipe.isSaved
-                                    ? 'Removed from saved recipes'
-                                    : 'Saved to favorites',
-                                type: AppToastType.success,
-                              );
-                            },
-                          ),
-                          if (isPlanReplaceMode) ...[
-                            SizedBox(height: AppResponsive.value(context, 6)),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: OutlinedButton.icon(
-                                onPressed: () =>
-                                    _selectRecipeForPlan(context, recipe),
-                                icon: Icon(
-                                  Icons.check_circle_outline_rounded,
-                                  size: AppResponsive.value(context, 16),
-                                ),
-                                label: const Text('Use for plan'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: AppColors.green,
-                                  side: const BorderSide(
-                                    color: AppColors.green,
-                                  ),
-                                  shape: const StadiumBorder(),
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: AppResponsive.value(
-                                      context,
-                                      14,
-                                    ),
-                                    vertical: AppResponsive.value(context, 6),
-                                  ),
-                                  textStyle: TextStyle(
-                                    fontSize: AppResponsive.font(context, 12),
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                SizedBox(height: AppResponsive.value(context, 100)),
               ],
-            ),
-          ),
-          foreground: Positioned(
-            left: AppResponsive.value(context, 14),
-            right: AppResponsive.value(context, 14),
-            bottom: AppFloatingNavigationBar.bottomOffset(context),
-            child: AppFloatingNavigationBar(
-              selectedIndex: 2,
-              onSelected: (index) {
-                switch (index) {
-                  case 0:
-                    context.go('/home');
-                    break;
-                  case 1:
-                    context.go('/meal-plan');
-                    break;
-                  case 2:
-                    context.go('/discover');
-                    break;
-                  case 3:
-                    context.go('/progress');
-                    break;
-                  case 4:
-                    context.go('/profile');
-                    break;
-                }
-              },
-            ),
-          ),
-        );
-      },
+            ],
+        ],
+      ),
     );
   }
 }
