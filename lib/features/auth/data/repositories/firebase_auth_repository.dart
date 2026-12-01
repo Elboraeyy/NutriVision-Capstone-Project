@@ -521,6 +521,10 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<String?> getIdToken() async =>
+      _currentUser == null ? null : _auth.getIdToken();
+
+  @override
   Future<bool> refreshEmailVerification() async {
     if (!emailNeedsVerification) return false;
     try {

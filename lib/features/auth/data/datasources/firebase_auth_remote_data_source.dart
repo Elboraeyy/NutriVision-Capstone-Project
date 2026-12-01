@@ -70,6 +70,11 @@ abstract class FirebaseAuthRemoteDataSource {
   /// Loads the signed-in account from the server again and returns whether
   /// its email is verified now.
   Future<bool> reloadEmailVerified();
+
+  /// A current Firebase ID token for the signed-in account (refreshed when
+  /// it is about to expire); null when signed out or when it cannot be
+  /// obtained.
+  Future<String?> getIdToken();
 }
 
 /// [FirebaseAuthRemoteDataSource] backed by `firebase_auth`, with Google
@@ -281,6 +286,15 @@ class FirebaseAuthRemoteDataSourceImpl implements FirebaseAuthRemoteDataSource {
     // reload() replaces the user object; read the fresh one.
     return _auth.currentUser?.emailVerified ?? false;
   });
+
+  @override
+  Future<String?> getIdToken() async {
+    try {
+      return await _auth.currentUser?.getIdToken();
+    } on Object {
+      return null;
+    }
+  }
 
   static bool get _supportsNativeGoogle =>
       !kIsWeb &&

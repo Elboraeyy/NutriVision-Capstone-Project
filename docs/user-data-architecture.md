@@ -15,7 +15,7 @@ Read with [`AGENTS.md`](../AGENTS.md) and [`ARCHITECTURE.md`](../ARCHITECTURE.md
 | Identity | Firebase Authentication owns accounts; the Firebase UID is the user id. |
 | User data | Cloud Firestore under `users/{uid}` is the source of truth for profile, onboarding, nutrition goals, dietary preferences, allergies, saved recipes, favorite foods, meal logs, meal plans, water history, and user settings. |
 | Recipe catalog | Supabase stays the shared, read-only catalog (meals, ingredients, preparation steps, categories/tags, images). It is never copied to Firestore, and no user data is written to Supabase. |
-| AI chat | Local only, scoped by UID; never uploaded; deleted with the account. |
+| AI chat | History is local only, scoped by UID, never uploaded, and deleted with the account. Each question is sent to the AI proxy to be answered (Gemini through a Supabase Edge Function that stores nothing); see [`docs/ai-assistant-architecture.md`](ai-assistant-architecture.md). |
 | Migration | Fresh start: existing local data is not uploaded. Obsolete local keys are removed once, after every feature runs on Firestore (section 10). |
 | Preferences | Unified: one Firestore document holds onboarding and syncable settings. Device facts such as `pushPermissionStatus` stay local. |
 | Account deletion | Client-side only: Firestore and local data first, the Firebase Auth user last; resumable and safe to retry. |

@@ -26,9 +26,11 @@ These stay in force until the project owner revokes them:
 - Backends are limited to the approved ones: Firebase Authentication and
   Cloud Firestore for accounts and per-user data, and Supabase for the
   read-only recipe catalog, as specified in
-  `docs/user-data-architecture.md`. Do not connect any other API, backend, or
-  service, and never change Firebase/Supabase configuration or deploy
-  `firestore.rules` (the owner deploys them).
+  `docs/user-data-architecture.md`, plus the stateless Gemini proxy (Supabase
+  Edge Function `ai-chat`) approved on 2026-12-01 and specified in
+  `docs/ai-assistant-architecture.md`. Do not connect any other API, backend,
+  or service, and never change Firebase/Supabase configuration, set secrets,
+  deploy functions, or deploy `firestore.rules` (the owner does).
 - Do not change dependencies in `pubspec.yaml` / `pubspec.lock`.
 - Present a plan and wait for explicit approval before creating or modifying
   files, and before Git operations that change branches, commits, or history.

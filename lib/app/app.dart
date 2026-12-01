@@ -11,6 +11,7 @@ import '../features/ai_assistant/domain/usecases/clear_ai_chat_history.dart';
 import '../features/ai_assistant/domain/usecases/get_ai_chat_history.dart';
 import '../features/ai_assistant/domain/usecases/send_ai_message.dart';
 import '../features/ai_assistant/presentation/bloc/ai_assistant_bloc.dart';
+import '../features/ai_assistant/data/datasources/ai_chat_remote_data_source.dart';
 import '../features/auth/data/repositories/in_memory_auth_repository.dart';
 import '../features/auth/domain/repositories/auth_repository.dart';
 import '../features/auth/domain/usecases/check_email_verification.dart';
@@ -105,6 +106,7 @@ class NutriVisionApp extends StatelessWidget {
     this.mealLogsRemoteDataSource,
     this.waterDataSource,
     this.accountDataRemoteDataSource,
+    this.aiChatRemoteDataSource,
     this.mealPlansRemoteDataSource,
   });
 
@@ -148,6 +150,10 @@ class NutriVisionApp extends StatelessWidget {
   /// deletion. `main.dart` passes the Firestore data source in production;
   /// when null (widget tests), only device data is exported and deleted.
   final AccountDataRemoteDataSource? accountDataRemoteDataSource;
+
+  /// The AI proxy (Gemini through a Supabase Edge Function); without it the
+  /// assistant answers from its local rules.
+  final AiChatRemoteDataSource? aiChatRemoteDataSource;
 
   /// Per-account meal plans (one document per day). `main.dart` passes the
   /// Firestore data source in production; when null (widget tests), plans
@@ -269,6 +275,8 @@ class NutriVisionApp extends StatelessWidget {
             waterRepository: context.read<WaterRepository>(),
             recommendationsRepository: context
                 .read<RecommendationsRepository>(),
+            profileRepository: context.read<ProfileRepository>(),
+            remote: aiChatRemoteDataSource,
           ),
         ),
       ],

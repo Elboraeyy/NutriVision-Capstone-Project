@@ -1,0 +1,59 @@
+# AI Assistant (Gemini) Test Plan
+
+## Scope
+
+The AI assistant answers through Gemini via the Supabase Edge Function
+`ai-chat`, with the local rule-based reply as the fallback. Specification:
+[`docs/ai-assistant-architecture.md`](../../../docs/ai-assistant-architecture.md).
+No Firebase, Supabase configuration, `firestore.rules`, or `pubspec.yaml`
+change.
+
+- `backend/supabase/functions/ai-chat/` (`index.ts`, `logic.ts`,
+  `logic_test.ts`).
+- `AuthRepository.getIdToken()` (Firebase ID token for the proxy).
+- `lib/features/ai_assistant/data/`: `AiChatRequest` models,
+  `AiChatRemoteDataSource` and `SupabaseAiChatRemoteDataSource`, and the
+  remote step in `InMemoryAiAssistantRepository`
+  (`profileRepository` for "AI context", `remote`, `remoteTimeout`).
+- `lib/main.dart` creates the data source; `NutriVisionApp` receives it
+  (`aiChatRemoteDataSource`). Without it (tests) the assistant is local only.
+- Privacy & data → "Use goals & intake in AI assistant": the subtitle now says
+  what is sent.
+
+## Verification Cases
+
+1. A valid remote reply replaces the local one and is stored in the history.
+2. The request has the question, up to 6 earlier messages, and minimal
+   context; it never contains the email or account id.
+3. Candidate recipes are the safe recommended ones (at most 8).
+4. With "AI context" off, no context and no candidates are sent.
+5. A recipe id outside the candidates is dropped; a candidate id becomes the
+   suggestion card.
+6. Quota, offline, an empty or over-long reply, or no answer within the
+   timeout falls back to the local reply.
+7. Signed out (guest) never calls the proxy.
+8. An account switch while the proxy answers keeps the question for the first
+   account only and shows nothing for the second.
+9. Without a proxy the local reply is unchanged.
+10. `getIdToken()` returns the token while signed in and null otherwise.
+11. On the proxy: bad requests rejected, unknown fields and personal data
+    dropped, history and candidates capped, replies and recipe ids checked.
+
+Executable tests: `test/features/ai_remote_chat_test.dart` (cases 1–9; with
+the remote step stubbed out, 7 of the 13 cases failed, and the rest guard the
+fallback and the local reply), `test/features/firebase_auth_test.dart` ("ID
+token for protected services", case 10), and
+`backend/supabase/functions/ai-chat/logic_test.ts` (case 11, Deno; written but
+not run in this environment).
+
+## Manual check (owner, after deploying the function and secrets)
+
+1. Signed in, ask "What should I eat for dinner?": a Gemini-style answer
+   arrives within a few seconds, with a recipe card when it fits; tapping the
+   card opens the recipe and "Add to diary" works.
+2. Turn off "Use goals & intake in AI assistant": answers become general, with
+   no recipe card.
+3. Airplane mode: the assistant still answers (local reply), without an error.
+4. In the Supabase dashboard (Edge Functions → ai-chat → Logs) no prompts or
+   replies are logged; a call without a valid token returns 401.
+5. Sign out and in as another account: its chat is empty.

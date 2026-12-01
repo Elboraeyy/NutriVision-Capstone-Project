@@ -118,7 +118,10 @@ Every feature except `splash` and `welcome` has data, domain, and
 presentation layers. Per-user data is stored in Firestore under
 `users/{uid}` (see [`docs/user-data-architecture.md`](docs/user-data-architecture.md)),
 the recipe catalog is read from Supabase, and the AI assistant chat stays on
-the device. `nutrition`'s `FoodCatalogBloc` (food search and favorite
+the device. The AI assistant answers through Gemini by way of a stateless
+Supabase Edge Function (see
+[`docs/ai-assistant-architecture.md`](docs/ai-assistant-architecture.md)),
+with its local reply as the fallback. `nutrition`'s `FoodCatalogBloc` (food search and favorite
 foods) serves the `meals` food finder and food picker, and `MealsBloc`
 matches food names through the `FindBestFoodMatch` use case. `splash` and `welcome` remain
 presentation-only until they gain business behavior; adding empty domain

@@ -56,7 +56,10 @@ The app composition root is `lib/app/app.dart`:
 Repositories are backend-agnostic. Approved backends: Firebase Authentication
 and Cloud Firestore for accounts and per-user data (everything under
 `users/{uid}`), and Supabase for the shared, read-only recipe catalog. AI chat
-history stays on the device. Follow
+history stays on the device; AI answers come from Gemini through one stateless
+Supabase Edge Function (see
+[`docs/ai-assistant-architecture.md`](docs/ai-assistant-architecture.md)).
+Follow
 [`docs/user-data-architecture.md`](docs/user-data-architecture.md) for the
 data model, security rules, sync, and account deletion. Implement the existing
 domain repository contract in `data/` (inject Firestore implementations from

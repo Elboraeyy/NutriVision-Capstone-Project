@@ -23,11 +23,16 @@ import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/
 import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/search_foods.dart';
 import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/toggle_favorite_food.dart';
 import 'package:nutrivision_capstone_project/features/nutrition/presentation/bloc/food_catalog_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The two remaining deferred architecture violations, repaired with the
 /// owner's approval (agents/skills/architecture-audit-refactor.md): blocs and
 /// screens reach repositories through use cases and blocs only.
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('AuthSessionBloc uses its use cases', () {
     test('restoring the session runs the RestoreSession use case', () async {
       final auth = InMemoryAuthRepository();
@@ -42,7 +47,9 @@ void main() {
       addTearDown(bloc.close);
 
       bloc.add(const AuthSessionRestoreRequested());
-      await _settle();
+      await bloc.stream
+          .firstWhere((s) => s.status != AuthSessionStatus.loading)
+          .timeout(const Duration(seconds: 5));
 
       expect(restore.calls, 1);
       expect(bloc.state.status, AuthSessionStatus.signedOut);

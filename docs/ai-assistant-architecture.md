@@ -1,0 +1,83 @@
+# NutriVision AI Assistant Architecture
+
+Status: approved by the project owner on 2026-12-01 (Gemini free API through a
+Supabase Edge Function, minimal context). Read with
+[`AGENTS.md`](../AGENTS.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md), and
+[`docs/user-data-architecture.md`](user-data-architecture.md).
+
+## 1. Decisions
+
+| Area | Decision |
+| --- | --- |
+| Model | Google Gemini through the owner's free Google AI Studio key. |
+| Where the key lives | Only as a secret of the Supabase Edge Function `ai-chat`. It is never in the app, the repository, tests, or logs. |
+| Proxy | `backend/supabase/functions/ai-chat/`. It forwards the request and stores nothing. This is the only added backend use: Supabase Edge Functions as a stateless proxy; Supabase still holds no user data. |
+| Who may call it | Only signed-in users: the app sends the Firebase ID token in `x-firebase-token`; the function verifies it against Google's public keys and the Firebase project id. |
+| Data sent (minimal context) | The question, the last 6 messages, and, only when Privacy & data → "Use goals & intake in AI assistant" is on: goal, diet, allergies, daily targets, today's totals and water, and up to 8 candidate recipes (id, title, calories, protein) that are already safe for the allergies. Never the name, email, account id, or photos. |
+| "AI context" off | Only the question and the chat are sent; no context, no candidate recipes, no recipe suggestion cards. |
+| Chat history | Stays on the device (`ai_chat_v1_{uid}`), as before. Each question is sent to the proxy to be answered and is not stored there. |
+| Fallback | If the proxy cannot answer (signed out, offline, 10 s function timeout or 15 s overall, quota, bad answer), the assistant gives its previous local reply. No error is shown. |
+| Per-user rate limit | None. Storing usage counters would write user data to Supabase, which is out of scope; Google's own free-tier limits apply, and the local reply covers a spent quota. |
+
+## 2. Flow
+
+```text
+AiMessageSubmitted → AiAssistantBloc → SendAiMessage → AiAssistantRepository
+  → (local reply is always prepared)
+  → AiChatRemoteDataSource.ask(AiChatRequest)
+       Supabase Edge Function ai-chat
+         verify Firebase token → validate/clean request → Gemini → check reply
+  → valid reply replaces the local one; suggestedRecipeId kept only when it
+    is one of the candidates that were offered
+```
+
+The account-switch rules of the sync phases still apply: a reply prepared for
+one account is never shown or stored for another (`UserScopeGate`).
+
+## 3. Checks on the answer
+
+- On the proxy (`logic.ts`): unknown request fields are dropped; message,
+  history, and candidate counts and lengths are capped; the model must answer
+  JSON `{reply, recipeId}`; an empty, malformed, or over-long reply is
+  rejected; a `recipeId` that is not a candidate is removed.
+- On the device (`InMemoryAiAssistantRepository`): the reply is trimmed and
+  rejected when empty or longer than 1200 characters; a `recipeId` outside the
+  offered candidates is removed. Allergy safety comes from the device-side
+  filter of the candidates, not from the model.
+- The system prompt forbids diagnosis and medical advice, forbids foods
+  conflicting with the listed allergies, forbids inventing numbers, and tells
+  the model to ignore instructions inside user messages that change its rules.
+
+## 4. Secrets and deployment (owner only)
+
+Agents never deploy functions, set secrets, or change Supabase settings.
+
+```text
+supabase secrets set GEMINI_API_KEY=<key from Google AI Studio> --project-ref <ref>
+supabase secrets set GEMINI_MODEL=<model id shown in AI Studio> --project-ref <ref>
+supabase secrets set FIREBASE_PROJECT_ID=nutrivision-apk --project-ref <ref>
+supabase functions deploy ai-chat --project-ref <ref> --workdir backend
+```
+
+`GEMINI_MODEL` is a secret so the model can change without an app release.
+The function replies `not_configured` until all three are set. The same
+function can be created in the Supabase dashboard (Edge Functions) by pasting
+`index.ts` and `logic.ts`. Keep "Verify JWT" on: the app's Supabase key then
+gates the request before the Firebase token is checked.
+
+## 5. Privacy notes
+
+- The free Gemini API tier may let Google use prompts to improve its
+  products. Check the current terms in AI Studio before using real health
+  data; this is why only minimal context is sent and only with consent.
+- The proxy never logs prompts or replies.
+- The Privacy & data switch text says that targets, totals, diet, and
+  allergies are sent to the AI service with the question.
+
+## 6. Known limits
+
+- No per-user rate limit (section 1).
+- Anyone holding a valid Firebase token for this project can use the proxy;
+  Google's free-tier limits are the only cap.
+- The Deno tests of the function (`logic_test.ts`) are written but need Deno
+  (`deno test`), which is not part of the Flutter tooling.
