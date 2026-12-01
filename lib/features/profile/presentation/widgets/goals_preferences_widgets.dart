@@ -4,110 +4,24 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
-/// Green rounded header with a back link to Profile & Settings (Figma 185:5174).
-class GoalsDietaryHeader extends StatelessWidget {
-  const GoalsDietaryHeader({super.key, required this.onBack});
+// Goals & Dietary Preferences sections, matching the Figma "Goals & Dietary
+// Preferences" frame (206:5938) at the 390 reference width. See
+// docs/figma/profile/goals-dietary-preferences/design-notes.md. The header
+// is the shared MealFlowHeader.
 
-  static const double baseHeight = 128;
-  static const double overlapDepth = 36;
+TextStyle _cardTitleStyle(BuildContext context) => TextStyle(
+  color: AppColors.darkGreen,
+  fontSize: AppResponsive.font(context, 18),
+  fontWeight: FontWeight.w800,
+);
 
-  final VoidCallback onBack;
+TextStyle _bodyStyle(BuildContext context) => TextStyle(
+  color: AppColors.mutedGreen,
+  fontSize: AppResponsive.font(context, 13),
+  height: 1.45,
+);
 
-  @override
-  Widget build(BuildContext context) {
-    final topInset = MediaQuery.paddingOf(context).top;
-
-    return Container(
-      height: topInset + AppResponsive.value(context, baseHeight),
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 16),
-        topInset + AppResponsive.value(context, 4),
-        AppResponsive.value(context, 22),
-        AppResponsive.value(context, 10),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.green,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(AppResponsive.value(context, 38)),
-          bottomRight: Radius.circular(AppResponsive.value(context, 38)),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onBack,
-              borderRadius: BorderRadius.circular(24),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 6),
-                  vertical: AppResponsive.value(context, 4),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.arrow_back_rounded,
-                      color: Colors.white,
-                      size: AppResponsive.value(context, 18),
-                    ),
-                    SizedBox(width: AppResponsive.value(context, 6)),
-                    Text(
-                      'Profile & Settings',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: AppResponsive.font(context, 12.5),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 4)),
-          Align(
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  'Goals & dietary\npreferences.',
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: AppResponsive.font(context, 23),
-                    fontWeight: FontWeight.w800,
-                    height: 1.06,
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 4)),
-                Text(
-                  'Shape your targets and food choices.',
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.softGreen,
-                    fontSize: AppResponsive.font(context, 11.5),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Shared card surface matching the NutriVision light-green rounded cards.
+/// Rounded section card (surface green unless [backgroundColor] is set).
 class GoalsSectionCard extends StatelessWidget {
   const GoalsSectionCard({
     super.key,
@@ -120,29 +34,20 @@ class GoalsSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(AppResponsive.value(context, 18)),
+      padding: EdgeInsets.fromLTRB(v(18), v(18), v(18), v(20)),
       decoration: BoxDecoration(
-        color: backgroundColor ?? AppColors.softGreen.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
-        border: Border.all(
-          color: AppColors.borderGreen.withValues(alpha: 0.32),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        color: backgroundColor ?? AppColors.surfaceGreen,
+        borderRadius: BorderRadius.circular(v(30)),
       ),
       child: child,
     );
   }
 }
 
-/// Dark green rounded chip with a lime checkmark matching the Figma design.
+/// Selected item chip: dark green with a lime check.
 class PreferencesSelectionChip extends StatelessWidget {
   const PreferencesSelectionChip({super.key, required this.label});
 
@@ -150,39 +55,66 @@ class PreferencesSelectionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: AppResponsive.value(context, 13),
-        vertical: AppResponsive.value(context, 8),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.green,
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.check_rounded,
-            color: AppColors.lime,
-            size: AppResponsive.value(context, 14),
-          ),
-          SizedBox(width: AppResponsive.value(context, 5)),
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: AppResponsive.font(context, 12),
-              fontWeight: FontWeight.w600,
+    double v(double base) => AppResponsive.value(context, base);
+    return Semantics(
+      label: '$label, selected',
+      excludeSemantics: true,
+      child: Container(
+        constraints: BoxConstraints(minHeight: v(36)),
+        padding: EdgeInsets.fromLTRB(v(10), v(7), v(14), v(7)),
+        decoration: BoxDecoration(
+          color: AppColors.green,
+          borderRadius: BorderRadius.circular(v(30)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_rounded, color: AppColors.lime, size: v(15)),
+            SizedBox(width: v(6)),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: AppColors.cream,
+                  fontSize: AppResponsive.font(context, 13),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Card displaying the user's primary nutrition goal and body metrics shortcut.
+/// 44×44 pencil button.
+class _EditIconButton extends StatelessWidget {
+  const _EditIconButton({required this.tooltip, required this.onPressed});
+
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      constraints: BoxConstraints.tight(
+        Size.square(AppResponsive.value(context, 44)),
+      ),
+      padding: EdgeInsets.zero,
+      icon: Icon(
+        Icons.edit_outlined,
+        color: AppColors.darkGreen,
+        size: AppResponsive.value(context, 22),
+      ),
+    );
+  }
+}
+
+/// "Your goal": target icon, goal name, summary and edit action. "Body
+/// metrics" (not in Figma) keeps the existing metrics editor reachable.
 class YourGoalCard extends StatelessWidget {
   const YourGoalCard({
     super.key,
@@ -199,109 +131,96 @@ class YourGoalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
     return GoalsSectionCard(
-      backgroundColor: AppColors.softGreen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Your goal',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 16),
-                    fontWeight: FontWeight.w800,
-                  ),
+                child: Semantics(
+                  header: true,
+                  child: Text('Your goal', style: _cardTitleStyle(context)),
                 ),
               ),
-              InkWell(
-                onTap: onEditMetrics,
-                borderRadius: BorderRadius.circular(14),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppResponsive.value(context, 8),
-                    vertical: AppResponsive.value(context, 4),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.straighten_rounded,
-                        size: AppResponsive.value(context, 14),
-                        color: AppColors.green,
-                      ),
-                      SizedBox(width: AppResponsive.value(context, 4)),
-                      Text(
-                        'Body metrics',
-                        style: TextStyle(
-                          color: AppColors.green,
-                          fontSize: AppResponsive.font(context, 11.5),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+              TextButton.icon(
+                onPressed: onEditMetrics,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.darkGreen,
+                  minimumSize: Size(0, v(40)),
+                  padding: EdgeInsets.symmetric(horizontal: v(6)),
+                ),
+                icon: Icon(Icons.straighten_rounded, size: v(16)),
+                label: Text(
+                  'Body metrics',
+                  style: TextStyle(
+                    fontSize: AppResponsive.font(context, 13),
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: AppResponsive.value(context, 10)),
-          InkWell(
-            onTap: onEditGoal,
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: AppResponsive.value(context, 4),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: AppResponsive.value(context, 38),
-                    height: AppResponsive.value(context, 38),
-                    decoration: const BoxDecoration(
-                      color: AppColors.green,
-                      shape: BoxShape.circle,
+          SizedBox(height: v(8)),
+          Semantics(
+            button: true,
+            label: 'Goal, $goal. $metricsSummary. Change goal',
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: onEditGoal,
+              borderRadius: BorderRadius.circular(v(20)),
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: v(4)),
+                child: Row(
+                  children: [
+                    Container(
+                      width: v(44),
+                      height: v(44),
+                      decoration: const BoxDecoration(
+                        color: AppColors.green,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.track_changes_rounded,
+                        color: AppColors.cream,
+                        size: v(24),
+                      ),
                     ),
-                    child: Icon(
-                      Icons.track_changes_rounded,
-                      color: Colors.white,
-                      size: AppResponsive.value(context, 20),
-                    ),
-                  ),
-                  SizedBox(width: AppResponsive.value(context, 12)),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          goal,
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 14),
-                            fontWeight: FontWeight.w700,
+                    SizedBox(width: v(12)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            goal,
+                            style: TextStyle(
+                              color: AppColors.darkGreen,
+                              fontSize: AppResponsive.font(context, 15),
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 2)),
-                        Text(
-                          metricsSummary,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.mutedGreen,
-                            fontSize: AppResponsive.font(context, 12),
+                          SizedBox(height: v(3)),
+                          Text(
+                            metricsSummary,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.mutedGreen,
+                              fontSize: AppResponsive.font(context, 13),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  Icon(
-                    Icons.edit_outlined,
-                    color: AppColors.darkGreen,
-                    size: AppResponsive.value(context, 18),
-                  ),
-                ],
+                    SizedBox(width: v(8)),
+                    Icon(
+                      Icons.edit_outlined,
+                      color: AppColors.darkGreen,
+                      size: v(22),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -311,7 +230,8 @@ class YourGoalCard extends StatelessWidget {
   }
 }
 
-/// Card displaying selected allergies, safety disclaimer, and Edit allergies button.
+/// Soft green "Allergies" card: chips, the cross-contact note and "Edit
+/// allergies".
 class AllergiesCard extends StatelessWidget {
   const AllergiesCard({
     super.key,
@@ -324,48 +244,37 @@ class AllergiesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
     return GoalsSectionCard(
+      backgroundColor: AppColors.softGreen,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Allergies',
-            style: TextStyle(
-              color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(context, 16),
-              fontWeight: FontWeight.w800,
-            ),
+          Semantics(
+            header: true,
+            child: Text('Allergies', style: _cardTitleStyle(context)),
           ),
-          SizedBox(height: AppResponsive.value(context, 10)),
+          SizedBox(height: v(14)),
           if (allergies.isEmpty)
-            Text(
-              'No allergies selected',
-              style: TextStyle(
-                color: AppColors.mutedGreen,
-                fontSize: AppResponsive.font(context, 12),
-              ),
-            )
+            Text('No allergies selected', style: _bodyStyle(context))
           else
             Wrap(
-              spacing: AppResponsive.value(context, 8),
-              runSpacing: AppResponsive.value(context, 8),
-              children: allergies
-                  .map((item) => PreferencesSelectionChip(label: item))
-                  .toList(),
+              spacing: v(8),
+              runSpacing: v(8),
+              children: [
+                for (final item in allergies)
+                  PreferencesSelectionChip(label: item),
+              ],
             ),
-          SizedBox(height: AppResponsive.value(context, 12)),
+          SizedBox(height: v(14)),
           Text(
-            'Always check ingredient lists and food labels for cross-contact risk. AI suggestions may miss trace ingredients.',
-            style: TextStyle(
-              color: AppColors.mutedGreen,
-              fontSize: AppResponsive.font(context, 12),
-              height: 1.35,
-            ),
+            'Always check ingredient lists and food labels for cross-contact '
+            'risk. AI suggestions may miss trace ingredients.',
+            style: _bodyStyle(context),
           ),
-          SizedBox(height: AppResponsive.value(context, 14)),
+          SizedBox(height: v(16)),
           SizedBox(
-            width: double.infinity,
-            height: AppResponsive.value(context, 46),
+            height: v(48),
             child: OutlinedButton(
               onPressed: onEditAllergies,
               style: OutlinedButton.styleFrom(
@@ -377,19 +286,17 @@ class AllergiesCard extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'Edit allergies',
-                    style: TextStyle(
-                      fontSize: AppResponsive.font(context, 13),
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      'Edit allergies',
+                      style: TextStyle(
+                        fontSize: AppResponsive.font(context, 15),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  SizedBox(width: AppResponsive.value(context, 4)),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: AppResponsive.value(context, 18),
-                    color: AppColors.darkGreen,
-                  ),
+                  SizedBox(width: v(8)),
+                  Icon(Icons.chevron_right_rounded, size: v(22)),
                 ],
               ),
             ),
@@ -400,7 +307,7 @@ class AllergiesCard extends StatelessWidget {
   }
 }
 
-/// Card displaying the 5 editable colored target pills (Calories, Protein, Carbs, Fat, Water).
+/// "Your daily targets": calories, macros and water as editable pills.
 class YourDailyTargetsCard extends StatelessWidget {
   const YourDailyTargetsCard({
     super.key,
@@ -426,19 +333,26 @@ class YourDailyTargetsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    final rows = [
+      ('calories', 'Calories', 'kcal', calories, AppColors.cream),
+      ('protein', 'Protein', 'g', proteinGrams, AppColors.softGreen),
+      ('carbs', 'Carbohydrates', 'g', carbsGrams, AppColors.yellow),
+      ('fat', 'Fat', 'g', fatGrams, AppColors.peach),
+      ('water', 'Water', 'ml', waterMl, AppColors.softGreen),
+    ];
     return GoalsSectionCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Your daily targets',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 16),
-                    fontWeight: FontWeight.w800,
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Your daily targets',
+                    style: _cardTitleStyle(context),
                   ),
                 ),
               ),
@@ -446,65 +360,36 @@ class YourDailyTargetsCard extends StatelessWidget {
                 TextButton(
                   onPressed: onResetAuto,
                   style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    foregroundColor: AppColors.green,
+                    foregroundColor: AppColors.darkGreen,
+                    minimumSize: Size(0, v(40)),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Reset auto',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      fontSize: AppResponsive.font(context, 13),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
             ],
           ),
-          SizedBox(height: AppResponsive.value(context, 4)),
+          SizedBox(height: v(10)),
           Text(
-            'These targets shape future meal plans and AI recommendations. Editing and saving here updates your daily dashboard once saved.',
-            style: TextStyle(
-              color: AppColors.mutedGreen,
-              fontSize: AppResponsive.font(context, 11.5),
-              height: 1.35,
+            'These targets shape future meal plans and AI recommendations. '
+            'Editing and saving here does not alter already-logged entries or '
+            'saved plans.',
+            style: _bodyStyle(context),
+          ),
+          for (final row in rows) ...[
+            SizedBox(height: v(14)),
+            _TargetPillRow(
+              label: row.$2,
+              value: row.$4,
+              unit: row.$3,
+              fillColor: row.$5,
+              onTap: () => onEditField(row.$1, row.$2, row.$3, row.$4),
             ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 14)),
-          _TargetPillRow(
-            label: 'Calories',
-            value: calories,
-            unit: 'kcal',
-            fillColor: AppColors.cream,
-            onTap: () => onEditField('calories', 'Calories', 'kcal', calories),
-          ),
-          SizedBox(height: AppResponsive.value(context, 10)),
-          _TargetPillRow(
-            label: 'Protein',
-            value: proteinGrams,
-            unit: 'g',
-            fillColor: AppColors.softGreen,
-            onTap: () => onEditField('protein', 'Protein', 'g', proteinGrams),
-          ),
-          SizedBox(height: AppResponsive.value(context, 10)),
-          _TargetPillRow(
-            label: 'Carbohydrates',
-            value: carbsGrams,
-            unit: 'g',
-            fillColor: AppColors.yellow,
-            onTap: () => onEditField('carbs', 'Carbohydrates', 'g', carbsGrams),
-          ),
-          SizedBox(height: AppResponsive.value(context, 10)),
-          _TargetPillRow(
-            label: 'Fat',
-            value: fatGrams,
-            unit: 'g',
-            fillColor: AppColors.peach,
-            onTap: () => onEditField('fat', 'Fat', 'g', fatGrams),
-          ),
-          SizedBox(height: AppResponsive.value(context, 10)),
-          _TargetPillRow(
-            label: 'Water',
-            value: waterMl,
-            unit: 'ml',
-            fillColor: AppColors.cream,
-            onTap: () => onEditField('water', 'Water', 'ml', waterMl),
-          ),
+          ],
         ],
       ),
     );
@@ -528,48 +413,53 @@ class _TargetPillRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    final number = _formatTargetNumber(value);
     return Row(
       children: [
+        // Shrinks instead of breaking a word next to the pill.
         Expanded(
-          child: Text(
-            label,
-            style: TextStyle(
-              color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(context, 13.5),
-              fontWeight: FontWeight.w700,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: AppColors.darkGreen,
+                fontSize: AppResponsive.font(context, 15),
+              ),
             ),
           ),
         ),
+        SizedBox(width: v(10)),
         Semantics(
           button: true,
-          label: 'Edit $label target',
+          label: '$label target, $number $unit. Edit',
+          excludeSemantics: true,
           child: Material(
-            color: Colors.transparent,
+            color: fillColor,
+            shape: const StadiumBorder(
+              side: BorderSide(color: AppColors.borderGreen),
+            ),
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
-              borderRadius: BorderRadius.circular(24),
-              child: Ink(
-                width: AppResponsive.value(context, 148),
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 14),
-                  vertical: AppResponsive.value(context, 10),
-                ),
-                decoration: BoxDecoration(
-                  color: fillColor,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: AppColors.borderGreen.withValues(alpha: 0.7),
-                  ),
-                ),
+              child: Container(
+                width: v(150),
+                constraints: BoxConstraints(minHeight: v(44)),
+                padding: EdgeInsets.fromLTRB(v(14), v(6), v(12), v(6)),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
-                        _formatTargetNumber(value),
+                        number,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.darkGreen,
-                          fontSize: AppResponsive.font(context, 13),
-                          fontWeight: FontWeight.w700,
+                          fontSize: AppResponsive.font(context, 15),
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
@@ -577,13 +467,13 @@ class _TargetPillRow extends StatelessWidget {
                       unit,
                       style: TextStyle(
                         color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(context, 12),
+                        fontSize: AppResponsive.font(context, 13),
                       ),
                     ),
-                    SizedBox(width: AppResponsive.value(context, 8)),
+                    SizedBox(width: v(8)),
                     Icon(
                       Icons.edit_outlined,
-                      size: AppResponsive.value(context, 15),
+                      size: v(18),
                       color: AppColors.darkGreen,
                     ),
                   ],
@@ -611,7 +501,7 @@ String _formatTargetNumber(int value) {
   return buffer.toString();
 }
 
-/// Card for selecting the dietary pattern with an inline popup dropdown.
+/// "Dietary pattern": the selected pattern with a menu to change it.
 class DietaryPatternCard extends StatelessWidget {
   const DietaryPatternCard({
     super.key,
@@ -626,28 +516,31 @@ class DietaryPatternCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
     return GoalsSectionCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Dietary pattern',
-            style: TextStyle(
-              color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(context, 16),
-              fontWeight: FontWeight.w800,
-            ),
+          Semantics(
+            header: true,
+            child: Text('Dietary pattern', style: _cardTitleStyle(context)),
           ),
-          SizedBox(height: AppResponsive.value(context, 12)),
-          PopupMenuButton<String>(
-            onSelected: onPatternChanged,
-            color: AppColors.cream,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
-            itemBuilder: (context) => patterns
-                .map(
-                  (pattern) => PopupMenuItem<String>(
+          SizedBox(height: v(12)),
+          Semantics(
+            button: true,
+            label: 'Dietary pattern, $selectedPattern',
+            hint: 'Double tap to change',
+            excludeSemantics: true,
+            child: PopupMenuButton<String>(
+              onSelected: onPatternChanged,
+              tooltip: 'Dietary pattern',
+              color: AppColors.cream,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(v(18)),
+              ),
+              itemBuilder: (_) => [
+                for (final pattern in patterns)
+                  PopupMenuItem<String>(
                     value: pattern,
                     child: Row(
                       children: [
@@ -656,7 +549,7 @@ class DietaryPatternCard extends StatelessWidget {
                             pattern,
                             style: TextStyle(
                               color: AppColors.darkGreen,
-                              fontSize: AppResponsive.font(context, 13),
+                              fontSize: AppResponsive.font(context, 15),
                               fontWeight: pattern == selectedPattern
                                   ? FontWeight.w700
                                   : FontWeight.w500,
@@ -667,48 +560,43 @@ class DietaryPatternCard extends StatelessWidget {
                           Icon(
                             Icons.check_rounded,
                             color: AppColors.green,
-                            size: AppResponsive.value(context, 16),
+                            size: v(18),
                           ),
                       ],
                     ),
                   ),
-                )
-                .toList(),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: AppResponsive.value(context, 4),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          selectedPattern,
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 14),
-                            fontWeight: FontWeight.w700,
+              ],
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: v(48)),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            selectedPattern,
+                            style: TextStyle(
+                              color: AppColors.darkGreen,
+                              fontSize: AppResponsive.font(context, 15),
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 2)),
-                        Text(
-                          'Saved from onboarding · Tap to change',
-                          style: TextStyle(
-                            color: AppColors.mutedGreen,
-                            fontSize: AppResponsive.font(context, 12),
+                          SizedBox(height: v(4)),
+                          Text(
+                            'Saved from onboarding · Tap to change',
+                            style: _bodyStyle(context),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: AppColors.darkGreen,
-                    size: AppResponsive.value(context, 22),
-                  ),
-                ],
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: AppColors.darkGreen,
+                      size: v(24),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -718,7 +606,8 @@ class DietaryPatternCard extends StatelessWidget {
   }
 }
 
-/// Card displaying excluded ingredients and foods you like with edit triggers.
+/// "Food preferences": excluded ingredients and foods you like, each with an
+/// edit action, and the note that allergies always win.
 class FoodPreferencesCard extends StatelessWidget {
   const FoodPreferencesCard({
     super.key,
@@ -735,118 +624,86 @@ class FoodPreferencesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    Widget section({
+      required String title,
+      required List<String> items,
+      required String empty,
+      required String tooltip,
+      required VoidCallback onEdit,
+    }) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: AppColors.darkGreen,
+                    fontSize: AppResponsive.font(context, 15),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: v(10)),
+                if (items.isEmpty)
+                  Text(empty, style: _bodyStyle(context))
+                else
+                  Wrap(
+                    spacing: v(8),
+                    runSpacing: v(8),
+                    children: [
+                      for (final item in items)
+                        PreferencesSelectionChip(label: item),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          SizedBox(width: v(8)),
+          _EditIconButton(tooltip: tooltip, onPressed: onEdit),
+        ],
+      );
+    }
+
     return GoalsSectionCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Food preferences',
-            style: TextStyle(
-              color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(context, 16),
-              fontWeight: FontWeight.w800,
-            ),
+          Semantics(
+            header: true,
+            child: Text('Food preferences', style: _cardTitleStyle(context)),
           ),
-          SizedBox(height: AppResponsive.value(context, 12)),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Excluded ingredients',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              IconButton(
-                onPressed: onEditExcluded,
-                icon: Icon(
-                  Icons.edit_outlined,
-                  color: AppColors.darkGreen,
-                  size: AppResponsive.value(context, 18),
-                ),
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Edit excluded ingredients',
-              ),
-            ],
+          SizedBox(height: v(14)),
+          section(
+            title: 'Excluded ingredients',
+            items: excludedIngredients,
+            empty: 'No excluded ingredients',
+            tooltip: 'Edit excluded ingredients',
+            onEdit: onEditExcluded,
           ),
-          SizedBox(height: AppResponsive.value(context, 6)),
-          if (excludedIngredients.isEmpty)
-            Text(
-              'No excluded ingredients',
-              style: TextStyle(
-                color: AppColors.mutedGreen,
-                fontSize: AppResponsive.font(context, 12),
-              ),
-            )
-          else
-            Wrap(
-              spacing: AppResponsive.value(context, 8),
-              runSpacing: AppResponsive.value(context, 8),
-              children: excludedIngredients
-                  .map((item) => PreferencesSelectionChip(label: item))
-                  .toList(),
-            ),
           Padding(
-            padding: EdgeInsets.symmetric(
-              vertical: AppResponsive.value(context, 14),
-            ),
-            child: Divider(
+            padding: EdgeInsets.symmetric(vertical: v(14)),
+            child: const Divider(
               height: 1,
-              color: AppColors.borderGreen.withValues(alpha: 0.45),
+              thickness: 1,
+              color: AppColors.borderGreen,
             ),
           ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Foods you like',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              IconButton(
-                onPressed: onEditLiked,
-                icon: Icon(
-                  Icons.edit_outlined,
-                  color: AppColors.darkGreen,
-                  size: AppResponsive.value(context, 18),
-                ),
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Edit foods you like',
-              ),
-            ],
+          section(
+            title: 'Foods you like',
+            items: likedFoods,
+            empty: 'Tap edit to add favorite foods',
+            tooltip: 'Edit foods you like',
+            onEdit: onEditLiked,
           ),
-          SizedBox(height: AppResponsive.value(context, 6)),
-          if (likedFoods.isEmpty)
-            Text(
-              'Tap edit to add favorite foods',
-              style: TextStyle(
-                color: AppColors.mutedGreen,
-                fontSize: AppResponsive.font(context, 12),
-              ),
-            )
-          else
-            Wrap(
-              spacing: AppResponsive.value(context, 8),
-              runSpacing: AppResponsive.value(context, 8),
-              children: likedFoods
-                  .map((item) => PreferencesSelectionChip(label: item))
-                  .toList(),
-            ),
-          SizedBox(height: AppResponsive.value(context, 12)),
+          SizedBox(height: v(14)),
           Text(
-            'Preferences guide Discover filters and AI suggestions. They are separate from — and cannot override — your allergy restriction.',
-            style: TextStyle(
-              color: AppColors.mutedGreen,
-              fontSize: AppResponsive.font(context, 11.5),
-              height: 1.35,
-            ),
+            'Preferences guide Discover filters and AI suggestions. They are '
+            'separate from — and cannot override — your allergy restriction.',
+            style: _bodyStyle(context),
           ),
         ],
       ),

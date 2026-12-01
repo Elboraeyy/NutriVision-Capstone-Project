@@ -3,110 +3,35 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
-/// Green rounded header with a back link to Profile & Settings (Figma 185:4986).
-class PrivacyDataHeader extends StatelessWidget {
-  const PrivacyDataHeader({super.key, required this.onBack});
+// Privacy & Data Management sections, matching the Figma "Privacy & Data
+// Management" frame (206:5750) at the 390 reference width. See
+// docs/figma/profile/privacy-data-management/design-notes.md. The header is
+// the shared MealFlowHeader.
 
-  static const double baseHeight = 160;
-  static const double overlapDepth = 36;
+TextStyle _cardTitleStyle(BuildContext context) => TextStyle(
+  color: AppColors.darkGreen,
+  fontSize: AppResponsive.font(context, 18),
+  fontWeight: FontWeight.w800,
+);
 
-  final VoidCallback onBack;
+TextStyle _rowTitleStyle(BuildContext context, {Color? color}) => TextStyle(
+  color: color ?? AppColors.darkGreen,
+  fontSize: AppResponsive.font(context, 14),
+  fontWeight: FontWeight.w700,
+);
 
-  @override
-  Widget build(BuildContext context) {
-    final topInset = MediaQuery.paddingOf(context).top;
+TextStyle _bodyStyle(BuildContext context, {Color? color}) => TextStyle(
+  color: color ?? AppColors.mutedGreen,
+  fontSize: AppResponsive.font(context, 12),
+  height: 1.45,
+);
 
-    return Container(
-      height: topInset + AppResponsive.value(context, baseHeight),
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 16),
-        topInset + AppResponsive.value(context, 6),
-        AppResponsive.value(context, 22),
-        AppResponsive.value(context, 16),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.green,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(AppResponsive.value(context, 38)),
-          bottomRight: Radius.circular(AppResponsive.value(context, 38)),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onBack,
-              borderRadius: BorderRadius.circular(24),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 6),
-                  vertical: AppResponsive.value(context, 6),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.arrow_back_rounded,
-                      color: Colors.white,
-                      size: AppResponsive.value(context, 20),
-                    ),
-                    SizedBox(width: AppResponsive.value(context, 6)),
-                    Text(
-                      'Profile & Settings',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: AppResponsive.font(context, 13),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 6)),
-          Align(
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  'Privacy & data\nmanagement.',
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: AppResponsive.font(context, 25),
-                    fontWeight: FontWeight.w800,
-                    height: 1.06,
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 6)),
-                Text(
-                  'Understand your data and your options.',
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.softGreen,
-                    fontSize: AppResponsive.font(context, 12),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+Widget _divider(BuildContext context) => Padding(
+  padding: EdgeInsets.symmetric(vertical: AppResponsive.value(context, 14)),
+  child: const Divider(height: 1, thickness: 1, color: AppColors.borderGreen),
+);
 
-/// Shared card surface matching the NutriVision light-green rounded cards.
+/// Rounded section card (surface green unless [backgroundColor] is set).
 class PrivacySectionCard extends StatelessWidget {
   const PrivacySectionCard({
     super.key,
@@ -119,37 +44,91 @@ class PrivacySectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(AppResponsive.value(context, 18)),
+      padding: EdgeInsets.fromLTRB(v(18), v(18), v(18), v(20)),
       decoration: BoxDecoration(
-        color: backgroundColor ?? AppColors.softGreen.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
-        border: Border.all(
-          color: AppColors.borderGreen.withValues(alpha: 0.32),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        color: backgroundColor ?? AppColors.surfaceGreen,
+        borderRadius: BorderRadius.circular(v(30)),
       ),
       child: child,
     );
   }
 }
 
-/// Top card overlapping the green header with a solid opaque background.
+/// A tappable row: title, subtitle and a chevron, with an optional leading
+/// icon circle.
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    return Semantics(
+      button: true,
+      label: '$title. $subtitle',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(v(20)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: v(52)),
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                Container(
+                  width: v(44),
+                  height: v(44),
+                  decoration: const BoxDecoration(
+                    color: AppColors.softGreen,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, color: AppColors.darkGreen, size: v(22)),
+                ),
+                SizedBox(width: v(14)),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: _rowTitleStyle(context)),
+                    SizedBox(height: v(4)),
+                    Text(subtitle, style: _bodyStyle(context)),
+                  ],
+                ),
+              ),
+              SizedBox(width: v(8)),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.darkGreen,
+                size: v(24),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "View your data": opens the food diary.
 class ViewYourDataCard extends StatelessWidget {
   const ViewYourDataCard({
     super.key,
-    required this.summarySubtitle,
     required this.onOpenFoodDiary,
+    this.summarySubtitle = 'View & review your logged food entries',
   });
-
-  static const double baseHeight = 122;
 
   final String summarySubtitle;
   final VoidCallback onOpenFoodDiary;
@@ -157,75 +136,19 @@ class ViewYourDataCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PrivacySectionCard(
-      backgroundColor: AppColors.softGreen,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'View your data',
-            style: TextStyle(
-              color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(context, 16),
-              fontWeight: FontWeight.w800,
-            ),
+          Semantics(
+            header: true,
+            child: Text('View your data', style: _cardTitleStyle(context)),
           ),
-          SizedBox(height: AppResponsive.value(context, 12)),
-          InkWell(
+          SizedBox(height: AppResponsive.value(context, 14)),
+          _LinkRow(
+            icon: Icons.edit_note_rounded,
+            title: 'Open food diary',
+            subtitle: summarySubtitle,
             onTap: onOpenFoodDiary,
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: AppResponsive.value(context, 4),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: AppResponsive.value(context, 38),
-                    height: AppResponsive.value(context, 38),
-                    decoration: BoxDecoration(
-                      color: AppColors.cream.withValues(alpha: 0.75),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.edit_note_rounded,
-                      color: AppColors.darkGreen,
-                      size: AppResponsive.value(context, 20),
-                    ),
-                  ),
-                  SizedBox(width: AppResponsive.value(context, 12)),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Open food diary',
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 14),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 2)),
-                        Text(
-                          summarySubtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.mutedGreen,
-                            fontSize: AppResponsive.font(context, 12),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.darkGreen,
-                    size: AppResponsive.value(context, 20),
-                  ),
-                ],
-              ),
-            ),
           ),
         ],
       ),
@@ -233,7 +156,81 @@ class ViewYourDataCard extends StatelessWidget {
   }
 }
 
-/// Card for AI context, anonymous diagnostics, and disclosures.
+/// A switch row whose title and subtitle are announced with the switch.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    // The whole row toggles the switch.
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        borderRadius: BorderRadius.circular(v(16)),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: _rowTitleStyle(context)),
+                  SizedBox(height: v(4)),
+                  Text(subtitle, style: _bodyStyle(context)),
+                ],
+              ),
+            ),
+            SizedBox(width: v(12)),
+            Switch(
+              value: value,
+              onChanged: onChanged,
+              activeThumbColor: Colors.white,
+              activeTrackColor: AppColors.green,
+              inactiveThumbColor: Colors.white,
+              inactiveTrackColor: AppColors.borderGreen,
+              trackOutlineColor: const WidgetStatePropertyAll(
+                Colors.transparent,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A heading with explanatory text below it.
+class _InfoBlock extends StatelessWidget {
+  const _InfoBlock({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: _rowTitleStyle(context)),
+        SizedBox(height: AppResponsive.value(context, 10)),
+        Text(body, style: _bodyStyle(context)),
+      ],
+    );
+  }
+}
+
+/// Soft green "Privacy & AI data" card: the AI context and diagnostics
+/// switches, how photos are used and the AI estimate reminder.
 class PrivacyAndAiDataCard extends StatelessWidget {
   const PrivacyAndAiDataCard({
     super.key,
@@ -251,134 +248,44 @@ class PrivacyAndAiDataCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PrivacySectionCard(
+      backgroundColor: AppColors.softGreen,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Privacy & AI data',
-            style: TextStyle(
-              color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(context, 16),
-              fontWeight: FontWeight.w800,
-            ),
+          Semantics(
+            header: true,
+            child: Text('Privacy & AI data', style: _cardTitleStyle(context)),
           ),
-          SizedBox(height: AppResponsive.value(context, 12)),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Use goals & intake in AI assistant',
-                      style: TextStyle(
-                        color: AppColors.darkGreen,
-                        fontSize: AppResponsive.font(context, 13),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: AppResponsive.value(context, 4)),
-                    Text(
-                      'Tailors meal scans and AI suggestions to your daily targets and allergies.',
-                      style: TextStyle(
-                        color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(context, 12),
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: AppResponsive.value(context, 10)),
-              Switch(
-                value: allowAiContext,
-                onChanged: onToggleAiContext,
-                activeThumbColor: Colors.white,
-                activeTrackColor: AppColors.green,
-                inactiveThumbColor: Colors.white,
-                inactiveTrackColor: AppColors.borderGreen,
-                trackOutlineColor: const WidgetStatePropertyAll(
-                  Colors.transparent,
-                ),
-              ),
-            ],
+          SizedBox(height: AppResponsive.value(context, 14)),
+          _SwitchRow(
+            title: 'Use goals & intake in AI assistant',
+            subtitle:
+                'Lets meal scans and AI suggestions use your daily targets '
+                'and allergies.',
+            value: allowAiContext,
+            onChanged: onToggleAiContext,
           ),
-          Padding(
-            padding: EdgeInsets.symmetric(
-              vertical: AppResponsive.value(context, 12),
-            ),
-            child: Divider(
-              height: 1,
-              color: AppColors.borderGreen.withValues(alpha: 0.45),
-            ),
+          _divider(context),
+          _SwitchRow(
+            title: 'Share anonymous usage diagnostics',
+            subtitle: 'Helps improve food recognition and scanner reliability.',
+            value: shareAnonymousAnalytics,
+            onChanged: onToggleDiagnostics,
           ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Share anonymous usage diagnostics',
-                      style: TextStyle(
-                        color: AppColors.darkGreen,
-                        fontSize: AppResponsive.font(context, 13),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: AppResponsive.value(context, 4)),
-                    Text(
-                      'Helps improve food recognition & scanner reliability.',
-                      style: TextStyle(
-                        color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(context, 12),
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: AppResponsive.value(context, 10)),
-              Switch(
-                value: shareAnonymousAnalytics,
-                onChanged: onToggleDiagnostics,
-                activeThumbColor: Colors.white,
-                activeTrackColor: AppColors.green,
-                inactiveThumbColor: Colors.white,
-                inactiveTrackColor: AppColors.borderGreen,
-                trackOutlineColor: const WidgetStatePropertyAll(
-                  Colors.transparent,
-                ),
-              ),
-            ],
+          _divider(context),
+          const _InfoBlock(
+            title: 'How photos are used',
+            body:
+                'AI estimates may be inaccurate. Review foods, portions and '
+                'ingredients. Retention and training use must be explained by '
+                'the service before consent.',
           ),
-          Padding(
-            padding: EdgeInsets.symmetric(
-              vertical: AppResponsive.value(context, 12),
-            ),
-            child: Divider(
-              height: 1,
-              color: AppColors.borderGreen.withValues(alpha: 0.45),
-            ),
-          ),
-          Text(
-            'Review AI estimates',
-            style: TextStyle(
-              color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(context, 13),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 4)),
-          Text(
-            'Nutritional totals from scanner detection and AI guidance are estimates. Always review foods and portions before saving.',
-            style: TextStyle(
-              color: AppColors.mutedGreen,
-              fontSize: AppResponsive.font(context, 12),
-              height: 1.35,
-            ),
+          _divider(context),
+          const _InfoBlock(
+            title: 'Review AI estimates',
+            body:
+                'Meal recognition can be inaccurate. Always confirm nutrition '
+                'values before saving a log entry.',
           ),
         ],
       ),
@@ -386,7 +293,8 @@ class PrivacyAndAiDataCard extends StatelessWidget {
   }
 }
 
-/// Card for data export requests and inline log-deletion confirmation (Figma 185:4986).
+/// "Manage account data": data export and clearing logs, with an inline
+/// confirmation that needs the acknowledgement checkbox.
 class ManageAccountDataCard extends StatelessWidget {
   const ManageAccountDataCard({
     super.key,
@@ -397,6 +305,7 @@ class ManageAccountDataCard extends StatelessWidget {
     required this.onDeletionConfirmationChanged,
     required this.onCancelDeletion,
     required this.onConfirmDeleteLogs,
+    this.isExporting = false,
   });
 
   final bool showDeleteConfirm;
@@ -406,252 +315,207 @@ class ManageAccountDataCard extends StatelessWidget {
   final ValueChanged<bool> onDeletionConfirmationChanged;
   final VoidCallback onCancelDeletion;
   final VoidCallback onConfirmDeleteLogs;
+  final bool isExporting;
 
   @override
   Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
     return PrivacySectionCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Manage account data',
-            style: TextStyle(
-              color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(context, 16),
-              fontWeight: FontWeight.w800,
-            ),
+          Semantics(
+            header: true,
+            child: Text('Manage account data', style: _cardTitleStyle(context)),
           ),
-          SizedBox(height: AppResponsive.value(context, 12)),
-          InkWell(
-            onTap: onRequestDataExport,
-            borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: AppResponsive.value(context, 6),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          SizedBox(height: v(14)),
+          _LinkRow(
+            title: 'Request data export',
+            subtitle: isExporting
+                ? 'Preparing your export…'
+                : 'Request a copy of your account and diary data.',
+            onTap: isExporting ? () {} : onRequestDataExport,
+          ),
+          _divider(context),
+          Semantics(
+            button: true,
+            expanded: showDeleteConfirm,
+            label:
+                'Clear food & water logs. Permanently removes your logged '
+                'meals and today’s hydration while keeping your account.',
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: onToggleDeleteConfirm,
+              borderRadius: BorderRadius.circular(v(20)),
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: v(4)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          'Request data export',
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 14),
-                            fontWeight: FontWeight.w700,
-                          ),
+                        Icon(
+                          Icons.delete_outline_rounded,
+                          color: AppColors.errorRed,
+                          size: v(20),
                         ),
-                        SizedBox(height: AppResponsive.value(context, 2)),
-                        Text(
-                          'Request a copy of your account and diary data.',
-                          style: TextStyle(
-                            color: AppColors.mutedGreen,
-                            fontSize: AppResponsive.font(context, 12),
+                        SizedBox(width: v(8)),
+                        Expanded(
+                          child: Text(
+                            'Clear food & water logs',
+                            style: _rowTitleStyle(
+                              context,
+                              color: AppColors.errorRed,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.darkGreen,
-                    size: AppResponsive.value(context, 20),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.symmetric(
-              vertical: AppResponsive.value(context, 12),
-            ),
-            child: Divider(
-              height: 1,
-              color: AppColors.borderGreen.withValues(alpha: 0.45),
-            ),
-          ),
-          InkWell(
-            onTap: onToggleDeleteConfirm,
-            borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: AppResponsive.value(context, 4),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Clear food & water logs',
-                          style: TextStyle(
-                            color: AppColors.errorRed,
-                            fontSize: AppResponsive.font(context, 14),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 4)),
-                        Text(
-                          'Permanently removes your logged meals and today\'s hydration while keeping your account.',
-                          style: TextStyle(
-                            color: AppColors.mutedGreen,
-                            fontSize: AppResponsive.font(context, 12),
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
+                    SizedBox(height: v(6)),
+                    Text(
+                      'Permanently removes your logged meals and today’s '
+                      'hydration while keeping your account. This cannot be '
+                      'undone.',
+                      style: _bodyStyle(context),
                     ),
-                  ),
-                  Icon(
-                    showDeleteConfirm
-                        ? Icons.expand_less_rounded
-                        : Icons.chevron_right_rounded,
-                    color: AppColors.errorRed,
-                    size: AppResponsive.value(context, 20),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
           if (showDeleteConfirm) ...[
-            SizedBox(height: AppResponsive.value(context, 14)),
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.all(AppResponsive.value(context, 16)),
-              decoration: BoxDecoration(
-                color: AppColors.peach.withValues(alpha: 0.42),
-                borderRadius: BorderRadius.circular(
-                  AppResponsive.value(context, 18),
-                ),
-                border: Border.all(
-                  color: AppColors.errorRed.withValues(alpha: 0.25),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Confirm log deletion',
-                    style: TextStyle(
-                      color: AppColors.errorRed,
-                      fontSize: AppResponsive.font(context, 13.5),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 6)),
-                  Text(
-                    'Your diary meals and today\'s hydration count will be permanently cleared. This cannot be undone.',
-                    style: TextStyle(
-                      color: AppColors.mutedGreen,
-                      fontSize: AppResponsive.font(context, 12),
-                      height: 1.35,
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 10)),
-                  InkWell(
-                    onTap: () =>
-                        onDeletionConfirmationChanged(!isDeletionConfirmed),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: Checkbox(
-                            value: isDeletionConfirmed,
-                            onChanged: (v) =>
-                                onDeletionConfirmationChanged(v ?? false),
-                            activeColor: AppColors.errorRed,
-                            side: const BorderSide(
-                              color: AppColors.borderGreen,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: AppResponsive.value(context, 8)),
-                        Expanded(
-                          child: Text(
-                            'I understand this is permanent and irreversible',
-                            style: TextStyle(
-                              color: AppColors.darkGreen,
-                              fontSize: AppResponsive.font(context, 11.5),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 12)),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SizedBox(
-                          height: AppResponsive.value(context, 42),
-                          child: OutlinedButton(
-                            onPressed: onCancelDeletion,
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: AppColors.cream,
-                              foregroundColor: AppColors.darkGreen,
-                              side: const BorderSide(
-                                color: AppColors.borderGreen,
-                              ),
-                              shape: const StadiumBorder(),
-                            ),
-                            child: Text(
-                              'Cancel',
-                              style: TextStyle(
-                                fontSize: AppResponsive.font(context, 13),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: AppResponsive.value(context, 10)),
-                      Expanded(
-                        child: SizedBox(
-                          height: AppResponsive.value(context, 42),
-                          child: FilledButton(
-                            onPressed: isDeletionConfirmed
-                                ? onConfirmDeleteLogs
-                                : null,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.peach,
-                              disabledBackgroundColor: AppColors.peach
-                                  .withValues(alpha: 0.45),
-                              foregroundColor: AppColors.errorRed,
-                              disabledForegroundColor: AppColors.errorRed
-                                  .withValues(alpha: 0.45),
-                              side: BorderSide(
-                                color: AppColors.errorRed.withValues(
-                                  alpha: isDeletionConfirmed ? 0.35 : 0.15,
-                                ),
-                              ),
-                              shape: const StadiumBorder(),
-                            ),
-                            child: Text(
-                              'Delete',
-                              style: TextStyle(
-                                fontSize: AppResponsive.font(context, 13),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            SizedBox(height: v(16)),
+            _DeleteConfirmBox(
+              acknowledged: isDeletionConfirmed,
+              onAcknowledgedChanged: onDeletionConfirmationChanged,
+              onCancel: onCancelDeletion,
+              onDelete: onConfirmDeleteLogs,
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Peach confirmation box: the acknowledgement checkbox, Cancel and Delete
+/// (enabled only after the box is ticked).
+class _DeleteConfirmBox extends StatelessWidget {
+  const _DeleteConfirmBox({
+    required this.acknowledged,
+    required this.onAcknowledgedChanged,
+    required this.onCancel,
+    required this.onDelete,
+  });
+
+  final bool acknowledged;
+  final ValueChanged<bool> onAcknowledgedChanged;
+  final VoidCallback onCancel;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    final buttonText = TextStyle(
+      fontSize: AppResponsive.font(context, 16),
+      fontWeight: FontWeight.w700,
+    );
+    return Container(
+      padding: EdgeInsets.fromLTRB(v(16), v(16), v(16), v(16)),
+      decoration: BoxDecoration(
+        color: AppColors.peach.withValues(alpha: .6),
+        borderRadius: BorderRadius.circular(v(24)),
+        border: Border.all(color: AppColors.peach),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text('Confirm log deletion', style: _rowTitleStyle(context)),
+          ),
+          SizedBox(height: v(10)),
+          Text(
+            'Your diary meals and today’s hydration count would be '
+            'permanently cleared. Confirm only if you want to clear them.',
+            style: _bodyStyle(context),
+          ),
+          SizedBox(height: v(10)),
+          MergeSemantics(
+            child: InkWell(
+              onTap: () => onAcknowledgedChanged(!acknowledged),
+              borderRadius: BorderRadius.circular(v(12)),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: v(44)),
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: acknowledged,
+                      onChanged: (value) =>
+                          onAcknowledgedChanged(value ?? false),
+                      activeColor: AppColors.green,
+                      side: const BorderSide(color: AppColors.borderGreen),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    SizedBox(width: v(4)),
+                    Expanded(
+                      child: Text(
+                        'I understand this is permanent and irreversible',
+                        style: TextStyle(
+                          color: AppColors.darkGreen,
+                          fontSize: AppResponsive.font(context, 14),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SizedBox(height: v(10)),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: v(50),
+                  child: OutlinedButton(
+                    onPressed: onCancel,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.darkGreen,
+                      side: const BorderSide(color: AppColors.borderGreen),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text('Cancel', style: buttonText),
+                  ),
+                ),
+              ),
+              SizedBox(width: v(12)),
+              Expanded(
+                child: SizedBox(
+                  height: v(50),
+                  child: OutlinedButton(
+                    onPressed: acknowledged ? onDelete : null,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.errorRed,
+                      disabledForegroundColor: AppColors.errorRed.withValues(
+                        alpha: .45,
+                      ),
+                      backgroundColor: acknowledged
+                          ? AppColors.errorRed.withValues(alpha: .08)
+                          : Colors.transparent,
+                      side: BorderSide(
+                        color: AppColors.errorRed.withValues(
+                          alpha: acknowledged ? .6 : .2,
+                        ),
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text('Delete', style: buttonText),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

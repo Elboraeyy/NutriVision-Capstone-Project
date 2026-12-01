@@ -3,133 +3,132 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
-/// Confirmation dialog shown before signing out (Figma node 185:6380).
+/// Sign-out confirmation (Figma "Conditional dialog · Sign out
+/// confirmation", 206:8432). Resolves to true when the user confirms, false
+/// on Cancel or close, and null when dismissed by tapping outside.
 Future<bool?> showSignOutConfirmationDialog(BuildContext context) {
   return showDialog<bool>(
     context: context,
     barrierDismissible: true,
-    builder: (dialogCtx) {
-      return Dialog(
-        backgroundColor: AppColors.cream,
-        insetPadding: EdgeInsets.symmetric(
-          horizontal: AppResponsive.value(dialogCtx, 24),
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            AppResponsive.value(dialogCtx, 30),
-          ),
-        ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: AppResponsive.value(dialogCtx, 360),
-          ),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppResponsive.value(dialogCtx, 22),
-              AppResponsive.value(dialogCtx, 20),
-              AppResponsive.value(dialogCtx, 22),
-              AppResponsive.value(dialogCtx, 22),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
+    builder: (_) => const SignOutConfirmationDialog(),
+  );
+}
+
+/// The dialog body: title with a close button, explanation, a red "Sign out"
+/// pill and a soft "Cancel" pill.
+class SignOutConfirmationDialog extends StatelessWidget {
+  const SignOutConfirmationDialog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    final buttonText = TextStyle(
+      fontSize: AppResponsive.font(context, 16),
+      fontWeight: FontWeight.w700,
+    );
+    return Dialog(
+      backgroundColor: AppColors.cream,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: EdgeInsets.symmetric(horizontal: v(35), vertical: v(24)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(v(32))),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: v(320)),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(v(24), v(20), v(16), v(24)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      namesRoute: true,
                       child: Text(
                         'Sign out?',
                         style: TextStyle(
                           color: AppColors.darkGreen,
-                          fontSize: AppResponsive.font(dialogCtx, 21),
+                          fontSize: AppResponsive.font(context, 20),
                           fontWeight: FontWeight.w800,
-                          height: 1.15,
                         ),
                       ),
                     ),
-                    Semantics(
-                      button: true,
-                      label: 'Close dialog',
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () => Navigator.of(dialogCtx).pop(false),
-                          borderRadius: BorderRadius.circular(20),
-                          child: Ink(
-                            width: AppResponsive.value(dialogCtx, 32),
-                            height: AppResponsive.value(dialogCtx, 32),
-                            decoration: BoxDecoration(
-                              color: AppColors.softGreen.withValues(
-                                alpha: 0.72,
-                              ),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.close_rounded,
-                              size: AppResponsive.value(dialogCtx, 18),
-                              color: AppColors.mutedGreen,
-                            ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(false),
+                    constraints: BoxConstraints.tight(Size.square(v(44))),
+                    padding: EdgeInsets.zero,
+                    icon: Container(
+                      width: v(30),
+                      height: v(30),
+                      decoration: const BoxDecoration(
+                        color: AppColors.surfaceGreen,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.close_rounded,
+                        color: AppColors.mutedGreen,
+                        size: v(18),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: EdgeInsets.only(right: v(8)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: v(8)),
+                    Text(
+                      'You’ll be signed out of your NutriVision account. Your '
+                      'data and preferences will be saved.',
+                      style: TextStyle(
+                        color: AppColors.mutedGreen,
+                        fontSize: AppResponsive.font(context, 14),
+                        height: 1.45,
+                      ),
+                    ),
+                    SizedBox(height: v(20)),
+                    SizedBox(
+                      height: v(46),
+                      child: FilledButton(
+                        onPressed: () => Navigator.of(context).pop(true),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.errorRed,
+                          foregroundColor: Colors.white,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Text('Sign out', style: buttonText),
+                      ),
+                    ),
+                    SizedBox(height: v(8)),
+                    SizedBox(
+                      height: v(46),
+                      child: TextButton(
+                        onPressed: () => Navigator.of(context).pop(false),
+                        style: TextButton.styleFrom(
+                          backgroundColor: AppColors.surfaceGreen,
+                          foregroundColor: AppColors.darkGreen,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Text(
+                          'Cancel',
+                          style: buttonText.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                     ),
                   ],
                 ),
-                SizedBox(height: AppResponsive.value(dialogCtx, 12)),
-                Text(
-                  'You can sign back in anytime. Your meals, hydration logs, goals, and saved recipes remain saved on this device.',
-                  style: TextStyle(
-                    color: AppColors.mutedGreen,
-                    fontSize: AppResponsive.font(dialogCtx, 13.5),
-                    height: 1.4,
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(dialogCtx, 20)),
-                SizedBox(
-                  height: AppResponsive.value(dialogCtx, 50),
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(dialogCtx).pop(true),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.errorRed,
-                      foregroundColor: Colors.white,
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(
-                      'Sign out',
-                      style: TextStyle(
-                        fontSize: AppResponsive.font(dialogCtx, 14.5),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(dialogCtx, 10)),
-                SizedBox(
-                  height: AppResponsive.value(dialogCtx, 50),
-                  child: TextButton(
-                    onPressed: () => Navigator.of(dialogCtx).pop(false),
-                    style: TextButton.styleFrom(
-                      backgroundColor: AppColors.softGreen.withValues(
-                        alpha: 0.75,
-                      ),
-                      foregroundColor: AppColors.darkGreen,
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(
-                      'Cancel',
-                      style: TextStyle(
-                        fontSize: AppResponsive.font(dialogCtx, 14.5),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }

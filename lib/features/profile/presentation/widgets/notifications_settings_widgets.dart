@@ -3,108 +3,27 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
-/// Green rounded header with a back link to Profile & Settings (Figma 185:5076).
-class NotificationsSettingsHeader extends StatelessWidget {
-  const NotificationsSettingsHeader({super.key, required this.onBack});
+// Notifications Settings sections, matching the Figma "Notifications
+// Settings" frame (206:5840) at the 390 reference width. See
+// docs/figma/profile/notifications-settings/design-notes.md.
 
-  static const double baseHeight = 128;
-  static const double overlapDepth = 36;
+TextStyle _cardTitleStyle(BuildContext context) => TextStyle(
+  color: AppColors.darkGreen,
+  fontSize: AppResponsive.font(context, 18),
+  fontWeight: FontWeight.w800,
+);
 
-  final VoidCallback onBack;
+TextStyle _rowLabelStyle(BuildContext context) => TextStyle(
+  color: AppColors.darkGreen,
+  fontSize: AppResponsive.font(context, 15),
+  fontWeight: FontWeight.w700,
+);
 
-  @override
-  Widget build(BuildContext context) {
-    final topInset = MediaQuery.paddingOf(context).top;
-
-    return Container(
-      height: topInset + AppResponsive.value(context, baseHeight),
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 16),
-        topInset + AppResponsive.value(context, 4),
-        AppResponsive.value(context, 22),
-        AppResponsive.value(context, 10),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.green,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(AppResponsive.value(context, 38)),
-          bottomRight: Radius.circular(AppResponsive.value(context, 38)),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onBack,
-              borderRadius: BorderRadius.circular(24),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 6),
-                  vertical: AppResponsive.value(context, 4),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.arrow_back_rounded,
-                      color: Colors.white,
-                      size: AppResponsive.value(context, 18),
-                    ),
-                    SizedBox(width: AppResponsive.value(context, 6)),
-                    Text(
-                      'Profile & Settings',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: AppResponsive.font(context, 12.5),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 4)),
-          Align(
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  'Notifications\nsettings.',
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: AppResponsive.font(context, 24),
-                    fontWeight: FontWeight.w800,
-                    height: 1.05,
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 4)),
-                Text(
-                  'A routine that works for you.',
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.softGreen,
-                    fontSize: AppResponsive.font(context, 11.5),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+TextStyle _bodyStyle(BuildContext context) => TextStyle(
+  color: AppColors.mutedGreen,
+  fontSize: AppResponsive.font(context, 14),
+  height: 1.4,
+);
 
 /// Menu choice rendered inside [SettingsActionDropdown].
 class SettingsDropdownAction {
@@ -119,29 +38,33 @@ class SettingsDropdownAction {
   final bool isSelected;
 }
 
-/// Rounded bordered pill button displaying a dropdown menu of actions.
+/// Outline pill ("Choose ⌄") that opens a menu of [actions].
 class SettingsActionDropdown extends StatelessWidget {
   const SettingsActionDropdown({
     super.key,
     required this.label,
     required this.actions,
-    this.semanticsLabel,
+    required this.semanticsLabel,
   });
 
   final String label;
   final List<SettingsDropdownAction> actions;
-  final String? semanticsLabel;
+
+  /// The setting the pill controls, e.g. "Meal reminders".
+  final String semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: semanticsLabel ?? label,
+      label: '$semanticsLabel, $label',
+      hint: 'Double tap to change',
+      excludeSemantics: true,
       child: PopupMenuButton<int>(
-        tooltip: semanticsLabel ?? label,
+        tooltip: semanticsLabel,
         color: AppColors.cream,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppResponsive.value(context, 18)),
           side: const BorderSide(color: AppColors.borderGreen),
         ),
         onSelected: (index) => actions[index].onSelected(),
@@ -150,92 +73,91 @@ class SettingsActionDropdown extends StatelessWidget {
             PopupMenuItem<int>(
               value: i,
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
                   Expanded(
                     child: Text(
                       actions[i].label,
                       style: TextStyle(
                         color: AppColors.darkGreen,
-                        fontSize: AppResponsive.font(context, 13),
+                        fontSize: AppResponsive.font(context, 15),
                         fontWeight: actions[i].isSelected
-                            ? FontWeight.w800
-                            : FontWeight.w600,
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                       ),
                     ),
                   ),
                   if (actions[i].isSelected) ...[
-                    const SizedBox(width: 8),
-                    const Icon(
+                    SizedBox(width: AppResponsive.value(context, 8)),
+                    Icon(
                       Icons.check_rounded,
                       color: AppColors.green,
-                      size: 16,
+                      size: AppResponsive.value(context, 18),
                     ),
                   ],
                 ],
               ),
             ),
         ],
-        child: _DropdownPillSurface(label: label),
+        child: _PillSurface(label: label),
       ),
     );
   }
 }
 
-/// Rounded bordered pill button used for direct custom pickers (e.g. quiet hours).
+/// Outline pill that runs [onTap] (e.g. the quiet hours picker).
 class SettingsPickerPill extends StatelessWidget {
   const SettingsPickerPill({
     super.key,
     required this.label,
     required this.onTap,
-    this.semanticsLabel,
+    required this.semanticsLabel,
   });
 
   final String label;
   final VoidCallback onTap;
-  final String? semanticsLabel;
+  final String semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: semanticsLabel ?? label,
+      label: '$semanticsLabel, $label',
+      hint: 'Double tap to change',
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(100),
-          child: _DropdownPillSurface(label: label),
+          customBorder: const StadiumBorder(),
+          child: _PillSurface(label: label),
         ),
       ),
     );
   }
 }
 
-class _DropdownPillSurface extends StatelessWidget {
-  const _DropdownPillSurface({required this.label});
+class _PillSurface extends StatelessWidget {
+  const _PillSurface({required this.label});
 
   final String label;
 
   @override
   Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
     return Container(
       constraints: BoxConstraints(
-        minWidth: AppResponsive.value(context, 94),
-        maxWidth: AppResponsive.value(context, 170),
+        minHeight: v(44),
+        minWidth: v(88),
+        maxWidth: v(200),
       ),
-      padding: EdgeInsets.symmetric(
-        horizontal: AppResponsive.value(context, 12),
-        vertical: AppResponsive.value(context, 7),
-      ),
+      padding: EdgeInsets.fromLTRB(v(18), v(6), v(14), v(6)),
       decoration: BoxDecoration(
-        color: AppColors.cream.withValues(alpha: .72),
-        borderRadius: BorderRadius.circular(100),
+        color: AppColors.cream,
+        borderRadius: BorderRadius.circular(v(30)),
         border: Border.all(color: AppColors.borderGreen),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
             child: Text(
@@ -244,16 +166,15 @@ class _DropdownPillSurface extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: AppColors.darkGreen,
-                fontSize: AppResponsive.font(context, 12),
-                fontWeight: FontWeight.w600,
+                fontSize: AppResponsive.font(context, 14),
               ),
             ),
           ),
-          SizedBox(width: AppResponsive.value(context, 6)),
+          SizedBox(width: v(10)),
           Icon(
             Icons.keyboard_arrow_down_rounded,
             color: AppColors.darkGreen,
-            size: AppResponsive.value(context, 16),
+            size: v(20),
           ),
         ],
       ),
@@ -261,14 +182,50 @@ class _DropdownPillSurface extends StatelessWidget {
   }
 }
 
-Color _settingsCardSurface({bool solid = false}) => solid
-    ? AppColors.softGreen
-    : Color.alphaBlend(
-        AppColors.softGreen.withValues(alpha: .65),
-        Colors.white,
-      );
+/// A label on the left and a pill on the right.
+class _SettingRow extends StatelessWidget {
+  const _SettingRow({required this.label, required this.pill});
 
-/// Device notification permission card overlapping the header.
+  final String label;
+  final Widget pill;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: _rowLabelStyle(context))),
+        SizedBox(width: AppResponsive.value(context, 12)),
+        pill,
+      ],
+    );
+  }
+}
+
+class _SettingsCard extends StatelessWidget {
+  const _SettingsCard({required this.color, required this.children});
+
+  final Color color;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(v(18), v(20), v(18), v(20)),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(v(30)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+}
+
+/// "Device permission" card: the in-app push preference.
 class DevicePermissionCard extends StatelessWidget {
   const DevicePermissionCard({
     super.key,
@@ -276,6 +233,7 @@ class DevicePermissionCard extends StatelessWidget {
     required this.onStatusChanged,
   });
 
+  /// `notChecked`, `granted` or `denied`.
   final String permissionStatus;
   final ValueChanged<String> onStatusChanged;
 
@@ -283,84 +241,55 @@ class DevicePermissionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final description = switch (permissionStatus) {
       'granted' =>
-        'Notifications are allowed on this device. Adjust meal, hydration & weekly insight schedules below.',
+        'You chose to allow reminders. You may still need to allow '
+            'notifications in your device settings.',
       'denied' =>
-        'Notifications are paused on this device. Allow them below whenever you are ready.',
+        'Reminders are paused. Allow them here whenever you’re ready.',
       _ =>
-        "Permission hasn't been enabled yet. Choose whether to allow NutriVision reminders on this device.",
+        'Permission hasn’t been checked. You may need to allow '
+            'notifications in your device settings.',
     };
-
     final pillLabel = switch (permissionStatus) {
       'granted' => 'Allowed',
       'denied' => 'Paused',
       _ => 'Choose',
     };
-
-    return Container(
-      padding: EdgeInsets.all(AppResponsive.value(context, 18)),
-      decoration: BoxDecoration(
-        color: _settingsCardSurface(solid: true),
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Device permission',
-            style: TextStyle(
-              color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(context, 15),
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 8)),
-          Text(
-            description,
-            style: TextStyle(
-              color: AppColors.mutedGreen,
-              fontSize: AppResponsive.font(context, 12),
-              height: 1.35,
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 16)),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Push notifications',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+    return _SettingsCard(
+      color: AppColors.surfaceGreen,
+      children: [
+        Semantics(
+          header: true,
+          child: Text('Device permission', style: _cardTitleStyle(context)),
+        ),
+        SizedBox(height: AppResponsive.value(context, 12)),
+        Text(description, style: _bodyStyle(context)),
+        SizedBox(height: AppResponsive.value(context, 16)),
+        _SettingRow(
+          label: 'Push notifications',
+          pill: SettingsActionDropdown(
+            label: pillLabel,
+            semanticsLabel: 'Push notifications',
+            actions: [
+              SettingsDropdownAction(
+                label: 'Allow notifications',
+                isSelected: permissionStatus == 'granted',
+                onSelected: () => onStatusChanged('granted'),
               ),
-              SizedBox(width: AppResponsive.value(context, 10)),
-              SettingsActionDropdown(
-                label: pillLabel,
-                semanticsLabel: 'Push notifications',
-                actions: [
-                  SettingsDropdownAction(
-                    label: 'Allow notifications',
-                    isSelected: permissionStatus == 'granted',
-                    onSelected: () => onStatusChanged('granted'),
-                  ),
-                  SettingsDropdownAction(
-                    label: 'Pause notifications',
-                    isSelected: permissionStatus == 'denied',
-                    onSelected: () => onStatusChanged('denied'),
-                  ),
-                ],
+              SettingsDropdownAction(
+                label: 'Pause notifications',
+                isSelected: permissionStatus == 'denied',
+                onSelected: () => onStatusChanged('denied'),
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// Card for meal or water reminder schedule configuration matching Figma.
+/// Soft green meal or water reminder card: icon, title, saved schedule and
+/// the schedule pill.
 class ReminderScheduleCard extends StatelessWidget {
   const ReminderScheduleCard({
     super.key,
@@ -381,86 +310,61 @@ class ReminderScheduleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(AppResponsive.value(context, 18)),
-      decoration: BoxDecoration(
-        color: _settingsCardSurface(),
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: AppResponsive.value(context, 38),
-                height: AppResponsive.value(context, 38),
-                decoration: BoxDecoration(
-                  color: AppColors.borderGreen.withValues(alpha: .32),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  icon,
-                  color: AppColors.darkGreen,
-                  size: AppResponsive.value(context, 18),
-                ),
-              ),
-              SizedBox(width: AppResponsive.value(context, 12)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
+    double v(double base) => AppResponsive.value(context, base);
+    return _SettingsCard(
+      color: AppColors.softGreen,
+      children: [
+        Row(
+          children: [
+            SizedBox(
+              width: v(48),
+              child: Icon(icon, color: AppColors.darkGreen, size: v(26)),
+            ),
+            SizedBox(width: v(12)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
                       title,
                       style: TextStyle(
                         color: AppColors.darkGreen,
                         fontSize: AppResponsive.font(context, 15),
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    SizedBox(height: AppResponsive.value(context, 2)),
-                    Text(
-                      scheduleSubtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(context, 11.5),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 16)),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  rowLabel,
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w700,
                   ),
-                ),
+                  SizedBox(height: v(6)),
+                  Text(
+                    scheduleSubtitle,
+                    style: TextStyle(
+                      color: AppColors.mutedGreen,
+                      fontSize: AppResponsive.font(context, 13),
+                    ),
+                  ),
+                ],
               ),
-              SizedBox(width: AppResponsive.value(context, 10)),
-              SettingsActionDropdown(
-                label: selectedLabel,
-                actions: actions,
-                semanticsLabel: rowLabel,
-              ),
-            ],
+            ),
+          ],
+        ),
+        SizedBox(height: v(22)),
+        _SettingRow(
+          label: rowLabel,
+          pill: SettingsActionDropdown(
+            label: selectedLabel,
+            actions: actions,
+            semanticsLabel: rowLabel,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// Sound preference, weekly insights, and quiet-hours card.
+/// "Sound & quiet hours" card: reminder sound, quiet hours and the weekly
+/// insights switch.
 class SoundAndQuietHoursCard extends StatelessWidget {
   const SoundAndQuietHoursCard({
     super.key,
@@ -483,108 +387,60 @@ class SoundAndQuietHoursCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final soundActions = <SettingsDropdownAction>[
-      for (final sound in _soundOptions)
-        SettingsDropdownAction(
-          label: sound,
-          isSelected: selectedSound == sound,
-          onSelected: () => onSoundChanged(sound),
-        ),
-      if (selectedSound != null)
-        SettingsDropdownAction(
-          label: 'Reset to default',
-          onSelected: () => onSoundChanged(null),
-        ),
-    ];
-
-    return Container(
-      padding: EdgeInsets.all(AppResponsive.value(context, 18)),
-      decoration: BoxDecoration(
-        color: _settingsCardSurface(),
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
+    double v(double base) => AppResponsive.value(context, base);
+    final divider = Padding(
+      padding: EdgeInsets.symmetric(vertical: v(16)),
+      child: const Divider(
+        height: 1,
+        thickness: 1,
+        color: AppColors.borderGreen,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Sound & quiet hours',
-            style: TextStyle(
-              color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(context, 15),
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 14)),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Reminder sound',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w700,
-                  ),
+    );
+    return _SettingsCard(
+      color: AppColors.surfaceGreen,
+      children: [
+        Semantics(
+          header: true,
+          child: Text('Sound & quiet hours', style: _cardTitleStyle(context)),
+        ),
+        SizedBox(height: v(16)),
+        _SettingRow(
+          label: 'Reminder sound',
+          pill: SettingsActionDropdown(
+            label: selectedSound ?? 'Choose',
+            semanticsLabel: 'Reminder sound',
+            actions: [
+              for (final sound in _soundOptions)
+                SettingsDropdownAction(
+                  label: sound,
+                  isSelected: selectedSound == sound,
+                  onSelected: () => onSoundChanged(sound),
                 ),
-              ),
-              SizedBox(width: AppResponsive.value(context, 10)),
-              SettingsActionDropdown(
-                label: selectedSound ?? 'Choose',
-                actions: soundActions,
-                semanticsLabel: 'Reminder sound',
-              ),
+              if (selectedSound != null)
+                SettingsDropdownAction(
+                  label: 'Reset to default',
+                  onSelected: () => onSoundChanged(null),
+                ),
             ],
           ),
-          Padding(
-            padding: EdgeInsets.symmetric(
-              vertical: AppResponsive.value(context, 14),
-            ),
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: AppColors.borderGreen.withValues(alpha: .55),
-            ),
+        ),
+        divider,
+        _SettingRow(
+          label: 'Quiet hours',
+          pill: SettingsPickerPill(
+            label: quietHoursLabel ?? 'Not set',
+            onTap: onPickQuietHours,
+            semanticsLabel: 'Quiet hours',
           ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Quiet hours',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              SizedBox(width: AppResponsive.value(context, 10)),
-              SettingsPickerPill(
-                label: quietHoursLabel ?? 'Not set',
-                onTap: onPickQuietHours,
-                semanticsLabel: 'Quiet hours',
-              ),
-            ],
-          ),
-          Padding(
-            padding: EdgeInsets.symmetric(
-              vertical: AppResponsive.value(context, 14),
-            ),
-            child: Divider(
-              height: 1,
-              thickness: 1,
-              color: AppColors.borderGreen.withValues(alpha: .55),
-            ),
-          ),
-          Row(
+        ),
+        divider,
+        MergeSemantics(
+          child: Row(
             children: [
               Expanded(
                 child: Text(
                   'Weekly insights summary',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: _rowLabelStyle(context),
                 ),
               ),
               Switch(
@@ -600,22 +456,18 @@ class SoundAndQuietHoursCard extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: AppResponsive.value(context, 8)),
-          Text(
-            'Choose a sound preference and a time range for quieter reminders.',
-            style: TextStyle(
-              color: AppColors.mutedGreen,
-              fontSize: AppResponsive.font(context, 11.5),
-              height: 1.35,
-            ),
-          ),
-        ],
-      ),
+        ),
+        SizedBox(height: v(14)),
+        Text(
+          'Choose a sound preference and a time range for quieter reminders.',
+          style: _bodyStyle(context),
+        ),
+      ],
     );
   }
 }
 
-/// Dialog for choosing or clearing quiet hours window.
+/// Dialog for choosing or clearing the quiet hours window.
 Future<({bool cleared, String? label})?> showQuietHoursPickerDialog(
   BuildContext context, {
   String? currentLabel,
@@ -624,45 +476,49 @@ Future<({bool cleared, String? label})?> showQuietHoursPickerDialog(
     context: context,
     builder: (dialogCtx) => AlertDialog(
       backgroundColor: AppColors.cream,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppResponsive.value(dialogCtx, 24)),
+      ),
       title: Text(
         'Quiet hours',
         style: TextStyle(
           color: AppColors.darkGreen,
-          fontSize: AppResponsive.font(context, 17),
+          fontSize: AppResponsive.font(dialogCtx, 18),
           fontWeight: FontWeight.w800,
         ),
       ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final range in const [
-            '10:00 PM - 7:00 AM',
-            '11:00 PM - 8:00 AM',
-            '9:30 PM - 6:30 AM',
-          ])
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                range,
-                style: TextStyle(
-                  color: AppColors.darkGreen,
-                  fontWeight: currentLabel == range
-                      ? FontWeight.w800
-                      : FontWeight.w600,
-                  fontSize: AppResponsive.font(context, 14),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final range in const [
+              '10:00 PM - 7:00 AM',
+              '11:00 PM - 8:00 AM',
+              '9:30 PM - 6:30 AM',
+            ])
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  range,
+                  style: TextStyle(
+                    color: AppColors.darkGreen,
+                    fontWeight: currentLabel == range
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    fontSize: AppResponsive.font(dialogCtx, 15),
+                  ),
                 ),
+                trailing: currentLabel == range
+                    ? const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.green,
+                      )
+                    : null,
+                onTap: () =>
+                    Navigator.of(dialogCtx).pop((cleared: false, label: range)),
               ),
-              trailing: currentLabel == range
-                  ? const Icon(
-                      Icons.check_circle_rounded,
-                      color: AppColors.green,
-                    )
-                  : null,
-              onTap: () =>
-                  Navigator.of(dialogCtx).pop((cleared: false, label: range)),
-            ),
-        ],
+          ],
+        ),
       ),
       actions: [
         if (currentLabel != null)
@@ -678,7 +534,7 @@ Future<({bool cleared, String? label})?> showQuietHoursPickerDialog(
           onPressed: () => Navigator.of(dialogCtx).pop(),
           child: const Text(
             'Cancel',
-            style: TextStyle(color: AppColors.mutedGreen),
+            style: TextStyle(color: AppColors.darkGreen),
           ),
         ),
       ],

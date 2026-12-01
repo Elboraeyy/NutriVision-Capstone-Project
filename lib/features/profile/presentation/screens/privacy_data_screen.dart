@@ -8,18 +8,25 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
+import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
-import '../../../meals/presentation/bloc/meals_bloc.dart';
-import '../../../recommendations/presentation/bloc/recommendations_bloc.dart';
-import '../../../water_tracker/presentation/bloc/water_bloc.dart';
+import '../../../meals/presentation/widgets/meal_flow_header.dart';
 import '../bloc/profile_bloc.dart';
 import '../widgets/privacy_data_widgets.dart';
 import '../widgets/profile_widgets.dart';
 
-/// Privacy & Data Management screen matching Figma node 185:4986.
+/// Privacy & Data Management (Figma "Privacy & Data Management", 206:5750,
+/// route `profile-privacy`): the food diary link, AI and diagnostics
+/// switches, the local data export and clearing food & water logs.
 class PrivacyDataScreen extends StatefulWidget {
   const PrivacyDataScreen({super.key});
+
+  /// Header height below the status bar at the 390 reference width.
+  static const double headerHeight = 160;
+
+  /// How far the green header continues behind the first card.
+  static const double cardOverlap = 38;
 
   @override
   State<PrivacyDataScreen> createState() => _PrivacyDataScreenState();
@@ -28,70 +35,58 @@ class PrivacyDataScreen extends StatefulWidget {
 class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
   bool _showDeleteConfirm = false;
   bool _acknowledgeDelete = false;
-  bool _openingExport = false;
+  bool _exporting = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      try {
-        final bloc = context.read<ProfileBloc>();
-        if (bloc.state.status == ProfileStatus.initial) {
-          bloc.add(const ProfileStarted());
-        }
-      } catch (_) {}
+      final bloc = _maybeBloc();
+      if (bloc != null && bloc.state.status == ProfileStatus.initial) {
+        bloc.add(const ProfileStarted());
+      }
     });
   }
 
-  int _mealsCount(BuildContext context) {
+  ProfileBloc? _maybeBloc() {
     try {
-      return BlocProvider.of<MealsBloc>(
-        context,
-        listen: true,
-      ).state.meals.length;
-    } catch (_) {
-      return 0;
+      return BlocProvider.of<ProfileBloc>(context, listen: false);
+    } on FlutterError {
+      return null;
     }
   }
 
-  int _savedRecipesCount(BuildContext context) {
-    try {
-      return BlocProvider.of<RecommendationsBloc>(
-        context,
-        listen: true,
-      ).state.savedRecipes.length;
-    } catch (_) {
-      return 0;
+  void _goBack() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null && router.canPop()) {
+      router.pop();
+    } else {
+      router?.goNamed('profile');
     }
   }
 
-  int _todayWaterMl(BuildContext context) {
-    try {
-      return BlocProvider.of<WaterBloc>(
-        context,
-        listen: true,
-      ).state.water.consumedMl;
-    } catch (_) {
-      return 0;
-    }
-  }
+  void _closeDeleteConfirm() => setState(() {
+    _showDeleteConfirm = false;
+    _acknowledgeDelete = false;
+  });
 
   Future<void> _showExportDialog(Map<String, dynamic> snapshot) async {
     final pretty = const JsonEncoder.withIndent('  ').convert(snapshot);
     await showDialog<void>(
       context: context,
-      builder: (dlgCtx) {
+      builder: (dialogContext) {
+        double v(double base) => AppResponsive.value(dialogContext, base);
         return AlertDialog(
           backgroundColor: AppColors.cream,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(v(24)),
           ),
           title: Text(
             'Your NutriVision export',
             style: TextStyle(
               color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(dlgCtx, 17),
+              fontSize: AppResponsive.font(dialogContext, 18),
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -99,17 +94,17 @@ class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
             width: double.maxFinite,
             child: SingleChildScrollView(
               child: Container(
-                padding: const EdgeInsets.all(12),
+                padding: EdgeInsets.all(v(12)),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(v(14)),
                   border: Border.all(color: AppColors.borderGreen),
                 ),
                 child: SelectableText(
                   pretty,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'monospace',
-                    fontSize: 11,
+                    fontSize: AppResponsive.font(dialogContext, 11),
                     color: AppColors.darkGreen,
                   ),
                 ),
@@ -120,10 +115,10 @@ class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
             TextButton(
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: pretty));
-                Navigator.of(dlgCtx).pop();
+                Navigator.of(dialogContext).pop();
                 AppToast.show(
                   context,
-                  message: 'Export JSON copied to clipboard.',
+                  message: 'Export copied to the clipboard.',
                   type: AppToastType.success,
                 );
               },
@@ -133,7 +128,7 @@ class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
               ),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(dlgCtx).pop(),
+              onPressed: () => Navigator.of(dialogContext).pop(),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.green,
                 foregroundColor: Colors.white,
@@ -146,145 +141,132 @@ class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
     );
   }
 
+  void _onProfileChanged(BuildContext context, ProfileState state) {
+    final error = state.errorMessage;
+    if (error != null) {
+      setState(() => _exporting = false);
+      AppToast.show(context, message: error, type: AppToastType.error);
+    } else if (_exporting && state.exportedSnapshot != null) {
+      setState(() => _exporting = false);
+      _showExportDialog(state.exportedSnapshot!);
+    } else if (state.feedbackMessage?.toLowerCase().contains('cleared') ??
+        false) {
+      AppToast.show(
+        context,
+        message: state.feedbackMessage!,
+        type: AppToastType.success,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final mealsCount = _mealsCount(context);
-    final savedCount = _savedRecipesCount(context);
-    final waterMl = _todayWaterMl(context);
-    final headerHeight = AppOverlayScaffold.contentTop(
-      context,
-      PrivacyDataHeader.baseHeight,
-    );
-    final overlap = AppResponsive.value(
-      context,
-      PrivacyDataHeader.overlapDepth,
-    );
-    final cardHeight = AppResponsive.value(
-      context,
-      ViewYourDataCard.baseHeight,
-    );
-
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: BlocConsumer<ProfileBloc, ProfileState>(
-        listener: (context, state) {
-          if (state.errorMessage != null) {
-            _openingExport = false;
-            AppToast.show(
-              context,
-              message: state.errorMessage!,
-              type: AppToastType.error,
-            );
-          } else if (_openingExport && state.exportedSnapshot != null) {
-            _openingExport = false;
-            _showExportDialog(state.exportedSnapshot!);
-          } else if (state.feedbackMessage != null &&
-              state.feedbackMessage!.toLowerCase().contains('cleared')) {
-            AppToast.show(
-              context,
-              message: state.feedbackMessage!,
-              type: AppToastType.success,
-            );
-          }
-        },
-        builder: (context, state) {
-          final settings = state.settings;
+        listenWhen: (previous, current) =>
+            current.errorMessage != null ||
+            current.feedbackMessage != null ||
+            current.exportedSnapshot != previous.exportedSnapshot,
+        listener: _onProfileChanged,
+        builder: (context, state) => AppOverlayScaffold(
+          header: MealFlowHeader(
+            title: 'Privacy & data management.',
+            subtitle: 'Understand your data and your options.',
+            backLabel: 'Profile & Settings',
+            bodyHeight: PrivacyDataScreen.headerHeight,
+            titleMaxLines: 2,
+            onBack: _goBack,
+          ),
+          foregrounds: const [ProfileFloatingNavBar()],
+          body: _buildBody(context, state),
+        ),
+      ),
+    );
+  }
 
-          return AppOverlayScaffold(
-            header: PrivacyDataHeader(
-              onBack: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.goNamed('profile');
-                }
-              },
-            ),
-            foregrounds: [
-              Positioned(
-                top: headerHeight - overlap,
-                left: AppResponsive.value(context, 20),
-                right: AppResponsive.value(context, 20),
-                child: ViewYourDataCard(
-                  summarySubtitle:
-                      '$mealsCount logged meals · $savedCount saved recipes · $waterMl ml',
-                  onOpenFoodDiary: () => context.pushNamed('food-diary'),
+  Widget _buildBody(BuildContext context, ProfileState state) {
+    double v(double base) => AppResponsive.value(context, base);
+    final overlap = v(PrivacyDataScreen.cardOverlap);
+    final settings = state.settings;
+    final bloc = _maybeBloc();
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        0,
+        AppOverlayScaffold.contentTop(context, PrivacyDataScreen.headerHeight) -
+            overlap,
+        0,
+        AppFloatingNavigationBar.bottomOffset(context) + v(96),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The green header continues behind the top of the first card.
+          Stack(
+            children: [
+              Container(
+                height: overlap * 2,
+                decoration: BoxDecoration(
+                  color: AppColors.green,
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(v(48)),
+                  ),
                 ),
               ),
-              const ProfileFloatingNavBar(),
+              Padding(
+                padding: EdgeInsets.fromLTRB(v(20), overlap, v(20), 0),
+                child: ViewYourDataCard(
+                  onOpenFoodDiary: () =>
+                      GoRouter.maybeOf(context)?.pushNamed('food-diary'),
+                ),
+              ),
             ],
-            body: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                AppResponsive.value(context, 20),
-                headerHeight +
-                    cardHeight -
-                    overlap +
-                    AppResponsive.value(context, 16),
-                AppResponsive.value(context, 20),
-                AppResponsive.value(context, 115),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  PrivacyAndAiDataCard(
-                    allowAiContext: settings.allowAiContext,
-                    shareAnonymousAnalytics: settings.shareAnonymousAnalytics,
-                    onToggleAiContext: (v) {
-                      context.read<ProfileBloc>().add(
-                        ProfileSettingsUpdated(
-                          settings.copyWith(allowAiContext: v),
-                        ),
-                      );
-                    },
-                    onToggleDiagnostics: (v) {
-                      context.read<ProfileBloc>().add(
-                        ProfileSettingsUpdated(
-                          settings.copyWith(shareAnonymousAnalytics: v),
-                        ),
-                      );
-                    },
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: v(20)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(height: v(16)),
+                PrivacyAndAiDataCard(
+                  allowAiContext: settings.allowAiContext,
+                  shareAnonymousAnalytics: settings.shareAnonymousAnalytics,
+                  onToggleAiContext: (value) => bloc?.add(
+                    ProfileSettingsUpdated(
+                      settings.copyWith(allowAiContext: value),
+                    ),
                   ),
-                  SizedBox(height: AppResponsive.value(context, 16)),
-                  ManageAccountDataCard(
-                    showDeleteConfirm: _showDeleteConfirm,
-                    isDeletionConfirmed: _acknowledgeDelete,
-                    onToggleDeleteConfirm: () {
-                      setState(() {
-                        _showDeleteConfirm = !_showDeleteConfirm;
-                        if (!_showDeleteConfirm) _acknowledgeDelete = false;
-                      });
-                    },
-                    onRequestDataExport: () {
-                      _openingExport = true;
-                      context.read<ProfileBloc>().add(
-                        const ProfileExportRequested(),
-                      );
-                    },
-                    onDeletionConfirmationChanged: (v) {
-                      setState(() => _acknowledgeDelete = v);
-                    },
-                    onCancelDeletion: () {
-                      setState(() {
-                        _showDeleteConfirm = false;
-                        _acknowledgeDelete = false;
-                      });
-                    },
-                    onConfirmDeleteLogs: () {
-                      context.read<ProfileBloc>().add(
-                        const ProfileClearDataRequested(),
-                      );
-                      setState(() {
-                        _showDeleteConfirm = false;
-                        _acknowledgeDelete = false;
-                      });
-                    },
+                  onToggleDiagnostics: (value) => bloc?.add(
+                    ProfileSettingsUpdated(
+                      settings.copyWith(shareAnonymousAnalytics: value),
+                    ),
                   ),
-                ],
-              ),
+                ),
+                SizedBox(height: v(16)),
+                ManageAccountDataCard(
+                  showDeleteConfirm: _showDeleteConfirm,
+                  isDeletionConfirmed: _acknowledgeDelete,
+                  isExporting: _exporting,
+                  onToggleDeleteConfirm: () => _showDeleteConfirm
+                      ? _closeDeleteConfirm()
+                      : setState(() => _showDeleteConfirm = true),
+                  onRequestDataExport: () {
+                    setState(() => _exporting = true);
+                    bloc?.add(const ProfileExportRequested());
+                  },
+                  onDeletionConfirmationChanged: (value) =>
+                      setState(() => _acknowledgeDelete = value),
+                  onCancelDeletion: _closeDeleteConfirm,
+                  onConfirmDeleteLogs: () {
+                    bloc?.add(const ProfileClearDataRequested());
+                    _closeDeleteConfirm();
+                  },
+                ),
+              ],
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }

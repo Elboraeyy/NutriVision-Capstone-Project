@@ -5,168 +5,192 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
 
-/// Green rounded header for the Profile & Settings screen (Figma 185:6394).
+// Profile & Settings sections, matching the Figma "Profile & Settings" frame
+// (206:6091) at the 390 reference width. See
+// docs/figma/profile/profile-settings/design-notes.md.
+
+/// Green, left-aligned Profile header: "NutriVision", title and subtitle,
+/// with a curved backdrop that runs behind the floating profile card.
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({super.key});
 
-  static const double baseHeight = 165;
+  /// Backdrop height below the status bar at the 390 reference width.
+  static const double baseHeight = 153;
+
+  /// Top of the floating profile card below the status bar.
+  static const double cardTop = 122;
 
   @override
   Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
     final topInset = MediaQuery.paddingOf(context).top;
+    final radius = Radius.circular(v(64));
 
-    return Container(
-      height: topInset + AppResponsive.value(context, baseHeight),
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 22),
-        topInset + AppResponsive.value(context, 14),
-        AppResponsive.value(context, 22),
-        AppResponsive.value(context, 24),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.green,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(AppResponsive.value(context, 38)),
-          bottomRight: Radius.circular(AppResponsive.value(context, 38)),
+    // Fixed-height header: text scales with the system setting up to 1.15.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: Container(
+        width: double.infinity,
+        height: topInset + v(baseHeight),
+        padding: EdgeInsets.fromLTRB(v(20), topInset + v(4), v(20), 0),
+        alignment: Alignment.topLeft,
+        decoration: BoxDecoration(
+          color: AppColors.green,
+          borderRadius: BorderRadius.only(
+            bottomLeft: radius,
+            bottomRight: radius,
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'NutriVision',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: AppResponsive.font(context, 14),
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 8)),
-          Align(
-            alignment: Alignment.center,
-            child: Text(
-              'Profile & settings.',
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: AppResponsive.font(context, 28),
-                fontWeight: FontWeight.w800,
-                height: 1.1,
+        child: SizedBox(
+          // The text block ends 18 above the card at the 390 reference.
+          height: v(cardTop - 4 - 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: v(28),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'NutriVision',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: AppResponsive.font(context, 15),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 4)),
-          Align(
-            alignment: Alignment.center,
-            child: Text(
-              'Your nutrition, your way.',
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: AppColors.softGreen,
-                fontSize: AppResponsive.font(context, 12),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.bottomLeft,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'Profile & settings.',
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: AppResponsive.font(context, 30),
+                              fontWeight: FontWeight.w800,
+                              height: 1.15,
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: v(8)),
+                        Text(
+                          'Your nutrition, your way.',
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: AppColors.softGreen,
+                            fontSize: AppResponsive.font(context, 14),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Floating profile card displaying avatar, user name, and live subtitle.
+/// Floating profile card: avatar with a dark ring, name and subtitle.
 class ProfileSummaryCard extends StatelessWidget {
   const ProfileSummaryCard({
     super.key,
     required this.name,
-    required this.subtitle,
+    this.subtitle = 'Your NutriVision profile',
   });
 
-  static const double baseHeight = 98;
-  static const double overlapOffset = 36;
+  /// Card height at the 390 reference width.
+  static const double baseHeight = 91;
 
   final String name;
   final String subtitle;
 
   @override
   Widget build(BuildContext context) {
-    final avatarSize = AppResponsive.value(context, 64);
-
-    return Container(
-      constraints: BoxConstraints(
-        minHeight: AppResponsive.value(context, baseHeight),
-      ),
-      padding: EdgeInsets.symmetric(
-        horizontal: AppResponsive.value(context, 18),
-        vertical: AppResponsive.value(context, 16),
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.softGreen,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
-      ),
-      child: Row(
-        children: [
-          Semantics(
-            label: '$name profile avatar',
-            child: Container(
-              width: avatarSize,
-              height: avatarSize,
-              decoration: BoxDecoration(
-                color: AppColors.peach,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.darkGreen, width: 1.5),
-              ),
-              child: Center(
+    double v(double base) => AppResponsive.value(context, base);
+    final avatarSize = v(64);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: Semantics(
+        container: true,
+        label: '$name. $subtitle',
+        excludeSemantics: true,
+        child: Container(
+          height: v(baseHeight),
+          padding: EdgeInsets.symmetric(horizontal: v(16)),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceGreen,
+            borderRadius: BorderRadius.circular(v(30)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: avatarSize,
+                height: avatarSize,
+                decoration: BoxDecoration(
+                  color: AppColors.peach,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.darkGreen, width: 1.5),
+                ),
                 child: Icon(
                   Icons.person_rounded,
                   color: AppColors.green,
-                  size: AppResponsive.value(context, 34),
+                  size: v(34),
                 ),
               ),
-            ),
-          ),
-          SizedBox(width: AppResponsive.value(context, 18)),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 24),
-                    fontWeight: FontWeight.w800,
-                    height: 1.1,
-                  ),
+              SizedBox(width: v(14)),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.darkGreen,
+                        fontSize: AppResponsive.font(context, 26),
+                        fontWeight: FontWeight.w800,
+                        height: 1.15,
+                      ),
+                    ),
+                    SizedBox(height: v(4)),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.mutedGreen,
+                        fontSize: AppResponsive.font(context, 14),
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(height: AppResponsive.value(context, 4)),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppColors.mutedGreen,
-                    fontSize: AppResponsive.font(context, 12),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Configuration for a single row inside the Account Settings card.
+/// Configuration for a single row inside the Account settings card.
 class ProfileSettingsOption {
   const ProfileSettingsOption({
     required this.icon,
@@ -185,7 +209,7 @@ class ProfileSettingsOption {
   final bool showTrailingArrow;
 }
 
-/// Account settings section with soft-green rounded container and circular icon badges.
+/// "Account settings" title and the card of setting rows with dividers.
 class AccountSettingsSection extends StatelessWidget {
   const AccountSettingsSection({super.key, required this.options});
 
@@ -193,24 +217,26 @@ class AccountSettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Account settings',
-          style: TextStyle(
-            color: AppColors.darkGreen,
-            fontSize: AppResponsive.font(context, 16),
-            fontWeight: FontWeight.w800,
+        Semantics(
+          header: true,
+          child: Text(
+            'Account settings',
+            style: TextStyle(
+              color: AppColors.darkGreen,
+              fontSize: AppResponsive.font(context, 18),
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
-        SizedBox(height: AppResponsive.value(context, 12)),
+        SizedBox(height: v(16)),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.softGreen,
-            borderRadius: BorderRadius.circular(
-              AppResponsive.value(context, 24),
-            ),
+            color: AppColors.surfaceGreen,
+            borderRadius: BorderRadius.circular(v(30)),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -221,9 +247,9 @@ class AccountSettingsSection extends StatelessWidget {
                   Divider(
                     height: 1,
                     thickness: 1,
-                    indent: AppResponsive.value(context, 18),
-                    endIndent: AppResponsive.value(context, 18),
-                    color: AppColors.borderGreen.withValues(alpha: .55),
+                    indent: v(16),
+                    endIndent: v(16),
+                    color: AppColors.borderGreen,
                   ),
               ],
             ],
@@ -241,82 +267,75 @@ class _AccountSettingsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titleColor = option.isDestructive
-        ? AppColors.errorRed
-        : AppColors.darkGreen;
-    final subtitleColor = option.isDestructive
+    double v(double base) => AppResponsive.value(context, base);
+    final destructive = option.isDestructive;
+    final titleColor = destructive ? AppColors.errorRed : AppColors.darkGreen;
+    final subtitleColor = destructive
         ? AppColors.errorRed.withValues(alpha: .85)
         : AppColors.mutedGreen;
-    final badgeBackground = option.isDestructive
-        ? AppColors.errorRed.withValues(alpha: .12)
-        : AppColors.borderGreen.withValues(alpha: .35);
-    final badgeSize = AppResponsive.value(context, 42);
+    final badgeColor = destructive
+        ? AppColors.errorRed.withValues(alpha: .1)
+        : AppColors.softGreen;
+    final badgeSize = v(40);
 
     return Semantics(
       button: true,
-      label: option.title,
+      label: '${option.title}. ${option.subtitle}',
+      excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: option.onTap,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: AppResponsive.value(context, 18),
-              vertical: AppResponsive.value(context, 16),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: badgeSize,
-                  height: badgeSize,
-                  decoration: BoxDecoration(
-                    color: badgeBackground,
-                    shape: BoxShape.circle,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: v(82)),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(v(16), v(14), v(16), v(14)),
+              child: Row(
+                children: [
+                  Container(
+                    width: badgeSize,
+                    height: badgeSize,
+                    decoration: BoxDecoration(
+                      color: badgeColor,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(option.icon, color: titleColor, size: v(20)),
                   ),
-                  child: Icon(
-                    option.icon,
-                    color: titleColor,
-                    size: AppResponsive.value(context, 20),
-                  ),
-                ),
-                SizedBox(width: AppResponsive.value(context, 14)),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        option.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: titleColor,
-                          fontSize: AppResponsive.font(context, 14),
-                          fontWeight: FontWeight.w700,
+                  SizedBox(width: v(14)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          option.title,
+                          style: TextStyle(
+                            color: titleColor,
+                            fontSize: AppResponsive.font(context, 14),
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: AppResponsive.value(context, 3)),
-                      Text(
-                        option.subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: subtitleColor,
-                          fontSize: AppResponsive.font(context, 11),
-                          height: 1.25,
+                        SizedBox(height: v(4)),
+                        Text(
+                          option.subtitle,
+                          style: TextStyle(
+                            color: subtitleColor,
+                            fontSize: AppResponsive.font(context, 12),
+                            height: 1.3,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                if (option.showTrailingArrow) ...[
-                  SizedBox(width: AppResponsive.value(context, 8)),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.darkGreen,
-                    size: AppResponsive.value(context, 20),
-                  ),
+                  if (option.showTrailingArrow) ...[
+                    SizedBox(width: v(8)),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.darkGreen,
+                      size: v(24),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
