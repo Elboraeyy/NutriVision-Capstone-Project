@@ -25,8 +25,8 @@ Each phase adds its executable tests and updates the status below.
 | 3 Saved recipes, favorite foods | Done; manual two-device check passed (owner, 2026-12-01) |
 | 4 Unified preferences, onboarding | Done; manual new-device check passed (owner, 2026-12-01) |
 | 5 Meal logs, water | Done; manual two-device and offline checks passed (owner, 2026-12-01) |
-| 6 Meal plans | Done in code and tests; manual two-device check pending (see Manual checks) |
-| 7 Account deletion, export, cleanup | Done in code and tests: part A (auth, data layer, `DeleteAccount`, full export, rules), part B ("Delete account" below "Clear food & water logs" in Privacy & data management, as the owner decided), local cleanup (D7), and the sign-out warning (D5). Manual check pending (see Manual checks). |
+| 6 Meal plans | Done; manual two-device check passed (owner, 2026-12-01) |
+| 7 Account deletion, export, cleanup | Done in code and tests: part A (auth, data layer, `DeleteAccount`, full export, rules), part B ("Delete account" below "Clear food & water logs" in Privacy & data management, as the owner decided), local cleanup (D7), and the sign-out warning (D5). Manual check passed (owner, 2026-12-01). |
 
 ## Verification Cases
 
@@ -213,6 +213,10 @@ tests under `test/firestore_rules/`).
 
 Two devices (or a device and an emulator) signed in to the same account, plus
 a second account, for every sync phase; airplane-mode runs for offline cases.
+
+Result: every check below passed on real devices, as reported by the owner
+on 2026-12-01, including the later additions (live water, Phase 5 check 7;
+meal plan recipe links, Phase 6 check 3; device data after sign-out).
 Rules are tested only against the emulator (`demo-` project); deployment is
 done by the owner.
 
