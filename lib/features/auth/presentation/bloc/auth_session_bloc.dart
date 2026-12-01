@@ -212,6 +212,11 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
   static const sessionEndedMessage =
       'Your session ended. Please sign in again.';
 
+  /// Shown after signing out while some changes had not synced (offline).
+  static const unsyncedChangesMessage =
+      "Some recent changes haven't synced yet. They'll sync the next time "
+      'you sign in on this device while online.';
+
   /// Shown when signing out fails; the user stays signed in.
   static const signOutFailedMessage =
       "We couldn't sign you out. Check your connection and try again.";
@@ -401,6 +406,9 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
         status: AuthSessionStatus.signedOut,
         hasSeenWelcome: _repository.hasSeenWelcome,
         signOutReason: AuthSignOutReason.userRequested,
+        message: _repository.lastSignOutLeftUnsyncedChanges
+            ? unsyncedChangesMessage
+            : null,
       ),
     );
   }

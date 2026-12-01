@@ -23,7 +23,9 @@ import 'package:nutrivision_capstone_project/features/auth/domain/usecases/sign_
 import 'package:nutrivision_capstone_project/features/auth/domain/usecases/sign_out.dart';
 import 'package:nutrivision_capstone_project/features/auth/domain/usecases/sign_up.dart';
 import 'package:nutrivision_capstone_project/features/auth/domain/entities/auth_limits.dart';
+import 'package:nutrivision_capstone_project/core/widgets/app_toast.dart';
 import 'package:nutrivision_capstone_project/features/auth/presentation/bloc/auth_session_bloc.dart';
+import 'package:nutrivision_capstone_project/features/auth/presentation/utils/auth_navigation.dart';
 import 'package:nutrivision_capstone_project/features/auth/presentation/utils/auth_validation.dart';
 import 'package:nutrivision_capstone_project/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:nutrivision_capstone_project/features/auth/presentation/widgets/google_sign_in_button.dart';
@@ -2200,6 +2202,41 @@ void main() {
 
       expect(s.auth.signOuts, 1);
       expect(s.repository.currentUser, isNull);
+      expect(s.repository.lastSignOutLeftUnsyncedChanges, isTrue);
+      s.repository.dispose();
+    });
+
+    test('the user is warned only when changes were left unsynced', () async {
+      final neverSent = Completer<void>();
+      var offline = true;
+      final s = _setUp(
+        waitForPendingWrites: () =>
+            offline ? neverSent.future : Future<void>.value(),
+      );
+      s.auth.googleOutcome = _returningGoogle;
+      await s.repository.initialize();
+      final bloc = _bloc(s.repository);
+      addTearDown(bloc.close);
+
+      await s.repository.signInWithGoogle();
+      bloc.add(const SignOutRequested());
+      final offlineSignOut = await bloc.stream.firstWhere(
+        (x) => x.status == AuthSessionStatus.signedOut,
+      );
+      expect(offlineSignOut.message, AuthSessionBloc.unsyncedChangesMessage);
+      expect(
+        AuthNavigation.signedOutMessageType(offlineSignOut.message!),
+        AppToastType.warning,
+      );
+
+      offline = false;
+      await s.repository.signInWithGoogle();
+      bloc.add(const SignOutRequested());
+      final onlineSignOut = await bloc.stream.firstWhere(
+        (x) => x.status == AuthSessionStatus.signedOut,
+      );
+      expect(onlineSignOut.message, isNull);
+      expect(s.repository.lastSignOutLeftUnsyncedChanges, isFalse);
       s.repository.dispose();
     });
 

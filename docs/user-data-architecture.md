@@ -36,11 +36,14 @@ Resolved design choices (D1–D12):
   with `AppToast.warning` when some data has not synced. Clearing the
   Firestore cache on sign-out needs a technical spike before it is adopted.
   Phase 3 implemented the wait (`FirebaseAuthRepository` takes
-  `waitForPendingWrites`, 3 s timeout, errors ignored); the warning follows
-  once the owner's local changes to `sign_out_dialog.dart` are committed.
+  `waitForPendingWrites`, 3 s timeout, errors ignored). The warning is
+  implemented: `AuthRepository.lastSignOutLeftUnsyncedChanges` and
+  `AuthSessionBloc.unsyncedChangesMessage`, shown as `AppToast.warning` by the
+  sign-in screen after signing out.
 - **D6** `pushPermissionStatus` moves to a device-wide local key
   (`device.push_permission_status`).
-- **D7** Local cleanup runs once, at the end of Phase 7.
+- **D7** Local cleanup runs once, after every feature moved to Firestore
+  (implemented after Phase 6: `FirestoreFreshStartCleanup`).
 - **D8** `NutritionRepository` gains a favorite-change stream only if Phase 3
   shows the UI needs live updates; otherwise its contract stays unchanged.
 - **D9** Firestore offline persistence is configured explicitly in
@@ -316,8 +319,9 @@ applies the same rule to the current local storage.
 - New device, offline, empty cache: "unknown" is distinguished from "no
   document"; Splash shows a retry state (D4).
 - Sign-out with pending writes: `waitForPendingWrites()` with a timeout, then
-  a warning (D5). Pending writes sent later with another account's token are
-  rejected by the rules.
+  a warning (D5). Firestore keeps unsent writes in a queue per account on the
+  device and sends them the next time that account signs in here; they are
+  never sent with another account's token.
 
 ## 8. Security rules design
 
@@ -404,8 +408,9 @@ Principles:
 `FirestoreFreshStartCleanup` in `lib/core/storage/`, modeled on
 `LegacyAccountDataCleanup`: runs once (`migrations.firestore_fresh_start_v1`),
 never needs the network, is called from `lib/main.dart`, and never blocks
-startup. It runs at the end of Phase 7 (D7), after every feature has been
-verified on Firestore.
+startup. It runs once every feature reads from Firestore (D7; implemented
+after Phase 6). The notification permission is copied only when the device
+key is not set yet.
 
 | Removed (any scope: UID or `guest`) | Kept |
 | --- | --- |
@@ -552,7 +557,9 @@ profile screen changes are committed; the local cleanup of D7 follows Phase
 - Orphan documents written by another device after account deletion
   (section 9).
 - `UserProfileSync` recreating `users/{uid}` if not discarded before deletion.
-- Pending writes lost when the account changes while offline (D5).
+- Changes made offline wait on the device until their account signs in
+  there again while online (D5 warns about it); if that never happens, they
+  are not synced.
 - Health data remaining on the device after sign-out (Firestore cache, AI
   chat); `android:allowBackup` is unset (defaults to true). Revisit after
   Phase 7.

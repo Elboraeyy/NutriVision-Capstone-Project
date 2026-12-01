@@ -49,7 +49,8 @@ abstract final class AuthNavigation {
   static AppToastType signedOutMessageType(String message) => switch (message) {
     AuthSessionBloc.termsDeclinedMessage ||
     AuthSessionBloc.termsRequiredMessage => AppToastType.info,
-    AuthSessionBloc.sessionEndedMessage => AppToastType.warning,
+    AuthSessionBloc.sessionEndedMessage ||
+    AuthSessionBloc.unsyncedChangesMessage => AppToastType.warning,
     _ => AppToastType.success,
   };
 }

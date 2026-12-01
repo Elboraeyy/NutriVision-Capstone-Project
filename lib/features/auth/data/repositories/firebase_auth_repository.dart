@@ -313,7 +313,7 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {
-    await _flushPendingWrites();
+    final synced = await _flushPendingWrites();
     _profileSync.pause();
     try {
       await _auth.signOut();
@@ -323,22 +323,30 @@ class FirebaseAuthRepository implements AuthRepository {
       if (user != null) _profileSync.flush(user.id);
       rethrow;
     }
+    _lastSignOutLeftUnsyncedChanges = !synced;
     _pendingRegistration = null;
     _setUser(null);
   }
 
+  bool _lastSignOutLeftUnsyncedChanges = false;
+
+  @override
+  bool get lastSignOutLeftUnsyncedChanges => _lastSignOutLeftUnsyncedChanges;
+
   /// Waits up to [pendingWritesTimeout] for this account's queued data writes
-  /// to reach the server. Writes still queued after that (for example while
-  /// offline) are sent later under whichever account is signed in and are
-  /// rejected by the rules, so this narrows that window; it never blocks
-  /// sign-out longer than the timeout and ignores errors.
-  Future<void> _flushPendingWrites() async {
+  /// to reach the server, and tells whether they did. Writes still queued
+  /// after that (for example while offline) stay on this device in the
+  /// account's own queue and are sent the next time it signs in here; this
+  /// never blocks sign-out longer than the timeout and ignores errors.
+  Future<bool> _flushPendingWrites() async {
     final wait = _waitForPendingWrites;
-    if (wait == null) return;
+    if (wait == null) return true;
     try {
       await wait().timeout(pendingWritesTimeout);
+      return true;
     } on Object {
       // Timed out or failed: sign out anyway.
+      return false;
     }
   }
 

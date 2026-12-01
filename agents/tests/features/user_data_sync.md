@@ -26,7 +26,7 @@ Each phase adds its executable tests and updates the status below.
 | 4 Unified preferences, onboarding | Done; manual new-device check passed (owner, 2026-12-01) |
 | 5 Meal logs, water | Done; manual two-device and offline checks passed (owner, 2026-12-01) |
 | 6 Meal plans | Done in code and tests; manual two-device check pending (see Manual checks) |
-| 7 Account deletion, export, cleanup | Part A done (auth, data layer, `DeleteAccount` use case, full export, rules; the owner deploys the rules). Part B (UI: ProfileBloc events, privacy screen, re-authentication prompt, resume on launch) waits until the owner's profile UI changes are committed. Local cleanup (D7) waits until Phase 6. |
+| 7 Account deletion, export, cleanup | Part A done (auth, data layer, `DeleteAccount` use case, full export, rules). Local cleanup (D7) and the sign-out warning (D5) done. Part B (the delete-account UI) waits for the owner's design decision: the privacy screen now offers "Clear food & water logs" instead of the Figma "Delete account & data". |
 
 ## Verification Cases
 
@@ -173,6 +173,14 @@ signed-in account and not the device, account isolation, a plan approved on
 another device appears, the first plans after a slow start are applied,
 signed-out memory only; the plan document matches the rules, does not store
 `formattedDate`/`isToday`, stays within the limits, and reads back).
+
+D5 and D7 executable tests: `test/features/firebase_auth_test.dart` ("the
+user is warned only when changes were left unsynced": the offline sign-out
+shows `unsyncedChangesMessage` as a warning; an online one shows nothing) and
+`test/features/firestore_fresh_start_cleanup_test.dart` (removes exactly the
+per-user keys that moved to Firestore for every scope, keeps the AI chat,
+auth, device, migration, and unknown keys, keeps the notification permission
+without replacing an existing one, and runs once).
 
 "clearing logs" in the same file: a signed-in account clears every meal and
 water day in the cloud (not only the 35-day window), offline nothing is

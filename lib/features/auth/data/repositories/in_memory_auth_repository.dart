@@ -135,6 +135,10 @@ class InMemoryAuthRepository implements AuthRepository {
     _userController.add(null);
   }
 
+  /// Nothing is sent to a server, so nothing is left unsynced.
+  @override
+  bool get lastSignOutLeftUnsyncedChanges => false;
+
   /// Local accounts cannot be disabled remotely.
   @override
   Future<void> revalidateSession() async {}
