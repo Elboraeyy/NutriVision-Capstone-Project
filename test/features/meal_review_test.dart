@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:nutrivision_capstone_project/features/nutrition/data/repositories/in_memory_nutrition_repository.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/find_best_food_match.dart';
 import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/repositories/in_memory_meals_repository.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/logged_meal.dart';
@@ -108,6 +110,7 @@ Future<MealsBloc> _pumpReview(
     getRecentMeals: GetRecentMeals(repository),
     saveMeal: SaveMeal(repository),
     deleteMeal: DeleteMeal(repository),
+    findBestFoodMatch: FindBestFoodMatch(InMemoryNutritionRepository()),
     mealsRepository: repository,
   )..add(const MealsStarted());
   addTearDown(bloc.close);

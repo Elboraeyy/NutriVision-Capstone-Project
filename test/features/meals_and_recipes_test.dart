@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:nutrivision_capstone_project/features/nutrition/data/repositories/in_memory_nutrition_repository.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/find_best_food_match.dart';
 import 'package:nutrivision_capstone_project/app/router/app_router.dart';
 import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
 import 'package:nutrivision_capstone_project/features/auth/data/repositories/in_memory_auth_repository.dart';
@@ -102,6 +104,9 @@ Widget _buildRouterTestApp() {
               getRecentMeals: GetRecentMeals(repository),
               saveMeal: SaveMeal(repository),
               deleteMeal: DeleteMeal(repository),
+              findBestFoodMatch: FindBestFoodMatch(
+                InMemoryNutritionRepository(),
+              ),
             )..add(const MealsStarted());
           },
         ),
@@ -171,6 +176,7 @@ void main() {
           getRecentMeals: GetRecentMeals(repository),
           saveMeal: SaveMeal(repository),
           deleteMeal: DeleteMeal(repository),
+          findBestFoodMatch: FindBestFoodMatch(InMemoryNutritionRepository()),
         );
         addTearDown(bloc.close);
 
@@ -329,6 +335,7 @@ void main() {
           getRecentMeals: GetRecentMeals(repo),
           saveMeal: SaveMeal(repo),
           deleteMeal: DeleteMeal(repo),
+          findBestFoodMatch: FindBestFoodMatch(InMemoryNutritionRepository()),
           mealsRepository: repo,
         )..add(const MealsStarted());
         addTearDown(bloc.close);

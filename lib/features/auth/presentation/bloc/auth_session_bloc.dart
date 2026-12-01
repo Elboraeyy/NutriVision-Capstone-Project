@@ -5,7 +5,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/entities/auth_exception.dart';
 import '../../domain/entities/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../../domain/usecases/mark_welcome_seen.dart';
 import '../../domain/usecases/respond_to_terms.dart';
+import '../../domain/usecases/restore_session.dart';
 import '../../domain/usecases/revalidate_session.dart';
 import '../../domain/usecases/send_password_reset_email.dart';
 import '../../domain/usecases/sign_in.dart';
@@ -163,6 +165,8 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
     AcceptTerms? acceptTerms,
     DeclineTerms? declineTerms,
     RevalidateSession? revalidateSession,
+    MarkWelcomeSeen? markWelcomeSeen,
+    RestoreSession? restoreSession,
   }) : _repository = repository,
        _signIn = signIn,
        _signUp = signUp,
@@ -173,6 +177,8 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
        _acceptTerms = acceptTerms ?? AcceptTerms(repository),
        _declineTerms = declineTerms ?? DeclineTerms(repository),
        _revalidateSession = revalidateSession ?? RevalidateSession(repository),
+       _markWelcomeSeen = markWelcomeSeen ?? MarkWelcomeSeen(repository),
+       _restoreSession = restoreSession ?? RestoreSession(repository),
        super(
          AuthSessionState(
            user: repository.currentUser,
@@ -236,6 +242,8 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
   final AcceptTerms _acceptTerms;
   final DeclineTerms _declineTerms;
   final RevalidateSession _revalidateSession;
+  final MarkWelcomeSeen _markWelcomeSeen;
+  final RestoreSession _restoreSession;
   final AuthRepository _repository;
   StreamSubscription<AuthUser?>? _userSub;
 
@@ -266,7 +274,7 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
   ) async {
     emit(state.copyWith(status: AuthSessionStatus.loading, message: null));
     try {
-      await _asOwnAction(_repository.initialize);
+      await _asOwnAction(_restoreSession.call);
       final user = _repository.currentUser;
       emit(
         AuthSessionState(
@@ -424,7 +432,7 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
     WelcomeSeenMarked event,
     Emitter<AuthSessionState> emit,
   ) async {
-    await _repository.markWelcomeSeen();
+    await _markWelcomeSeen();
     emit(state.copyWith(hasSeenWelcome: true));
   }
 

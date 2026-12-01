@@ -45,6 +45,7 @@ import '../features/meals/presentation/bloc/meals_bloc.dart';
 import '../features/nutrition/data/datasources/favorite_foods_remote_data_source.dart';
 import '../features/nutrition/data/repositories/in_memory_nutrition_repository.dart';
 import '../features/nutrition/domain/repositories/nutrition_repository.dart';
+import '../features/nutrition/domain/usecases/find_best_food_match.dart';
 import '../features/nutrition/domain/usecases/get_favorite_foods.dart';
 import '../features/nutrition/domain/usecases/search_foods.dart';
 import '../features/nutrition/domain/usecases/toggle_favorite_food.dart';
@@ -333,7 +334,9 @@ class NutriVisionApp extends StatelessWidget {
                 saveMeal: SaveMeal(repository),
                 deleteMeal: DeleteMeal(repository),
                 mealsRepository: repository,
-                nutritionRepository: context.read<NutritionRepository>(),
+                findBestFoodMatch: FindBestFoodMatch(
+                  context.read<NutritionRepository>(),
+                ),
                 onboardingRepository: context.read<OnboardingRepository>(),
               )..add(const MealsStarted());
             },
