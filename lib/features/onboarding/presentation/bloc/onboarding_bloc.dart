@@ -15,11 +15,16 @@ class OnboardingState {
     this.profile = const OnboardingProfile(),
     this.status = OnboardingStatus.editing,
     this.message,
+    this.statusChecks = 0,
   });
 
   final OnboardingProfile profile;
   final OnboardingStatus status;
   final String? message;
+
+  /// Increments each time [OnboardingStatusRequested] finishes loading the
+  /// signed-in account's profile, so listeners know [profile] is current.
+  final int statusChecks;
 
   NutritionTargets get targets => profile.effectiveTargets;
 
@@ -27,11 +32,13 @@ class OnboardingState {
     OnboardingProfile? profile,
     OnboardingStatus? status,
     String? message,
+    int? statusChecks,
   }) {
     return OnboardingState(
       profile: profile ?? this.profile,
       status: status ?? this.status,
       message: message,
+      statusChecks: statusChecks ?? this.statusChecks,
     );
   }
 }
@@ -42,6 +49,12 @@ abstract class OnboardingEvent {
 
 class OnboardingStarted extends OnboardingEvent {
   const OnboardingStarted();
+}
+
+/// Loads the signed-in account's onboarding profile so the app can decide
+/// between Home and resuming onboarding.
+class OnboardingStatusRequested extends OnboardingEvent {
+  const OnboardingStatusRequested();
 }
 
 class GoalSelected extends OnboardingEvent {
@@ -126,6 +139,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
        _repository = repository,
        super(OnboardingState(profile: initialProfile)) {
     on<OnboardingStarted>(_onStarted);
+    on<OnboardingStatusRequested>(_onStatusRequested);
     on<GoalSelected>(_onGoalSelected);
     on<ProfileMetricsUpdated>(_onProfileMetricsUpdated);
     on<CustomTargetsUpdated>(_onCustomTargetsUpdated);
@@ -158,6 +172,28 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       await _repository.initialize();
       emit(state.copyWith(profile: _repository.draft));
     }
+  }
+
+  Future<void> _onStatusRequested(
+    OnboardingStatusRequested event,
+    Emitter<OnboardingState> emit,
+  ) async {
+    final repository = _repository;
+    if (repository != null) {
+      try {
+        await repository.initialize();
+        emit(
+          state.copyWith(
+            profile: repository.draft,
+            statusChecks: state.statusChecks + 1,
+          ),
+        );
+        return;
+      } catch (_) {
+        // Fall through: report the current profile.
+      }
+    }
+    emit(state.copyWith(statusChecks: state.statusChecks + 1));
   }
 
   void _onExternalSync(

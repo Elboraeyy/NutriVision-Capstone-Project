@@ -1,28 +1,28 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../domain/entities/auth_exception.dart';
+import '../../domain/entities/auth_sign_in_result.dart';
 import '../../domain/entities/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 
-/// Local session-persisting implementation of [AuthRepository].
+/// In-memory [AuthRepository] for tests and for running the app without
+/// Firebase. Production uses `FirebaseAuthRepository`.
 ///
-/// Stores session state and registered local profiles in [SharedPreferences]
-/// until a remote authentication backend is connected.
+/// Accounts and the session live only in memory for the lifetime of this
+/// object; nothing about accounts or passwords is written to the device.
+/// Only the device-level "welcome seen" flag is persisted.
 class InMemoryAuthRepository implements AuthRepository {
   static const _seenWelcomeKey = 'auth.seen_welcome';
-  static const _signedInKey = 'auth.signed_in';
-  static const _userIdKey = 'auth.user_id';
-  static const _userNameKey = 'auth.user_name';
-  static const _userEmailKey = 'auth.user_email';
-  static const _accountsKey = 'auth.accounts_v1';
 
   AuthUser? _currentUser;
   SharedPreferences? _preferences;
   bool _hasSeenWelcome = false;
   bool _initialized = false;
-  final Map<String, Map<String, String>> _memoryAccounts = {};
+
+  /// email → {name, digest}; memory only.
+  final Map<String, Map<String, String>> _accounts = {};
   final StreamController<AuthUser?> _userController =
       StreamController<AuthUser?>.broadcast();
 
@@ -41,20 +41,8 @@ class InMemoryAuthRepository implements AuthRepository {
   @override
   Future<void> initialize() async {
     if (_initialized) return;
-
     _preferences = await _loadPreferences();
-    if (_preferences != null) {
-      _hasSeenWelcome = _preferences!.getBool(_seenWelcomeKey) ?? false;
-      final isSignedIn = _preferences!.getBool(_signedInKey) ?? false;
-      final id = _preferences!.getString(_userIdKey);
-      final name = _preferences!.getString(_userNameKey);
-      final email = _preferences!.getString(_userEmailKey);
-
-      if (isSignedIn && id != null && name != null && email != null) {
-        _currentUser = AuthUser(id: id, name: name, email: email);
-      }
-    }
-
+    _hasSeenWelcome = _preferences?.getBool(_seenWelcomeKey) ?? false;
     _initialized = true;
     _userController.add(_currentUser);
   }
@@ -74,23 +62,11 @@ class InMemoryAuthRepository implements AuthRepository {
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
     final trimmedName = name.trim();
-    final accounts = await _loadAccounts();
-    accounts[normalizedEmail] = {
-      'id': normalizedEmail,
+    _accounts[normalizedEmail] = {
       'name': trimmedName,
-      'email': normalizedEmail,
       'digest': _hashPassword(normalizedEmail, password),
     };
-    await _saveAccounts(accounts);
-
-    _currentUser = AuthUser(
-      id: normalizedEmail,
-      name: trimmedName,
-      email: normalizedEmail,
-    );
-    await _persistCurrentUser();
-    _userController.add(_currentUser);
-    return _currentUser!;
+    return _startSession(normalizedEmail, trimmedName);
   }
 
   @override
@@ -99,15 +75,14 @@ class InMemoryAuthRepository implements AuthRepository {
     required String password,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
-    final accounts = await _loadAccounts();
-    final existing = accounts[normalizedEmail];
+    final existing = _accounts[normalizedEmail];
 
-    if (existing != null) {
-      final expectedDigest = existing['digest'];
-      final actualDigest = _hashPassword(normalizedEmail, password);
-      if (expectedDigest != null && expectedDigest != actualDigest) {
-        throw Exception('Incorrect email or password.');
-      }
+    if (existing != null &&
+        existing['digest'] != _hashPassword(normalizedEmail, password)) {
+      throw const AuthException(
+        'Incorrect email or password.',
+        code: AuthErrorCode.invalidCredentials,
+      );
     }
 
     final storedName = existing?['name']?.trim();
@@ -115,113 +90,65 @@ class InMemoryAuthRepository implements AuthRepository {
         ? storedName
         : _deriveNameFromEmail(normalizedEmail);
 
-    if (existing == null) {
-      accounts[normalizedEmail] = {
-        'id': normalizedEmail,
-        'name': displayName,
-        'email': normalizedEmail,
-        'digest': _hashPassword(normalizedEmail, password),
-      };
-      await _saveAccounts(accounts);
-    }
-
-    _currentUser = AuthUser(
-      id: normalizedEmail,
-      name: displayName,
-      email: normalizedEmail,
-    );
-    await _persistCurrentUser();
-    _userController.add(_currentUser);
-    return _currentUser!;
+    // Unknown emails get a local account, which keeps widget tests simple.
+    _accounts[normalizedEmail] ??= {
+      'name': displayName,
+      'digest': _hashPassword(normalizedEmail, password),
+    };
+    return _startSession(normalizedEmail, displayName);
   }
 
+  /// Google is only available through Firebase.
   @override
-  Future<void> resetPassword({
-    required String email,
-    required String newPassword,
-  }) async {
+  Future<AuthSignInResult> signInWithGoogle({bool termsAccepted = false}) =>
+      throw const AuthException(
+        'Google sign-in is not available in this build.',
+        code: AuthErrorCode.unavailable,
+      );
+
+  @override
+  Future<AuthUser> acceptTerms() => throw const AuthException(
+    'There is no new account waiting. Please sign in again.',
+    code: AuthErrorCode.unknown,
+  );
+
+  @override
+  Future<void> declineTerms() async {}
+
+  /// Local accounts have no mailbox; this only validates the address the way
+  /// the Firebase flow does.
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
     await initialize();
-    final normalizedEmail = email.trim().toLowerCase();
-    if (normalizedEmail.isEmpty) {
-      throw Exception('Please enter your registered email address.');
+    if (email.trim().isEmpty) {
+      throw const AuthException(
+        'Please enter your registered email address.',
+        code: AuthErrorCode.invalidEmail,
+      );
     }
-    if (newPassword.length < 8) {
-      throw Exception('New password must be at least 8 characters.');
-    }
-    final accounts = await _loadAccounts();
-    final existing = accounts[normalizedEmail];
-    if (existing == null) {
-      throw Exception('No account found with that email address.');
-    }
-    accounts[normalizedEmail] = {
-      ...existing,
-      'digest': _hashPassword(normalizedEmail, newPassword),
-    };
-    await _saveAccounts(accounts);
   }
 
   @override
   Future<void> signOut() async {
     _currentUser = null;
-    final preferences = _preferences ??= await _loadPreferences();
-    await preferences?.setBool(_signedInKey, false);
-    await preferences?.remove(_userIdKey);
-    await preferences?.remove(_userNameKey);
-    await preferences?.remove(_userEmailKey);
     _userController.add(null);
   }
 
-  Future<void> _persistCurrentUser() async {
-    final user = _currentUser;
-    if (user == null) return;
+  /// Local accounts cannot be disabled remotely.
+  @override
+  Future<void> revalidateSession() async {}
 
-    final preferences = _preferences ??= await _loadPreferences();
-    await preferences?.setBool(_signedInKey, true);
-    await preferences?.setString(_userIdKey, user.id);
-    await preferences?.setString(_userNameKey, user.name);
-    await preferences?.setString(_userEmailKey, user.email);
-    await preferences?.setBool(_seenWelcomeKey, true);
-    _hasSeenWelcome = true;
-  }
-
-  Future<Map<String, Map<String, String>>> _loadAccounts() async {
-    final preferences = _preferences ??= await _loadPreferences();
-    final raw = preferences?.getString(_accountsKey);
-    if (raw == null || raw.isEmpty) {
-      return Map<String, Map<String, String>>.from(
-        _memoryAccounts.map((k, v) => MapEntry(k, Map<String, String>.from(v))),
-      );
-    }
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is Map<String, dynamic>) {
-        final result = <String, Map<String, String>>{};
-        decoded.forEach((key, value) {
-          if (value is Map) {
-            result[key] = value.map(
-              (k, v) => MapEntry(k.toString(), v.toString()),
-            );
-          }
-        });
-        return result;
-      }
-    } catch (_) {}
-    return {};
-  }
-
-  Future<void> _saveAccounts(Map<String, Map<String, String>> accounts) async {
-    _memoryAccounts
-      ..clear()
-      ..addAll(accounts);
-    final preferences = _preferences ??= await _loadPreferences();
-    await preferences?.setString(_accountsKey, jsonEncode(accounts));
+  Future<AuthUser> _startSession(String email, String name) async {
+    _currentUser = AuthUser(id: email, name: name, email: email);
+    await markWelcomeSeen();
+    _userController.add(_currentUser);
+    return _currentUser!;
   }
 
   String _hashPassword(String email, String password) {
-    // Simple deterministic local checksum so plain passwords are not stored raw.
+    // Memory-only check so the test accounts reject a wrong password.
     var hash = 0x811c9dc5;
-    final input = '$email::$password';
-    for (final unit in input.codeUnits) {
+    for (final unit in '$email::$password'.codeUnits) {
       hash ^= unit;
       hash = (hash * 0x01000193) & 0xFFFFFFFF;
     }

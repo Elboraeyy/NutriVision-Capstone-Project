@@ -33,7 +33,8 @@ void main() {
     expect(state.user?.email, 'maya@example.com');
   });
 
-  test('password reset updates stored credentials for sign-in', () async {
+  test('password reset sends a reset link instead of changing the password '
+      'in the app', () async {
     final repository = InMemoryAuthRepository();
     final bloc = AuthSessionBloc(
       repository: repository,
@@ -61,25 +62,19 @@ void main() {
     bloc.add(const SignOutRequested());
     await signedOut;
 
-    final resetDone = bloc.stream.firstWhere(
-      (state) => state.message?.contains('Password updated') ?? false,
+    final linkSent = bloc.stream.firstWhere(
+      (state) => state.message == AuthSessionBloc.passwordResetSentMessage,
     );
-    bloc.add(
-      const PasswordResetRequested(
-        email: 'maya@example.com',
-        newPassword: 'NewPassword2',
-      ),
-    );
-    await resetDone;
+    bloc.add(const PasswordResetEmailRequested(email: 'maya@example.com'));
+    final sentState = await linkSent;
+    expect(sentState.status, AuthSessionStatus.signedOut);
 
+    // The original password still works; only the emailed link changes it.
     final signedInAgain = bloc.stream.firstWhere(
       (state) => state.status == AuthSessionStatus.signedIn,
     );
     bloc.add(
-      const SignInRequested(
-        email: 'maya@example.com',
-        password: 'NewPassword2',
-      ),
+      const SignInRequested(email: 'maya@example.com', password: 'Password1'),
     );
     final finalState = await signedInAgain;
     expect(finalState.user?.email, 'maya@example.com');

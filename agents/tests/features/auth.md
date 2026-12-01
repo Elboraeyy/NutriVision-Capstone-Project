@@ -17,3 +17,47 @@
 - [ ] Sign-up validation and terms tests.
 - [ ] Widget tests for sign-in/sign-up validation and navigation.
 - [ ] Integration test for sign-up → onboarding.
+
+## Figma alignment: Sign In & Sign Up (2026-11-29)
+
+Scope: presentation of `SignInScreen` (Figma `206:5590`) and `SignUpScreen`
+(Figma `206:5632`); see `docs/figma/auth/sign-in/design-notes.md` and
+`docs/figma/auth/sign-up/design-notes.md`. Session Bloc, cubits, validation,
+routes and the sign-up → onboarding transition are unchanged.
+
+Changes:
+
+- `AuthHeader` (new, on `AppGreenHeader`): 192 + status bar, left-aligned
+  eyebrow/title/subtitle below the back row; text scale capped at 1.15 and
+  scaled down if the block cannot fit the fixed header.
+- `AppTextField` (only used here): 12 bold label, 50 high `surfaceGreen`
+  field, 14.5 text.
+- `AuthLinkText` / `AuthFooterLink` replace `AuthUnderlinedText` (red,
+  underlined, non-theme 'serif' font). Footers are single 44 pt buttons.
+- Sign Up: static password rule, `PasswordMatchHint`, `TermsAgreement`
+  (rounded box, bold document names, checkbox semantics), email check icon
+  when valid, left-aligned "Personal details…" note.
+
+Verification cases:
+
+1. Sign In shows the Figma texts; links use the theme font, dark green, no
+   underline.
+2. Sign In footer is ≥ 44 pt and opens Sign Up; Sign Up footer opens Sign In.
+3. "Forgot password?" still opens the reset dialog.
+4. Sign Up shows the Figma texts and the static password rule.
+5. Confirm password shows "Passwords must match." / "Passwords match. You’re
+   ready to go.".
+6. A valid email swaps the mail icon for a check.
+7. The terms row toggles and reports its checked state.
+8. At text scale 1.3 the eyebrow stays below the back action.
+9. No overflow on both screens at 320×568, 390×844, 430×932 and text scale
+   1.0 / 1.3.
+
+Executable proof:
+
+- [`test/features/auth_screens_test.dart`](../../../test/features/auth_screens_test.dart)
+  covers cases 1, 2 and 4–9.
+- [`test/features/full_figma_flow_test.dart`](../../../test/features/full_figma_flow_test.dart)
+  covers case 3.
+- Visual comparison: `build/visual_review/auth/sign-in/after/` and
+  `build/visual_review/auth/sign-up/after/` (before: `…/before/`).

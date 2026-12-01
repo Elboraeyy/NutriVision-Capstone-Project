@@ -23,7 +23,19 @@ abstract final class AppToast {
     Duration duration = const Duration(milliseconds: 2600),
   }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
-    if (overlay == null || message.trim().isEmpty) return;
+    if (overlay == null) return;
+    showIn(overlay, message: message, type: type, duration: duration);
+  }
+
+  /// Shows a toast in [overlay] directly, for callers above the navigator
+  /// (app-wide listeners) whose context has no overlay.
+  static void showIn(
+    OverlayState overlay, {
+    required String message,
+    AppToastType type = AppToastType.info,
+    Duration duration = const Duration(milliseconds: 2600),
+  }) {
+    if (!overlay.mounted || message.trim().isEmpty) return;
 
     _activeEntry?.remove();
 

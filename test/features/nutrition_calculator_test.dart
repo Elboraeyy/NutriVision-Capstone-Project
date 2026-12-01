@@ -185,8 +185,13 @@ void main() {
         expect(reply.text.toLowerCase(), isNot(contains('salmon')));
 
         // Recreate repositories using the same store/auth scope and verify persistence.
+        // Session restore is Firebase's job (see firebase_auth_test.dart); the
+        // local test repository stores nothing about accounts, so the same
+        // account signs in again on the "restarted" app.
         final auth2 = InMemoryAuthRepository();
         await auth2.initialize();
+        expect(auth2.currentUser, isNull);
+        await auth2.signIn(email: 'amira@example.com', password: 'password123');
         expect(auth2.currentUser?.name, 'Amira');
 
         final onboarding2 = InMemoryOnboardingRepository(

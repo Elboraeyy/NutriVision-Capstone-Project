@@ -48,14 +48,29 @@ class InMemoryOnboardingRepository implements OnboardingRepository {
   @override
   Stream<OnboardingProfile> get profileChanges => _profileController.stream;
 
+  /// A reload started by a session change and still reading storage.
+  Future<void>? _reloading;
+
   @override
   Future<void> initialize() async {
+    // Wait for a reload already in flight (for example right after a
+    // sign-in) so [draft] belongs to the current account when this returns.
+    final inFlight = _reloading;
+    if (inFlight != null) await inFlight;
     final scope = _currentScope;
     if (_initialized && _loadedScope == scope) return;
     await reloadForCurrentUser(notify: false);
   }
 
-  Future<void> reloadForCurrentUser({bool notify = true}) async {
+  Future<void> reloadForCurrentUser({bool notify = true}) {
+    final reload = _reload(notify: notify);
+    _reloading = reload;
+    return reload.whenComplete(() {
+      if (identical(_reloading, reload)) _reloading = null;
+    });
+  }
+
+  Future<void> _reload({required bool notify}) async {
     final scope = _currentScope;
     _loadedScope = scope;
     _initialized = true;

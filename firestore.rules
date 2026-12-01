@@ -1,0 +1,83 @@
+rules_version = '2';
+
+// NutriVision Firestore rules.
+// Only user profiles live in Firestore; the recipe catalog is in Supabase.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // users/{uid}: a signed-in user can read and write only their own
+    // profile document. Field names, types, and sizes are validated, the
+    // email must be the signed-in account's email, and createdAt /
+    // termsAcceptedAt cannot change once set. Listing and deletes are denied.
+    // Keep the field list in sync with UserProfileDocument.allowedFields.
+    match /users/{userId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function hasOnlyAllowedFields(data) {
+        return data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'photoUrl', 'createdAt', 'updatedAt',
+          'preferences', 'termsAcceptedAt'
+        ]);
+      }
+
+      function hasValidValues(data) {
+        return data.uid == userId
+          && data.email is string
+          && data.email == request.auth.token.email
+          && (!('fullName' in data)
+              || (data.fullName is string && data.fullName.size() <= 100))
+          && (!('photoUrl' in data)
+              || (data.photoUrl is string && data.photoUrl.size() <= 2048))
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp
+          && data.updatedAt == request.time
+          && (!('preferences' in data) || data.preferences is map)
+          && (!('termsAcceptedAt' in data)
+              || data.termsAcceptedAt is timestamp);
+      }
+
+      // termsAcceptedAt records consent with the server's clock: when it is
+      // first written it must equal request.time (the app writes
+      // FieldValue.serverTimestamp()), so a client cannot back-date it.
+      function termsAcceptedNowIfAdded() {
+        return !('termsAcceptedAt' in request.resource.data)
+          || request.resource.data.termsAcceptedAt == request.time;
+      }
+
+      // createdAt and termsAcceptedAt cannot change or be removed once set;
+      // termsAcceptedAt may be added later (a returning account accepting
+      // the terms), but only with the current server time.
+      function keepsWriteOnceFields() {
+        return request.resource.data.createdAt == resource.data.createdAt
+          && (('termsAcceptedAt' in resource.data
+                && request.resource.data.termsAcceptedAt
+                    == resource.data.termsAcceptedAt)
+              || (!('termsAcceptedAt' in resource.data)
+                  && termsAcceptedNowIfAdded()));
+      }
+
+      allow get: if isOwner();
+      allow list: if false;
+
+      allow create: if isOwner()
+        && hasOnlyAllowedFields(request.resource.data)
+        && hasValidValues(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && termsAcceptedNowIfAdded();
+
+      allow update: if isOwner()
+        && hasOnlyAllowedFields(request.resource.data)
+        && hasValidValues(request.resource.data)
+        && keepsWriteOnceFields();
+
+      allow delete: if false;
+    }
+
+    // Everything else is closed by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
