@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../../../../core/storage/local_key_value_store.dart';
+import '../../../../core/storage/user_scope_gate.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../meals/domain/repositories/meals_repository.dart';
 import '../../../onboarding/domain/entities/onboarding_profile.dart';
@@ -47,46 +48,52 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
 
   final List<AiChatMessage> _messages = [];
   StreamSubscription<dynamic>? _authSub;
-  bool _initialized = false;
-  String? _loadedScope;
+  late final UserScopeGate _gate = UserScopeGate(() => _currentScope);
 
-  String get _scopeKey =>
-      '${_storagePrefix}_${_authRepository?.currentScopeId ?? 'guest'}';
+  String get _currentScope => _authRepository?.currentScopeId ?? 'guest';
+
+  static String _keyFor(String scope) => '${_storagePrefix}_$scope';
 
   @override
   Stream<List<AiChatMessage>> get messagesStream => _messagesController.stream;
 
   @override
-  Future<void> initialize() async {
-    final scope = _authRepository?.currentScopeId ?? 'guest';
-    if (_initialized && _loadedScope == scope) return;
-    _loadedScope = scope;
-    _messages.clear();
-    final rawString = await _store?.getString(_scopeKey);
-    if (rawString != null && rawString.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(rawString);
-        if (decoded is List<dynamic>) {
-          for (final item in decoded) {
-            if (item is Map<String, dynamic>) {
-              _messages.add(AiChatMessage.fromJson(item));
-            }
-          }
-        }
-      } catch (_) {}
+  Future<void> initialize() => _gate.ensureLoaded(_load);
+
+  Future<void Function()> _load(String scope) async {
+    final stored = await _readStored(scope);
+    return () {
+      _messages
+        ..clear()
+        ..addAll(stored);
+    };
+  }
+
+  Future<List<AiChatMessage>> _readStored(String scope) async {
+    final rawString = await _store?.getString(_keyFor(scope));
+    if (rawString == null || rawString.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(rawString);
+      if (decoded is! List<dynamic>) return const [];
+      return [
+        for (final item in decoded)
+          if (item is Map<String, dynamic>) AiChatMessage.fromJson(item),
+      ];
+    } catch (_) {
+      return const [];
     }
-    _initialized = true;
   }
 
   Future<void> _reloadFromStore() async {
-    _initialized = false;
+    _gate.invalidate();
     await initialize();
     _emitMessages();
   }
 
-  Future<void> _persist() async {
+  /// Saves [_messages] under [scope]; the list is encoded before any `await`.
+  Future<void> _persist(String scope) async {
     await _store?.setString(
-      _scopeKey,
+      _keyFor(scope),
       jsonEncode(_messages.map((m) => m.toJson()).toList(growable: false)),
     );
   }
@@ -105,7 +112,8 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
 
   @override
   Future<AiChatMessage> sendMessage(String prompt) async {
-    await initialize();
+    // The whole exchange belongs to the account signed in now.
+    final scope = await _gate.ensureLoaded(_load);
     final trimmed = prompt.trim();
     final now = DateTime.now();
 
@@ -221,8 +229,23 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
       timestamp: DateTime.now(),
       suggestedRecipeId: suggestedId,
     );
+    if (_gate.loadedScope != scope || _currentScope != scope) {
+      // The account changed while the reply was prepared from that account's
+      // data: keep the question in its own history, never show or store the
+      // reply for the new account.
+      await _store?.setString(
+        _keyFor(scope),
+        jsonEncode(
+          [
+            ...await _readStored(scope),
+            userMessage,
+          ].map((m) => m.toJson()).toList(growable: false),
+        ),
+      );
+      throw StateError('The account changed while replying.');
+    }
     _messages.add(assistantMessage);
-    await _persist();
+    await _persist(scope);
     _emitMessages();
     return assistantMessage;
   }
@@ -237,9 +260,9 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
 
   @override
   Future<void> clearHistory() async {
-    await initialize();
+    final scope = await _gate.ensureLoaded(_load);
     _messages.clear();
-    await _persist();
+    await _persist(scope);
     _emitMessages();
   }
 

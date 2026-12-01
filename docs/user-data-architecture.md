@@ -504,6 +504,18 @@ Phase 5 as implemented:
   device's additions show the next time water is read (Water screen, Home).
 - `lib/main.dart` passes both to `NutriVisionApp`.
 
+Phase 6 (and the rest of Phase 1) as implemented:
+
+- `InMemoryAiAssistantRepository` and `InMemoryMealPlanRepository` use
+  `UserScopeGate`. An AI reply or a plan change started for one account is
+  never applied to another: if the account changes meanwhile, the operation
+  throws (the AI question is kept in the first account's history).
+- `MealPlansRemoteDataSource` (abstract + Firestore) with
+  `MealPlanDocument`, injected into `InMemoryMealPlanRepository`: all day
+  plans are followed live; changed days are written as whole documents in
+  one batch, not awaited. `formattedDate` and `isToday` are derived when
+  reading. The plan generation logic is unchanged.
+
 Phase 7 part A as implemented (part B, the UI, follows once the owner's
 profile screen changes are committed; the local cleanup of D7 follows Phase
 6, because meal plans are still read from the device):
