@@ -483,6 +483,27 @@ Phase 4 as implemented:
   first-answer timeout is now applied (it used to be dropped until the next
   change).
 
+Phase 5 as implemented:
+
+- `MealLogsRemoteDataSource` (abstract + Firestore) with `MealLogDocument`,
+  injected into the existing `InMemoryMealsRepository` (instead of the
+  separate `FirestoreMealsRepository` named in section 6, to keep one place
+  for the meals logic). The repository follows the last 35 days live (D10);
+  `getRecentMeals` returns that window, and `getMealsForDate`,
+  `getMealsInRange`, and `getMealById` read older dates from Firestore (5 s
+  limit, falling back to the followed list). A new meal is a full `set` with
+  `createdAt`; an edit merges without it; a meal older than the window is
+  looked up first to tell the two apart.
+- `FirestoreWaterDataSource` implements the existing `WaterLocalDataSource`
+  interface (the name predates Firestore), so `WaterRepositoryImpl` and its
+  per-operation account handling are unchanged. One document per day keeps
+  that day's total and goal; additions use `FieldValue.increment`; the goal
+  is always written so an addition can create the day; an addition over the
+  rules' daily limit (50 L) is ignored; reads use the server and fall back to
+  the cache (which includes unsent writes). Water has no live stream: another
+  device's additions show the next time water is read (Water screen, Home).
+- `lib/main.dart` passes both to `NutriVisionApp`.
+
 ## 12. Known risks
 
 - Orphan documents written by another device after account deletion

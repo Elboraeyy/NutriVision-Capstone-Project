@@ -13,11 +13,13 @@ import 'core/storage/local_key_value_store.dart';
 import 'features/auth/data/datasources/firebase_auth_remote_data_source.dart';
 import 'features/auth/data/datasources/user_profile_remote_data_source.dart';
 import 'features/auth/data/repositories/firebase_auth_repository.dart';
+import 'features/meals/data/datasources/meal_logs_remote_data_source.dart';
 import 'features/nutrition/data/datasources/favorite_foods_remote_data_source.dart';
 import 'features/onboarding/data/datasources/onboarding_remote_data_source.dart';
 import 'features/profile/data/datasources/profile_settings_remote_data_source.dart';
 import 'features/recommendations/data/datasources/saved_recipes_remote_data_source.dart';
 import 'features/recommendations/data/datasources/supabase_meal_catalog_remote_data_source.dart';
+import 'features/water_tracker/data/datasources/firestore_water_data_source.dart';
 import 'firebase_options.dart';
 
 // Kept as a public export so existing tests and platform entry points can
@@ -87,6 +89,11 @@ Future<void> main() async {
       ),
       profileSettingsRemoteDataSource: FirestoreProfileSettingsRemoteDataSource(
         firestore,
+      ),
+      mealLogsRemoteDataSource: FirestoreMealLogsRemoteDataSource(firestore),
+      waterDataSource: FirestoreWaterDataSource(
+        firestore,
+        () => authRepository.currentScopeId,
       ),
     ),
   );

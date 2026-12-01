@@ -30,6 +30,7 @@ import '../features/meal_plan/domain/usecases/cycle_alternative_meal.dart';
 import '../features/meal_plan/domain/usecases/generate_ai_meal_plan.dart';
 import '../features/meal_plan/domain/usecases/get_meal_plan.dart';
 import '../features/meal_plan/presentation/bloc/meal_plan_bloc.dart';
+import '../features/meals/data/datasources/meal_logs_remote_data_source.dart';
 import '../features/meals/data/repositories/in_memory_meals_repository.dart';
 import '../features/meals/domain/repositories/meals_repository.dart';
 import '../features/meals/domain/usecases/delete_meal.dart';
@@ -89,6 +90,8 @@ class NutriVisionApp extends StatelessWidget {
     this.favoriteFoodsRemoteDataSource,
     this.onboardingRemoteDataSource,
     this.profileSettingsRemoteDataSource,
+    this.mealLogsRemoteDataSource,
+    this.waterDataSource,
   });
 
   /// Remote meal catalog used for recommendations. `main.dart` passes the
@@ -118,6 +121,15 @@ class NutriVisionApp extends StatelessWidget {
   /// production; when null (widget tests), they are stored on the device.
   final ProfileSettingsRemoteDataSource? profileSettingsRemoteDataSource;
 
+  /// Per-account logged meals. `main.dart` passes the Firestore data source
+  /// in production; when null (widget tests), they are stored on the device.
+  final MealLogsRemoteDataSource? mealLogsRemoteDataSource;
+
+  /// Daily water. `main.dart` passes the Firestore data source (per account,
+  /// one document per day) in production; when null (widget tests), water
+  /// is stored on the device.
+  final WaterLocalDataSource? waterDataSource;
+
   @override
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
@@ -146,10 +158,11 @@ class NutriVisionApp extends StatelessWidget {
           create: (context) {
             final authRepo = context.read<AuthRepository>();
             return WaterRepositoryImpl(
-              SharedPreferencesWaterLocalDataSource(
-                null,
-                () => 'u:${authRepo.currentScopeId}:',
-              ),
+              waterDataSource ??
+                  SharedPreferencesWaterLocalDataSource(
+                    null,
+                    () => 'u:${authRepo.currentScopeId}:',
+                  ),
               authRepository: authRepo,
               onboardingRepository: context.read<OnboardingRepository>(),
             );
@@ -160,6 +173,7 @@ class NutriVisionApp extends StatelessWidget {
             store: context.read<LocalKeyValueStore>(),
             authRepository: context.read<AuthRepository>(),
             seedDefaultIfEmpty: false,
+            remote: mealLogsRemoteDataSource,
           ),
         ),
         RepositoryProvider<RecommendationsRepository>(
