@@ -199,7 +199,11 @@ class FirebaseAuthRepository implements AuthRepository {
       password: password,
     );
     // The Sign Up form requires the terms checkbox.
-    return _completeSignIn(account, termsAccepted: true);
+    final user = await _completeSignIn(account, termsAccepted: true);
+    // Soft email verification: the link is sent in the background and a
+    // failure never fails sign-up (Privacy & data management can resend it).
+    unawaited(sendEmailVerification().catchError((Object _) {}));
+    return user;
   }
 
   @override
@@ -503,6 +507,29 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   bool get lastSessionEndWasAccountDeletion => _endingByDeletion;
+
+  // --- Email verification (soft) ------------------------------------------
+
+  @override
+  bool get emailNeedsVerification =>
+      reauthMethod == ReauthMethod.password && !_auth.isCurrentEmailVerified;
+
+  @override
+  Future<void> sendEmailVerification() async {
+    if (!emailNeedsVerification) return;
+    await _auth.sendEmailVerification();
+  }
+
+  @override
+  Future<bool> refreshEmailVerification() async {
+    if (!emailNeedsVerification) return false;
+    try {
+      await _auth.reloadEmailVerified();
+    } on AuthException {
+      // Offline or a temporary error: keep the last known status.
+    }
+    return emailNeedsVerification;
+  }
 
   @override
   Future<void> deleteAccount() async {

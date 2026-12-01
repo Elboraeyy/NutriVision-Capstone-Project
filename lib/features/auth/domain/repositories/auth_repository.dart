@@ -87,4 +87,21 @@ abstract interface class AuthRepository {
   /// Whether the session most recently ended because [deleteAccount]
   /// deleted the account (false again after the next sign-in).
   bool get lastSessionEndWasAccountDeletion;
+
+  // --- Email verification (soft: the app stays usable) ---------------------
+
+  /// Whether the signed-in account signs in with a password and its email
+  /// has not been verified yet. False when signed out and for Google
+  /// accounts (Google verifies the email).
+  bool get emailNeedsVerification;
+
+  /// Sends a verification link to the signed-in account's email (again).
+  /// Does nothing when [emailNeedsVerification] is false. Throws
+  /// `AuthException` (for example `network` or `tooManyRequests`).
+  Future<void> sendEmailVerification();
+
+  /// Checks with the server whether the email was verified meanwhile and
+  /// returns [emailNeedsVerification] afterwards. Offline or other errors
+  /// keep the last known value.
+  Future<bool> refreshEmailVerification();
 }
