@@ -35,6 +35,9 @@ Resolved design choices (D1–D12):
 - **D5** Sign-out waits for pending Firestore writes with a timeout and warns
   with `AppToast.warning` when some data has not synced. Clearing the
   Firestore cache on sign-out needs a technical spike before it is adopted.
+  Phase 3 implemented the wait (`FirebaseAuthRepository` takes
+  `waitForPendingWrites`, 3 s timeout, errors ignored); the warning follows
+  once the owner's local changes to `sign_out_dialog.dart` are committed.
 - **D6** `pushPermissionStatus` moves to a device-wide local key
   (`device.push_permission_status`).
 - **D7** Local cleanup runs once, at the end of Phase 7.
@@ -434,6 +437,24 @@ device runs. Test plan: `agents/tests/features/user_data_sync.md`.
 Phase gates: Phase 3 ships only after the Phase 2 rules are deployed; Phase 4
 needs manual new-device checks (online and offline); Phase 5 depends on
 Phase 4 (water goals); Phase 7 is last and enables the cleanup.
+
+Phase 3 as implemented (the pattern for later phases):
+
+- `SavedRecipesRemoteDataSource` and `FavoriteFoodsRemoteDataSource`
+  (abstract + Firestore) with `SavedRecipeDocument` / `FavoriteFoodDocument`
+  DTOs; the existing repositories take them as optional constructor
+  arguments, and `NutriVisionApp` receives them from `lib/main.dart`.
+- Repositories follow `snapshots()` of the signed-in account only (replaced on
+  account changes, results for a previous account ignored) and wait for the
+  first list, at most 10 s, before answering.
+- Writes update memory at once and are not awaited: Firestore confirms them
+  when online and rolls back a rejected write, which the subscription then
+  shows. Without a signed-in account, saves stay in memory.
+- `snapshots()` cannot estimate pending server timestamps, so saved recipes
+  are ordered on the device: an unconfirmed save counts as the newest.
+- Firestore persistence is set explicitly in `lib/main.dart` (D9).
+- Favorite foods have no change stream (D8): another device's change shows
+  the next time they are read (when Add Food opens).
 
 ## 12. Known risks
 

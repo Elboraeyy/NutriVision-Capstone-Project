@@ -36,6 +36,7 @@ import '../features/meals/domain/usecases/delete_meal.dart';
 import '../features/meals/domain/usecases/get_recent_meals.dart';
 import '../features/meals/domain/usecases/save_meal.dart';
 import '../features/meals/presentation/bloc/meals_bloc.dart';
+import '../features/nutrition/data/datasources/favorite_foods_remote_data_source.dart';
 import '../features/nutrition/data/repositories/in_memory_nutrition_repository.dart';
 import '../features/nutrition/domain/repositories/nutrition_repository.dart';
 import '../features/onboarding/data/repositories/in_memory_onboarding_repository.dart';
@@ -55,6 +56,7 @@ import '../features/progress/domain/repositories/progress_repository.dart';
 import '../features/progress/domain/usecases/get_progress_snapshot.dart';
 import '../features/progress/presentation/bloc/progress_bloc.dart';
 import '../features/recommendations/data/datasources/meal_catalog_remote_data_source.dart';
+import '../features/recommendations/data/datasources/saved_recipes_remote_data_source.dart';
 import '../features/recommendations/data/repositories/in_memory_recommendations_repository.dart';
 import '../features/recommendations/data/repositories/supabase_recommendations_repository.dart';
 import '../features/recommendations/domain/repositories/recommendations_repository.dart';
@@ -81,6 +83,8 @@ class NutriVisionApp extends StatelessWidget {
     super.key,
     this.mealCatalogDataSource,
     this.authRepository,
+    this.savedRecipesRemoteDataSource,
+    this.favoriteFoodsRemoteDataSource,
   });
 
   /// Remote meal catalog used for recommendations. `main.dart` passes the
@@ -91,6 +95,14 @@ class NutriVisionApp extends StatelessWidget {
   /// Authentication. `main.dart` passes the Firebase repository in
   /// production; when null (widget tests), local accounts are used.
   final AuthRepository? authRepository;
+
+  /// Per-account saved recipes. `main.dart` passes the Firestore data source
+  /// in production; when null (widget tests), they are stored on the device.
+  final SavedRecipesRemoteDataSource? savedRecipesRemoteDataSource;
+
+  /// Per-account favorite foods. `main.dart` passes the Firestore data source
+  /// in production; when null (widget tests), they are stored on the device.
+  final FavoriteFoodsRemoteDataSource? favoriteFoodsRemoteDataSource;
 
   @override
   Widget build(BuildContext context) {
@@ -106,6 +118,7 @@ class NutriVisionApp extends StatelessWidget {
           create: (context) => InMemoryNutritionRepository(
             store: context.read<LocalKeyValueStore>(),
             authRepository: context.read<AuthRepository>(),
+            favoriteFoodsRemote: favoriteFoodsRemoteDataSource,
           ),
         ),
         RepositoryProvider<OnboardingRepository>(
@@ -142,6 +155,7 @@ class NutriVisionApp extends StatelessWidget {
                 store: context.read<LocalKeyValueStore>(),
                 authRepository: context.read<AuthRepository>(),
                 onboardingRepository: context.read<OnboardingRepository>(),
+                savedRecipesRemote: savedRecipesRemoteDataSource,
               );
             }
             return SupabaseRecommendationsRepository(
@@ -149,6 +163,7 @@ class NutriVisionApp extends StatelessWidget {
               store: context.read<LocalKeyValueStore>(),
               authRepository: context.read<AuthRepository>(),
               onboardingRepository: context.read<OnboardingRepository>(),
+              savedRecipesRemote: savedRecipesRemoteDataSource,
             );
           },
         ),

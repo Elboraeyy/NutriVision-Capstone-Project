@@ -227,6 +227,7 @@ _Setup _setUp({
   Duration restoreTimeout = const Duration(milliseconds: 200),
   Duration revalidateInterval = const Duration(minutes: 5),
   DateTime Function()? clock,
+  Future<void> Function()? waitForPendingWrites,
 }) {
   final fakeAuth = auth ?? FakeAuthDataSource(current: signedIn);
   final fakeProfiles = profiles ?? FakeProfileDataSource();
@@ -241,6 +242,8 @@ _Setup _setUp({
     profileWriteTimeout: const Duration(milliseconds: 200),
     // Fail fast in tests; production retries with backoff.
     profileRetryDelays: const [],
+    waitForPendingWrites: waitForPendingWrites,
+    pendingWritesTimeout: const Duration(milliseconds: 100),
   );
   return (
     repository: repository,
@@ -2066,6 +2069,59 @@ void main() {
         AuthErrorCode.network,
         reason: 'real network failures keep the connection message',
       );
+    });
+  });
+
+  // Phase 3 (docs/user-data-architecture.md, D5): queued Firestore writes
+  // get a chance to reach the server under the account that made them.
+  group('FirebaseAuthRepository: pending writes on sign-out', () {
+    test('waits for pending writes before signing out', () async {
+      final events = <String>[];
+      late _Setup s;
+      s = _setUp(
+        waitForPendingWrites: () async {
+          events.add('flush (signed out: ${s.auth.signOuts})');
+        },
+      );
+      s.auth.googleOutcome = _returningGoogle;
+      await s.repository.initialize();
+      await s.repository.signInWithGoogle();
+
+      await s.repository.signOut();
+      events.add('signed out: ${s.auth.signOuts}');
+
+      expect(events, ['flush (signed out: 0)', 'signed out: 1']);
+      expect(s.repository.currentUser, isNull);
+      s.repository.dispose();
+    });
+
+    test('signs out after the timeout when writes cannot be sent', () async {
+      final neverSent = Completer<void>();
+      final s = _setUp(waitForPendingWrites: () => neverSent.future);
+      s.auth.googleOutcome = _returningGoogle;
+      await s.repository.initialize();
+      await s.repository.signInWithGoogle();
+
+      await s.repository.signOut(); // Offline: the wait times out (100 ms).
+
+      expect(s.auth.signOuts, 1);
+      expect(s.repository.currentUser, isNull);
+      s.repository.dispose();
+    });
+
+    test('signs out when waiting fails', () async {
+      final s = _setUp(
+        waitForPendingWrites: () => Future.error(StateError('user changed')),
+      );
+      s.auth.googleOutcome = _returningGoogle;
+      await s.repository.initialize();
+      await s.repository.signInWithGoogle();
+
+      await s.repository.signOut();
+
+      expect(s.auth.signOuts, 1);
+      expect(s.repository.currentUser, isNull);
+      s.repository.dispose();
     });
   });
 }

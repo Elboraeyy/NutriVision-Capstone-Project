@@ -9,18 +9,27 @@ import '../../domain/entities/recipe.dart';
 import '../../domain/entities/recipe_ingredient.dart';
 import '../../domain/entities/recipe_step.dart';
 import '../../domain/repositories/recommendations_repository.dart';
+import '../datasources/saved_recipes_remote_data_source.dart';
 
 /// Persistent, allergy-aware implementation of [RecommendationsRepository].
+///
+/// Saved recipes come from [savedRecipesRemote] (Firestore, per account and
+/// synced across devices) when it is given; otherwise they are stored in
+/// [store] on this device. Without a signed-in account, saves with a remote
+/// source stay in memory only.
 class InMemoryRecommendationsRepository implements RecommendationsRepository {
   InMemoryRecommendationsRepository({
     List<Recipe>? initialRecipes,
     LocalKeyValueStore? store,
     AuthRepository? authRepository,
     OnboardingRepository? onboardingRepository,
+    SavedRecipesRemoteDataSource? savedRecipesRemote,
+    this.firstSnapshotTimeout = const Duration(seconds: 10),
   }) : _recipes = initialRecipes ?? List.of(_defaultRecipes),
        _store = store,
        _authRepository = authRepository,
-       _onboardingRepository = onboardingRepository {
+       _onboardingRepository = onboardingRepository,
+       _savedRemote = savedRecipesRemote {
     _authSub = _authRepository?.userChanges.listen((_) {
       unawaited(reloadSavedForCurrentUser());
     });
@@ -35,7 +44,15 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
   final LocalKeyValueStore? _store;
   final AuthRepository? _authRepository;
   final OnboardingRepository? _onboardingRepository;
+  final SavedRecipesRemoteDataSource? _savedRemote;
+
+  /// Longest wait for the first remote list of an account; after it the
+  /// list starts empty and fills in when Firestore answers.
+  final Duration firstSnapshotTimeout;
+
+  /// Saved ids, oldest first.
   final Set<String> _savedRecipeIds = {};
+  StreamSubscription<List<String>>? _savedSub;
   late final UserScopeGate _gate = UserScopeGate(
     () => _authRepository?.currentScopeId ?? 'guest',
   );
@@ -367,6 +384,7 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
   }
 
   Future<void Function()> _loadSaved(String scope) async {
+    if (_savedRemote != null) return _watchRemoteSaved(scope);
     final store = _store;
     if (store == null) return () {};
     final raw = await store.getString(_storageKeyFor(scope));
@@ -379,14 +397,58 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
     };
   }
 
+  /// Follows [scope]'s saved list in Firestore, replacing any previous
+  /// account's subscription. Resolves with the first list (cached or from the
+  /// server, or empty after [firstSnapshotTimeout]); later lists, such as
+  /// saves from another device, are applied while [scope] is still loaded.
+  Future<void Function()> _watchRemoteSaved(String scope) async {
+    final remote = _savedRemote!;
+    await _savedSub?.cancel();
+    _savedSub = null;
+    if (scope == _guestScope) return _savedRecipeIds.clear;
+
+    List<String>? latest;
+    final first = Completer<void>();
+    _savedSub = remote
+        .watchSavedRecipeIds(scope)
+        .listen(
+          (ids) {
+            latest = ids;
+            if (!first.isCompleted) {
+              first.complete();
+            } else if (_gate.loadedScope == scope) {
+              _replaceSaved(ids);
+              _notify();
+            }
+          },
+          // A rejected listen (for example rules not deployed) keeps the
+          // current list; the load still completes.
+          onError: (Object _) {
+            if (!first.isCompleted) first.complete();
+          },
+        );
+    await first.future.timeout(firstSnapshotTimeout, onTimeout: () {});
+    return () => _replaceSaved(latest ?? const []);
+  }
+
+  void _replaceSaved(List<String> ids) {
+    _savedRecipeIds
+      ..clear()
+      ..addAll(ids);
+  }
+
   void _notify() {
     if (!_changesController.isClosed) _changesController.add(null);
   }
 
+  static const _guestScope = 'guest';
+
   /// Ensures [_savedRecipeIds] belongs to the signed-in account and returns
   /// its scope. Callers must change the set before their next `await`.
   Future<String> _ensureInitialized() async {
-    if (_store != null && !_gate.isCurrent) await initialize();
+    if ((_store != null || _savedRemote != null) && !_gate.isCurrent) {
+      await initialize();
+    }
     return _gate.ensureLoaded(_loadSaved);
   }
 
@@ -530,12 +592,23 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
   @override
   Future<void> toggleSaveRecipe(String id) async {
     final scope = await _ensureInitialized();
-    if (_savedRecipeIds.contains(id)) {
+    final wasSaved = _savedRecipeIds.contains(id);
+    if (wasSaved) {
       _savedRecipeIds.remove(id);
     } else {
       _savedRecipeIds.add(id);
     }
-    await _persistSaved(scope);
+    final remote = _savedRemote;
+    if (remote == null) {
+      await _persistSaved(scope);
+    } else if (scope != _guestScope) {
+      // Shown at once; Firestore sends it when online. A rejected write is
+      // rolled back by Firestore and the subscription restores the list.
+      final write = wasSaved
+          ? remote.remove(scope, id)
+          : remote.save(scope, id);
+      unawaited(write.catchError((Object _) {}));
+    }
     _notify();
   }
 
@@ -556,6 +629,7 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
   void dispose() {
     _authSub?.cancel();
     _profileSub?.cancel();
+    _savedSub?.cancel();
     _changesController.close();
   }
 }

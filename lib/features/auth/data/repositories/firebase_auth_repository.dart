@@ -39,10 +39,13 @@ class FirebaseAuthRepository implements AuthRepository {
     Duration profileWriteTimeout = const Duration(seconds: 15),
     List<Duration>? profileRetryDelays,
     DateTime Function()? clock,
+    Future<void> Function()? waitForPendingWrites,
+    this.pendingWritesTimeout = const Duration(seconds: 3),
   }) : _auth = authDataSource,
        _profiles = profileDataSource,
        _store = store,
        _clock = clock ?? DateTime.now,
+       _waitForPendingWrites = waitForPendingWrites,
        _profileSync = UserProfileSync(
          remote: profileDataSource,
          store: store,
@@ -75,6 +78,13 @@ class FirebaseAuthRepository implements AuthRepository {
   final UserProfileSync _profileSync;
   final DateTime Function() _clock;
   final Duration restoreTimeout;
+
+  /// Completes when the account's queued data writes reached the server
+  /// (Firestore's `waitForPendingWrites`); called before signing out.
+  final Future<void> Function()? _waitForPendingWrites;
+
+  /// Longest wait for [_waitForPendingWrites] when signing out.
+  final Duration pendingWritesTimeout;
 
   /// Shortest time between two server checks of the session.
   final Duration revalidateInterval;
@@ -302,6 +312,7 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {
+    await _flushPendingWrites();
     _profileSync.pause();
     try {
       await _auth.signOut();
@@ -313,6 +324,21 @@ class FirebaseAuthRepository implements AuthRepository {
     }
     _pendingRegistration = null;
     _setUser(null);
+  }
+
+  /// Waits up to [pendingWritesTimeout] for this account's queued data writes
+  /// to reach the server. Writes still queued after that (for example while
+  /// offline) are sent later under whichever account is signed in and are
+  /// rejected by the rules, so this narrows that window; it never blocks
+  /// sign-out longer than the timeout and ignores errors.
+  Future<void> _flushPendingWrites() async {
+    final wait = _waitForPendingWrites;
+    if (wait == null) return;
+    try {
+      await wait().timeout(pendingWritesTimeout);
+    } on Object {
+      // Timed out or failed: sign out anyway.
+    }
   }
 
   @override

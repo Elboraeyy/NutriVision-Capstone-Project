@@ -13,6 +13,8 @@ import 'core/storage/local_key_value_store.dart';
 import 'features/auth/data/datasources/firebase_auth_remote_data_source.dart';
 import 'features/auth/data/datasources/user_profile_remote_data_source.dart';
 import 'features/auth/data/repositories/firebase_auth_repository.dart';
+import 'features/nutrition/data/datasources/favorite_foods_remote_data_source.dart';
+import 'features/recommendations/data/datasources/saved_recipes_remote_data_source.dart';
 import 'features/recommendations/data/datasources/supabase_meal_catalog_remote_data_source.dart';
 import 'firebase_options.dart';
 
@@ -47,16 +49,23 @@ Future<void> main() async {
     // Never block startup; the cleanup retries on the next launch.
   }
 
+  // Per-user data lives in Firestore under users/{uid}. Keep an offline cache
+  // on every platform (Android/iOS default to it; web needs it set) so the
+  // app works offline and syncs later. Must be set before any other use.
+  final firestore = FirebaseFirestore.instance;
+  firestore.settings = const Settings(persistenceEnabled: true);
+
   // Firebase Authentication, with user profiles in Firestore (users/{uid}).
   final authRepository = FirebaseAuthRepository(
     authDataSource: FirebaseAuthRemoteDataSourceImpl(
       FirebaseAuth.instance,
       iosClientId: DefaultFirebaseOptions.ios.iosClientId,
     ),
-    profileDataSource: FirestoreUserProfileRemoteDataSource(
-      FirebaseFirestore.instance,
-    ),
+    profileDataSource: FirestoreUserProfileRemoteDataSource(firestore),
     store: localStore,
+    // Give this account's queued writes a chance to reach the server before
+    // signing out; they would be rejected under another account.
+    waitForPendingWrites: firestore.waitForPendingWrites,
   );
 
   runApp(
@@ -65,6 +74,12 @@ Future<void> main() async {
         Supabase.instance.client,
       ),
       authRepository: authRepository,
+      savedRecipesRemoteDataSource: FirestoreSavedRecipesRemoteDataSource(
+        firestore,
+      ),
+      favoriteFoodsRemoteDataSource: FirestoreFavoriteFoodsRemoteDataSource(
+        firestore,
+      ),
     ),
   );
 }
