@@ -13,7 +13,8 @@ The rules for using these references are in
 docs/figma/
   <feature>/                 # matches lib/features/<feature>/
     <frame-slug>/            # kebab-case frame name, e.g. meal-details
-      reference.png          # Figma screenshot of the frame
+      reference.png          # Figma screenshot or the owner's 2x manual export
+      export@2x.png          # optional 2x manual export when reference.png came from the MCP
       design-notes.md        # source, layout, token mapping, states, questions
       variables.json         # Figma variable definitions used by the frame
       assets/                # raw exports; copied to assets/images/ only when approved
@@ -42,3 +43,11 @@ Status: analyzed | approved | implemented | outdated
   [`agents/skills/asset-management.md`](../../agents/skills/asset-management.md)).
 - Local visual renders are not stored here; they belong in the ignored
   `build/visual_review/` directory.
+
+## Manual exports
+
+When the Figma MCP quota is exhausted, the owner exports frames as 2x PNGs
+into `figma-exports/`. Each export is copied (never moved) into its frame
+folder, and its `design-notes.md` header records the source file. Notes built
+from an export mark values as **Observed** (visible or pixel-sampled) or
+**Estimated** (measured from the image), because no layer data is available.

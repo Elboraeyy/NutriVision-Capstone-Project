@@ -294,7 +294,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('A closer look'), findsOneWidget);
-      expect(find.text('Analyzing your photo...'), findsOneWidget);
+      expect(find.text('Analyzing your photo…'), findsOneWidget);
       expect(find.text('Continue to review'), findsOneWidget);
       expect(find.text('Cancel analysis'), findsOneWidget);
     });
@@ -311,10 +311,10 @@ void main() {
 
       expect(find.text('Make it your meal'), findsOneWidget);
       expect(find.text('Grilled chicken'), findsOneWidget);
-      expect(find.text('Confirm & save'), findsOneWidget);
+      expect(find.text('Review meal details'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Confirm & save'));
-      await tester.tap(find.text('Confirm & save'));
+      await tester.ensureVisible(find.text('Review meal details'));
+      await tester.tap(find.text('Review meal details'));
       await tester.pump();
       expect(find.text('Confirmed draft preview.'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
@@ -399,6 +399,8 @@ void main() {
 
     await tester.ensureVisible(find.text('Take photo'));
     await tester.tap(find.text('Take photo'));
+    // The capture button finishes its press morph before navigating.
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(AnalyzingMealScreen), findsOneWidget);
@@ -406,20 +408,25 @@ void main() {
     await tester.ensureVisible(find.text('Continue to review'));
     await tester.tap(find.text('Continue to review'));
     await tester.pumpAndSettle();
-    expect(find.byType(MealDetailsScreen), findsOneWidget);
-    expect(find.text('Add to diary'), findsOneWidget);
-    expect(find.text('Edit meal'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Edit meal'));
-    await tester.tap(find.text('Edit meal'));
-    await tester.pumpAndSettle();
+    // Figma flow: Make it your meal first, then Meal details to save.
     expect(find.byType(MealScreen), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Review meal details'));
+    await tester.tap(find.text('Review meal details'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MealDetailsScreen), findsOneWidget);
+    expect(find.text('Confirm & save'), findsOneWidget);
+    expect(find.text('Delete meal'), findsOneWidget);
 
     AppRouter.router.goNamed('home');
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Chicken & quinoa bowl'));
-    await tester.tap(find.text('Chicken & quinoa bowl'));
+    // The recent-meal card; at lunch the AI suggestion has the same title.
+    final recentMeal = find.bySemanticsLabel(
+      RegExp(r'^Chicken & quinoa bowl, .*Open meal details$'),
+    );
+    await tester.ensureVisible(recentMeal);
+    await tester.tap(recentMeal);
     await tester.pumpAndSettle();
     expect(find.byType(MealDetailsScreen), findsOneWidget);
 
@@ -457,7 +464,8 @@ void main() {
       expect(find.text('A little inspiration.'), findsOneWidget);
       expect(find.text('You might like these Meals'), findsOneWidget);
       expect(find.text('Lemon salmon & couscous'), findsOneWidget);
-      expect(find.text('Everyday recipes'), findsOneWidget);
+      // Featured recipe plus a short preview, then the full list via search.
+      expect(find.text('See all recipes'), findsOneWidget);
       expect(find.text('Chat with AI'), findsOneWidget);
     });
 
