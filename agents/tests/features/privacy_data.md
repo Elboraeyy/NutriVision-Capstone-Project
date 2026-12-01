@@ -21,6 +21,10 @@ Changes:
   the box is ticked).
 - `ProfileBloc` export/clear errors are user-safe ("Couldn’t prepare your
   export. Try again.", "Couldn’t clear your logs. Try again.").
+- 2026-12-01: "Verify your email" (`EmailVerificationCard`) appears below
+  "View your data" only while a password account's email is not verified;
+  otherwise the screen is unchanged. See
+  [`email_verification.md`](email_verification.md).
 
 Decisions (2026-11-29):
 

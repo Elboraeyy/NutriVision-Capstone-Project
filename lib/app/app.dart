@@ -13,10 +13,13 @@ import '../features/ai_assistant/domain/usecases/send_ai_message.dart';
 import '../features/ai_assistant/presentation/bloc/ai_assistant_bloc.dart';
 import '../features/auth/data/repositories/in_memory_auth_repository.dart';
 import '../features/auth/domain/repositories/auth_repository.dart';
+import '../features/auth/domain/usecases/check_email_verification.dart';
+import '../features/auth/domain/usecases/send_email_verification.dart';
 import '../features/auth/domain/usecases/sign_in.dart';
 import '../features/auth/domain/usecases/sign_out.dart';
 import '../features/auth/domain/usecases/sign_up.dart';
 import '../features/auth/presentation/bloc/auth_session_bloc.dart';
+import '../features/auth/presentation/bloc/email_verification_bloc.dart';
 import '../features/auth/presentation/widgets/auth_session_guard.dart';
 import '../features/home/data/repositories/in_memory_home_repository.dart';
 import '../features/home/domain/repositories/home_repository.dart';
@@ -274,6 +277,16 @@ class NutriVisionApp extends StatelessWidget {
                 signIn: SignIn(repository),
                 signUp: SignUp(repository),
                 signOut: SignOut(repository),
+              );
+            },
+          ),
+          BlocProvider(
+            create: (context) {
+              final repository = context.read<AuthRepository>();
+              return EmailVerificationBloc(
+                repository: repository,
+                sendEmailVerification: SendEmailVerification(repository),
+                checkEmailVerification: CheckEmailVerification(repository),
               );
             },
           ),
