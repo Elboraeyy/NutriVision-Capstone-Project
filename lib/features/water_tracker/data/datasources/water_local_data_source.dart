@@ -18,6 +18,15 @@ abstract interface class WaterLocalDataSource {
   Future<WaterIntakeModel> addWater(int amountMl, {String? scope});
   Future<WaterIntakeModel> setGoal(int goalMl, {String? scope});
   Future<WaterIntakeModel> resetTodayWater({String? scope});
+
+  /// The values of the day [date] of the account [scope] each time they
+  /// change on the server, for example after another device adds water.
+  /// This device's own unsent writes are not emitted (they are already
+  /// returned by the write methods). Sources without a server never emit.
+  Stream<WaterIntakeModel> watchDay({
+    required String scope,
+    required String date,
+  });
 }
 
 class SharedPreferencesWaterLocalDataSource implements WaterLocalDataSource {
@@ -150,4 +159,11 @@ class SharedPreferencesWaterLocalDataSource implements WaterLocalDataSource {
     final goalMl = await _getInt(_key(prefix, _baseGoalMl)) ?? defaultGoalMl;
     return WaterIntakeModel(consumedMl: 0, goalMl: goalMl, date: today);
   }
+
+  /// Device storage only: no other device changes it.
+  @override
+  Stream<WaterIntakeModel> watchDay({
+    required String scope,
+    required String date,
+  }) => const Stream<WaterIntakeModel>.empty();
 }

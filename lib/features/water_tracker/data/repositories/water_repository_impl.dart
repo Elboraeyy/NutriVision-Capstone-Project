@@ -12,6 +12,9 @@ import '../datasources/water_local_data_source.dart';
 /// its reads and writes use that account's storage scope, and a result
 /// produced for an account that is no longer signed in is never returned or
 /// applied to the new account.
+///
+/// Today's day of the signed-in account is followed on the server, so a
+/// change made on another device is announced on [changes].
 class WaterRepositoryImpl implements WaterRepository {
   WaterRepositoryImpl(
     this._localDataSource, {
@@ -21,6 +24,7 @@ class WaterRepositoryImpl implements WaterRepository {
        _onboardingRepository = onboardingRepository {
     _authSub = authRepository?.userChanges.listen((_) {
       _generation++;
+      _stopWatching();
       unawaited(_syncGoalFromProfile(notifyWithoutChange: true));
     });
     // The event's profile may already belong to a previous account when it
@@ -41,6 +45,12 @@ class WaterRepositoryImpl implements WaterRepository {
   /// Incremented on every account change event.
   int _generation = 0;
 
+  /// The day followed on the server ([_follow]) and its last known values.
+  StreamSubscription<WaterIntake>? _daySub;
+  String? _followedScope;
+  String? _followedDate;
+  WaterIntake? _known;
+
   @override
   Stream<void> get changes => _changesController.stream;
 
@@ -58,6 +68,50 @@ class WaterRepositoryImpl implements WaterRepository {
 
   void _notify() {
     if (!_changesController.isClosed) _changesController.add(null);
+  }
+
+  /// Follows the day of [day] on the server for [session]'s account, so a
+  /// change made on another device is announced on [changes] while the
+  /// Water screen or Home is open. [day] is the latest value this device
+  /// knows; a server value equal to it (such as the confirmation of this
+  /// device's own write) is not announced.
+  void _follow(_WaterSession session, WaterIntake day) {
+    if (!_isCurrent(session)) return;
+    _known = day;
+    if (_daySub != null &&
+        _followedScope == session.scope &&
+        _followedDate == day.date) {
+      return;
+    }
+    _stopWatching();
+    _followedScope = session.scope;
+    _followedDate = day.date;
+    _daySub = _localDataSource
+        .watchDay(scope: session.scope, date: day.date)
+        .listen(
+          (remote) {
+            if (!_isCurrent(session)) return;
+            final known = _known;
+            if (known != null &&
+                known.consumedMl == remote.consumedMl &&
+                known.goalMl == remote.goalMl) {
+              return;
+            }
+            _known = remote;
+            _notify();
+          },
+          // A failed listener (for example rejected while signing out)
+          // only stops live updates; reads keep working.
+          onError: (Object _) {},
+        );
+  }
+
+  void _stopWatching() {
+    _daySub?.cancel();
+    _daySub = null;
+    _followedScope = null;
+    _followedDate = null;
+    _known = null;
   }
 
   /// The water target of [session]'s onboarding profile, or null when there
@@ -83,7 +137,11 @@ class WaterRepositoryImpl implements WaterRepository {
     if (!profile.valid) return;
     final target = profile.target;
     if (target != null && target > 0) {
-      await _localDataSource.setGoal(target, scope: session.scope);
+      final updated = await _localDataSource.setGoal(
+        target,
+        scope: session.scope,
+      );
+      _follow(session, updated);
       _notify();
     } else if (notifyWithoutChange) {
       _notify();
@@ -103,7 +161,10 @@ class WaterRepositoryImpl implements WaterRepository {
       }
       // The writes above stayed on the session's account; its result is
       // returned only while that account is still signed in.
-      if (_isCurrent(session)) return current;
+      if (_isCurrent(session)) {
+        _follow(session, current);
+        return current;
+      }
     }
   }
 
@@ -127,12 +188,14 @@ class WaterRepositoryImpl implements WaterRepository {
   ) async {
     final session = _startSession();
     final updated = await write(session.scope);
+    _follow(session, updated);
     _notify();
     if (!_isCurrent(session)) return getTodayWater();
     return updated;
   }
 
   void dispose() {
+    _stopWatching();
     _authSub?.cancel();
     _onboardingSub?.cancel();
     _changesController.close();
