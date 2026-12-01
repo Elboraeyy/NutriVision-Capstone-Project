@@ -95,11 +95,11 @@ class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
       await _repository?.initialize();
       final history = await getHistory();
       emit(state.copyWith(status: AiAssistantStatus.ready, messages: history));
-    } catch (e) {
+    } catch (_) {
       emit(
         state.copyWith(
           status: AiAssistantStatus.failure,
-          errorMessage: 'Unable to load assistant history: $e',
+          errorMessage: 'Couldn’t load your conversation. Try again.',
         ),
       );
     }
@@ -121,11 +121,11 @@ class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
           isSending: false,
         ),
       );
-    } catch (e) {
+    } catch (_) {
       emit(
         state.copyWith(
           isSending: false,
-          errorMessage: 'Unable to get assistant reply: $e',
+          errorMessage: 'Couldn’t get a reply. Try again.',
         ),
       );
     }

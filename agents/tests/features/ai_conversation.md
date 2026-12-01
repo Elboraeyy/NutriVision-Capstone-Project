@@ -1,0 +1,76 @@
+# AI Conversation Test Plan
+
+## Scope
+
+Presentation alignment of `AiConversationScreen` (route `ai-chat`,
+`/discover/ai-chat`) with Figma frame `206:6461` "AI Conversation" (see
+`docs/figma/ai_assistant/ai-conversation/design-notes.md`).
+
+The assistant is **local and rule-based** (`InMemoryAiAssistantRepository`);
+no AI model, Gemini or network call is involved. The UI keeps the Figma
+"NutriVision AI" branding and its disclaimer, and makes no other claims.
+
+Changes:
+
+- New `ai_assistant/presentation/widgets/ai_conversation_widgets.dart`:
+  `AiCapsLabel`, `AiAssistantBubble`, `AiUserBubble`, `AiProfileChip`,
+  `AiPromptSuggestions`, `AiConversationMeta`, `AiReplyPendingBubble`,
+  `AiStatusMessage`, `AiComposer`.
+- `ai_conversation_screen.dart` rewritten (thin; renders and dispatches).
+- Shared, compatible: `MealFlowHeader.trailingLabel` (meals) for "NutriVision
+  AI"; `DiaryAiSuggestionCard.onRefresh` / `refreshLabel` (meals) for the lime
+  "suggest another" circle — View In Diary is unchanged (no refresh).
+- `AiAssistantBloc`: user-safe errors ("Couldn’t load your conversation. Try
+  again.", "Couldn’t get a reply. Try again.") instead of exception text.
+- `InMemoryAiAssistantRepository`: prompts with "another"/"different" pick a
+  recipe not suggested before (falls back to one other than the last), so
+  "Suggest another" and the Figma composer question work.
+
+Decisions (2026-11-29):
+
+- Prompts follow Figma: "What's for dinner?", "Hit my protein goal", "Meal
+  ideas with salmon" (the hydration prompt was dropped; typing still works).
+- The assistant's suggestion shows as the shared AI suggestion card (tap
+  opens the recipe; "Add to diary" logs it to the slot the user asked about,
+  with the saved-meal sheet; the newest card also offers "Suggest another").
+- "New chat" moved from the header (Figma shows "NutriVision AI" there) to a
+  "Start a new chat" link under the conversation; its toast was removed.
+- The answer note ("This idea uses your saved preferences and allergy
+  settings…") is shown under replies that carry a suggestion.
+- Load failure shows inline with "Try again"; a failed reply shows an error
+  toast. Offline/unsafe-answer states do not apply to the local assistant and
+  wait for a real backend.
+
+## Verification Cases
+
+1. Before a chat: header ("Back", "NutriVision AI", title, subtitle), intro
+   bubble with the profile chip, "TRY ASKING" chips, composer hint, send
+   button label and disclaimer; no "YOU" bubble or "Start a new chat".
+2. A prompt chip sends it: "YOU" bubble, meta line, assistant reply with the
+   note, suggestion card ("AI suggestion", "For dinner", "Add to diary",
+   "Suggest another dinner"), "Start a new chat".
+3. Typing and sending clears the field; an empty message is not sent.
+4. "Suggest another" asks for and gets a different recipe; only the newest
+   card offers it.
+5. "Add to diary" saves the recipe to Dinner and shows the saved sheet.
+6. The suggestion card opens recipe details with the recipe id.
+7. "Start a new chat" clears the conversation without a toast.
+8. A failed reply shows "Couldn’t get a reply. Try again." (no exception
+   text) and re-enables sending.
+9. A failed load shows "Couldn’t load your conversation" with "Try again",
+   which recovers.
+10. "Back" returns to the previous screen.
+11. No overflow at 320×568, 390×844, 430×932 and text scale 1.0 / 1.3,
+    before and after a reply.
+12. Accessibility: bubbles are labelled by sender; chips say "Ask: …"; the
+    send and refresh buttons are labelled; the reply-pending bubble is a live
+    region.
+
+## Executable Proof
+
+- [`test/features/ai_conversation_screen_test.dart`](../../../test/features/ai_conversation_screen_test.dart)
+  covers cases 1–11.
+- [`test/features/full_figma_flow_test.dart`](../../../test/features/full_figma_flow_test.dart)
+  covers Discover → Chat with AI → suggestion → Recipe Details.
+- Visual comparison: local renders in
+  `build/visual_review/ai_assistant/ai-conversation/after/`.
