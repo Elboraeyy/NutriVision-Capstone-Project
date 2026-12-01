@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
 import 'core/config/supabase_config.dart';
+import 'core/storage/firestore_fresh_start_cleanup.dart';
 import 'core/storage/legacy_account_data_cleanup.dart';
 import 'core/storage/local_key_value_store.dart';
 import 'features/auth/data/datasources/firebase_auth_remote_data_source.dart';
@@ -51,6 +52,14 @@ Future<void> main() async {
   final localStore = SharedPreferencesKeyValueStore();
   try {
     await LegacyAccountDataCleanup(localStore).run();
+  } on Object {
+    // Never block startup; the cleanup retries on the next launch.
+  }
+
+  // Per-user data now lives in Firestore: remove the old device copies once
+  // (fresh start; see FirestoreFreshStartCleanup for exactly which keys).
+  try {
+    await FirestoreFreshStartCleanup(localStore).run();
   } on Object {
     // Never block startup; the cleanup retries on the next launch.
   }

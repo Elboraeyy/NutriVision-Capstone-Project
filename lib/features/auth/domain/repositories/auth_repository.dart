@@ -50,6 +50,12 @@ abstract interface class AuthRepository {
 
   Future<void> signOut();
 
+  /// Whether the last [signOut] happened while some of the account's changes
+  /// had not reached the server yet (for example offline). They stay queued
+  /// on this device and sync the next time this account signs in here while
+  /// online.
+  bool get lastSignOutLeftUnsyncedChanges;
+
   /// Checks with the server that the signed-in account still exists and is
   /// enabled. When it is not, the device is signed out (the account is
   /// never deleted) and [userChanges] emits null. Offline or other errors
