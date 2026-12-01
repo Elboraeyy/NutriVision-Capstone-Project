@@ -6,6 +6,7 @@ import '../../../onboarding/domain/repositories/onboarding_repository.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/repositories/recommendations_repository.dart';
 import '../datasources/meal_catalog_remote_data_source.dart';
+import '../datasources/saved_recipes_remote_data_source.dart';
 import '../mappers/meal_recipe_mapper.dart';
 import 'in_memory_recommendations_repository.dart';
 
@@ -25,15 +26,21 @@ class SupabaseRecommendationsRepository implements RecommendationsRepository {
     LocalKeyValueStore? store,
     AuthRepository? authRepository,
     OnboardingRepository? onboardingRepository,
+    SavedRecipesRemoteDataSource? savedRecipesRemote,
   }) : _remoteDataSource = remoteDataSource,
        _store = store,
        _authRepository = authRepository,
-       _onboardingRepository = onboardingRepository;
+       _onboardingRepository = onboardingRepository,
+       _savedRecipesRemote = savedRecipesRemote;
 
   final MealCatalogRemoteDataSource _remoteDataSource;
   final LocalKeyValueStore? _store;
   final AuthRepository? _authRepository;
   final OnboardingRepository? _onboardingRepository;
+
+  /// Per-account saved recipes in Firestore; see
+  /// [InMemoryRecommendationsRepository].
+  final SavedRecipesRemoteDataSource? _savedRecipesRemote;
   final StreamController<void> _changesController =
       StreamController<void>.broadcast();
 
@@ -64,6 +71,7 @@ class SupabaseRecommendationsRepository implements RecommendationsRepository {
       store: _store,
       authRepository: _authRepository,
       onboardingRepository: _onboardingRepository,
+      savedRecipesRemote: _savedRecipesRemote,
     );
     await catalog.initialize();
     _catalogChangesSub = catalog.changes.listen((_) {

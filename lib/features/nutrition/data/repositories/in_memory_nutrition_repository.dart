@@ -1,22 +1,47 @@
+import 'dart:async';
 import 'dart:convert';
 
 import '../../../../core/storage/local_key_value_store.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../domain/entities/food_nutrition_item.dart';
 import '../../domain/repositories/nutrition_repository.dart';
+import '../datasources/favorite_foods_remote_data_source.dart';
 
 /// Reference food nutrition catalog used to compute real meal calories and
 /// macros from portion weights and units.
+///
+/// Favorite foods come from [favoriteFoodsRemote] (Firestore, per account and
+/// synced across devices) when it is given; otherwise they are stored in
+/// [store] on this device. Without a signed-in account, favorites with a
+/// remote source stay in memory only.
 class InMemoryNutritionRepository implements NutritionRepository {
   InMemoryNutritionRepository({
     LocalKeyValueStore? store,
     AuthRepository? authRepository,
+    FavoriteFoodsRemoteDataSource? favoriteFoodsRemote,
+    this.firstSnapshotTimeout = const Duration(seconds: 10),
   }) : _store = store,
-       _authRepository = authRepository;
+       _authRepository = authRepository,
+       _favoritesRemote = favoriteFoodsRemote;
 
   final LocalKeyValueStore? _store;
   final AuthRepository? _authRepository;
+  final FavoriteFoodsRemoteDataSource? _favoritesRemote;
   final Map<String, Set<String>> _memoryFavoritesByScope = {};
+
+  /// Longest wait for the first remote favorites of an account; after it the
+  /// set starts empty and fills in when Firestore answers.
+  final Duration firstSnapshotTimeout;
+
+  static const _guestScope = 'guest';
+
+  /// The account whose favorites [_favoritesSub] follows.
+  String? _favoritesScope;
+  StreamSubscription<Set<String>>? _favoritesSub;
+  Future<void>? _favoritesReady;
+  Set<String> _remoteFavorites = {};
+
+  String get _currentScope => _authRepository?.currentScopeId ?? _guestScope;
 
   String get _favoritesKey =>
       'favorite_foods_v1_${_authRepository?.currentScopeId ?? 'guest'}';
@@ -419,6 +444,94 @@ class InMemoryNutritionRepository implements NutritionRepository {
 
   @override
   Future<Set<String>> getFavoriteFoodIds() async {
+    if (_favoritesRemote == null) return _localFavoriteFoodIds();
+    while (true) {
+      final scope = _currentScope;
+      final favorites = await _remoteFavoritesFor(scope);
+      if (favorites != null && scope == _currentScope) {
+        return Set<String>.unmodifiable(favorites);
+      }
+      // The account changed while loading: read the new account's set.
+    }
+  }
+
+  @override
+  Future<Set<String>> toggleFavoriteFood(String foodId) async {
+    final remote = _favoritesRemote;
+    if (remote == null) return _toggleLocalFavorite(foodId);
+
+    // The whole operation stays on the account signed in when it started.
+    final scope = _currentScope;
+    final favorites = await _remoteFavoritesFor(scope);
+    if (favorites == null || scope != _currentScope) {
+      // The account changed meanwhile: nothing is written for either one.
+      return getFavoriteFoodIds();
+    }
+    final updated = {...favorites};
+    final wasFavorite = !updated.add(foodId);
+    if (wasFavorite) updated.remove(foodId);
+
+    if (scope == _guestScope) {
+      _memoryFavoritesByScope[scope] = updated;
+    } else {
+      _remoteFavorites = updated;
+      // Shown at once; Firestore sends it when online. A rejected write is
+      // rolled back by Firestore and the subscription restores the set.
+      final write = wasFavorite
+          ? remote.remove(scope, foodId)
+          : remote.add(scope, foodId);
+      unawaited(write.catchError((Object _) {}));
+    }
+    return Set<String>.unmodifiable(updated);
+  }
+
+  /// [scope]'s favorites, following them in Firestore; null when another
+  /// account replaced [scope] while they loaded.
+  Future<Set<String>?> _remoteFavoritesFor(String scope) async {
+    if (scope == _guestScope) {
+      return _memoryFavoritesByScope.putIfAbsent(scope, () => <String>{});
+    }
+    if (_favoritesScope != scope) _followFavorites(scope);
+    await _favoritesReady;
+    return _favoritesScope == scope ? _remoteFavorites : null;
+  }
+
+  /// Replaces the previous account's subscription with [scope]'s. Ready after
+  /// the first set (cached or from the server, or after
+  /// [firstSnapshotTimeout]); later sets, such as changes from another
+  /// device, replace it while [scope] is still followed.
+  void _followFavorites(String scope) {
+    unawaited(_favoritesSub?.cancel());
+    _favoritesScope = scope;
+    _remoteFavorites = <String>{};
+    final first = Completer<void>();
+    _favoritesSub = _favoritesRemote!
+        .watchFavoriteFoodIds(scope)
+        .listen(
+          (ids) {
+            if (_favoritesScope != scope) return;
+            _remoteFavorites = {...ids};
+            if (!first.isCompleted) first.complete();
+          },
+          // A rejected listen (for example rules not deployed) keeps the
+          // current set; loading still completes.
+          onError: (Object _) {
+            if (!first.isCompleted) first.complete();
+          },
+        );
+    _favoritesReady = first.future.timeout(
+      firstSnapshotTimeout,
+      onTimeout: () {},
+    );
+  }
+
+  void dispose() {
+    _favoritesSub?.cancel();
+  }
+
+  // --- Device-local favorites (no remote source) ---------------------------
+
+  Future<Set<String>> _localFavoriteFoodIds() async {
     final key = _favoritesKey;
     final raw = await _store?.getString(key);
     if (raw != null && raw.isNotEmpty) {
@@ -435,10 +548,9 @@ class InMemoryNutritionRepository implements NutritionRepository {
     return Set<String>.unmodifiable(existing);
   }
 
-  @override
-  Future<Set<String>> toggleFavoriteFood(String foodId) async {
+  Future<Set<String>> _toggleLocalFavorite(String foodId) async {
     final key = _favoritesKey;
-    final current = Set<String>.from(await getFavoriteFoodIds());
+    final current = Set<String>.from(await _localFavoriteFoodIds());
     if (!current.add(foodId)) {
       current.remove(foodId);
     }

@@ -21,8 +21,8 @@ Each phase adds its executable tests and updates the status below.
 | --- | --- |
 | 0 Documentation | Done |
 | 1 Local isolation and race fixes | Partly done: meals, saved recipes, profile settings, onboarding, water. AI chat and meal plans wait until the owner's local changes in those repositories are committed. Favorite foods already capture the scope per operation. |
-| 2 Rules and emulator tests | Done (emulator only); the owner deploys `firestore.rules` before Phase 3 ships |
-| 3 Saved recipes, favorite foods | Planned |
+| 2 Rules and emulator tests | Done; deployed to `nutrivision-apk` by the owner on 2026-12-01 |
+| 3 Saved recipes, favorite foods | Done in code and tests; manual two-device check pending (see Manual checks) |
 | 4 Unified preferences, onboarding | Planned |
 | 5 Meal logs, water | Planned |
 | 6 Meal plans | Planned |
@@ -93,6 +93,18 @@ new rules. Case 7 (DTO comparison) is added with each DTO in Phases 3–6.
 15. Signing out with pending writes waits briefly and warns when data has not
     synced.
 
+Phase 3 executable tests: `test/features/user_data_remote_sync_test.dart`
+(saved recipes and favorite foods with Firestore-like fakes: writes go to the
+signed-in account and not the device, account isolation, a change from
+another device, updates for a previous account ignored, offline saves shown at
+once, rejected writes rolled back, signed-out saves in memory only, an account
+switch during a favorite toggle writes nothing, the Supabase repository uses
+the same remote list, and document fields equal the rules' field lists) and
+`test/features/firebase_auth_test.dart` ("pending writes on sign-out": the
+wait runs before signing out, a timeout or failure still signs out). Case 15
+is covered without the warning: the `AppToast` waits until the owner's local
+changes to `sign_out_dialog.dart` are committed.
+
 ### Deletion, export, cleanup (Phase 7)
 
 16. After deletion no document remains under `users/{uid}` and no local key
@@ -115,3 +127,17 @@ Two devices (or a device and an emulator) signed in to the same account, plus
 a second account, for every sync phase; airplane-mode runs for offline cases.
 Rules are tested only against the emulator (`demo-` project); deployment is
 done by the owner.
+
+Phase 3 (needs the real project; the Firestore data sources are not covered
+by unit tests):
+
+1. Device 1, account A: save a recipe in Discover and star a food in Add
+   Food. Firebase console → Firestore shows `users/<uid>/savedRecipes/<id>`
+   and `users/<uid>/favoriteFoods/<id>`.
+2. Device 2, account A: the recipe appears in Saved Recipes without a
+   restart; the star shows when Add Food is opened.
+3. Device 2, account B: nothing from A is shown.
+4. Airplane mode on device 1: save another recipe (shown at once); turn the
+   network on: it appears on device 2.
+5. Sign out on device 1 right after saving (network on): the save is in the
+   console.
