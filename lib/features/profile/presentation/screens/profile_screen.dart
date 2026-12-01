@@ -5,17 +5,16 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
+import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../auth/presentation/bloc/auth_session_bloc.dart';
-import '../../../onboarding/domain/entities/onboarding_profile.dart';
-import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
-import '../../domain/entities/profile_settings.dart';
 import '../bloc/profile_bloc.dart';
 import '../widgets/profile_widgets.dart';
 import '../widgets/sign_out_dialog.dart';
 
-/// Profile & Settings hub screen matching Figma node 185:6394.
+/// Profile & Settings tab (Figma "Profile & Settings", 206:6091): the
+/// profile card and the account settings entries, including sign out.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -27,142 +26,66 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    // Loads the settings the sub-screens edit.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _maybeProfileBloc(context)?.add(const ProfileStarted());
+      try {
+        BlocProvider.of<ProfileBloc>(
+          context,
+          listen: false,
+        ).add(const ProfileStarted());
+      } on FlutterError {
+        // No profile state above (isolated tests).
+      }
     });
   }
 
-  ProfileBloc? _maybeProfileBloc(BuildContext context) {
-    try {
-      return BlocProvider.of<ProfileBloc>(context, listen: false);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  OnboardingProfile? _maybeOnboardingProfile(BuildContext context) {
-    try {
-      return BlocProvider.of<OnboardingBloc>(
-        context,
-        listen: true,
-      ).state.profile;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  ProfileSettings? _maybeProfileSettings(BuildContext context) {
-    try {
-      return BlocProvider.of<ProfileBloc>(context, listen: true).state.settings;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  String _goalsSubtitle(OnboardingProfile? profile) {
-    if (profile == null) return 'Daily targets, allergies & food choices';
-    final targets = profile.effectiveTargets;
-    final parts = <String>[
-      if (profile.goal != null && profile.goal!.isNotEmpty) profile.goal!,
-      '${targets.calories} kcal/day',
-      if (profile.activeAllergies.isNotEmpty)
-        '${profile.activeAllergies.length} allergen${profile.activeAllergies.length == 1 ? '' : 's'} avoided',
-    ];
-    return parts.join(' · ');
-  }
-
-  String _notificationsSubtitle(ProfileSettings? settings) {
-    if (settings == null) return 'Meal logging & water reminders';
-    final activeCount = [
-      settings.mealReminders,
-      settings.waterReminders,
-      settings.weeklyInsights,
-    ].where((v) => v).length;
-    if (activeCount == 0) return 'All reminders paused';
-    final mealLabel = settings.mealReminders
-        ? (settings.mealScheduleLabel ??
-              _formatTime(settings.reminderHour, settings.reminderMinute))
-        : null;
-    return mealLabel != null
-        ? '$activeCount active · $mealLabel'
-        : '$activeCount active reminder schedules';
-  }
-
-  String _formatTime(int hour, int minute) {
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final displayHour = hour % 12 == 0 ? 12 : hour % 12;
-    return '$displayHour:${minute.toString().padLeft(2, '0')} $period';
-  }
-
-  String _privacySubtitle(ProfileSettings? settings) {
-    if (settings == null) return 'Your diary, data options & AI';
-    return settings.allowAiContext
-        ? 'Your diary, data export & AI on'
-        : 'Your diary, data export & AI paused';
-  }
-
-  Future<void> _confirmAndSignOut(BuildContext context) async {
+  Future<void> _confirmAndSignOut() async {
     final confirmed = await showSignOutConfirmationDialog(context);
-    if (confirmed == true && context.mounted) {
+    if (confirmed == true && mounted) {
       context.read<AuthSessionBloc>().add(const SignOutRequested());
     }
   }
 
+  void _open(String routeName) =>
+      GoRouter.maybeOf(context)?.pushNamed(routeName);
+
   @override
   Widget build(BuildContext context) {
-    final onboardingProfile = _maybeOnboardingProfile(context);
-    final profileSettings = _maybeProfileSettings(context);
-    final authState = context.watch<AuthSessionBloc>().state;
-    final user = authState.user;
-    final displayName = (user?.name.trim().isNotEmpty ?? false)
-        ? user!.name.trim()
-        : 'Guest';
-    final summarySubtitle =
-        user?.email ??
-        (onboardingProfile != null
-            ? '${onboardingProfile.effectiveTargets.calories} kcal · P ${onboardingProfile.effectiveTargets.proteinGrams}g daily goal'
-            : 'Your NutriVision profile');
-
-    final headerHeight = AppOverlayScaffold.contentTop(
+    double v(double base) => AppResponsive.value(context, base);
+    final user = context.watch<AuthSessionBloc>().state.user;
+    final name = user?.name.trim() ?? '';
+    final cardTop = AppOverlayScaffold.contentTop(
       context,
-      ProfileHeader.baseHeight,
-    );
-    final overlap = AppResponsive.value(
-      context,
-      ProfileSummaryCard.overlapOffset,
-    );
-    final cardHeight = AppResponsive.value(
-      context,
-      ProfileSummaryCard.baseHeight,
+      ProfileHeader.cardTop,
     );
 
     final options = [
       ProfileSettingsOption(
         icon: Icons.tune_rounded,
         title: 'Goals & Dietary Preferences',
-        subtitle: _goalsSubtitle(onboardingProfile),
-        onTap: () => context.pushNamed('profile-preferences'),
+        subtitle: 'Daily targets, allergies & food choices',
+        onTap: () => _open('profile-preferences'),
       ),
       ProfileSettingsOption(
         icon: Icons.notifications_none_rounded,
         title: 'Notifications Settings',
-        subtitle: _notificationsSubtitle(profileSettings),
-        onTap: () => context.pushNamed('profile-notifications'),
+        subtitle: 'Meal logging & water reminders',
+        onTap: () => _open('profile-notifications'),
       ),
       ProfileSettingsOption(
         icon: Icons.verified_user_outlined,
         title: 'Privacy & Data Management',
-        subtitle: _privacySubtitle(profileSettings),
-        onTap: () => context.pushNamed('profile-privacy'),
+        subtitle: 'Your diary, data options & AI',
+        onTap: () => _open('profile-privacy'),
       ),
       ProfileSettingsOption(
         icon: Icons.logout_rounded,
         title: 'Sign out',
-        subtitle: 'Sign out of ${user?.email ?? 'your account'}',
+        subtitle: 'Sign out of your account',
         isDestructive: true,
         showTrailingArrow: false,
-        onTap: () => _confirmAndSignOut(context),
+        onTap: _confirmAndSignOut,
       ),
     ];
 
@@ -191,35 +114,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
             message: 'You have been logged out.',
             type: AppToastType.success,
           );
-          context.go('/sign-in');
+          GoRouter.maybeOf(context)?.go('/sign-in');
         },
         child: AppOverlayScaffold(
           header: const ProfileHeader(),
-          foregrounds: [
-            Positioned(
-              top: headerHeight - overlap,
-              left: AppResponsive.value(context, 20),
-              right: AppResponsive.value(context, 20),
-              child: ProfileSummaryCard(
-                name: displayName,
-                subtitle: summarySubtitle,
-              ),
-            ),
-            const ProfileFloatingNavBar(isProfileRoot: true),
-          ],
           body: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
             padding: EdgeInsets.fromLTRB(
-              AppResponsive.value(context, 20),
-              headerHeight +
-                  cardHeight -
-                  overlap +
-                  AppResponsive.value(context, 24),
-              AppResponsive.value(context, 20),
-              AppResponsive.value(context, 110),
+              v(20),
+              cardTop + v(ProfileSummaryCard.baseHeight) + v(33),
+              v(20),
+              AppFloatingNavigationBar.bottomOffset(context) + v(96),
             ),
             child: AccountSettingsSection(options: options),
           ),
+          foregrounds: [
+            Positioned(
+              top: cardTop,
+              left: v(20),
+              right: v(20),
+              child: ProfileSummaryCard(name: name.isEmpty ? 'Guest' : name),
+            ),
+            const ProfileFloatingNavBar(isProfileRoot: true),
+          ],
         ),
       ),
     );

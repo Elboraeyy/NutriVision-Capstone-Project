@@ -6,8 +6,11 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
+import '../../../../core/widgets/app_action_button.dart';
+import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../meals/presentation/widgets/meal_flow_header.dart';
 import '../../../onboarding/domain/entities/nutrition_targets.dart';
 import '../../../onboarding/domain/entities/onboarding_profile.dart';
 import '../../../onboarding/domain/services/nutrition_target_calculator.dart';
@@ -15,9 +18,17 @@ import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../widgets/goals_preferences_widgets.dart';
 import '../widgets/profile_widgets.dart';
 
-/// Goals & Dietary Preferences editor screen matching Figma node 185:5174.
+/// Goals & Dietary Preferences (Figma "Goals & Dietary Preferences",
+/// 206:5938, route `profile-preferences`). Edits a draft of the saved
+/// onboarding profile; "Save changes" stores it through [OnboardingBloc].
 class GoalsPreferencesScreen extends StatefulWidget {
   const GoalsPreferencesScreen({super.key});
+
+  /// Header height below the status bar at the 390 reference width.
+  static const double headerHeight = 160;
+
+  /// How far the green header continues behind the first card.
+  static const double cardOverlap = 38;
 
   @override
   State<GoalsPreferencesScreen> createState() => _GoalsPreferencesScreenState();
@@ -408,84 +419,75 @@ class _GoalsPreferencesScreenState extends State<GoalsPreferencesScreen> {
       message: 'Goals & preferences updated.',
       type: AppToastType.success,
     );
-    if (context.canPop()) {
-      context.pop();
+    _goBack();
+  }
+
+  void _goBack() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null && router.canPop()) {
+      router.pop();
     } else {
-      context.goNamed('profile');
+      router?.goNamed('profile');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final headerHeight = AppOverlayScaffold.contentTop(
-      context,
-      GoalsDietaryHeader.baseHeight,
-    );
-    final overlap = AppResponsive.value(
-      context,
-      GoalsDietaryHeader.overlapDepth,
-    );
-
+    double v(double base) => AppResponsive.value(context, base);
+    final overlap = v(GoalsPreferencesScreen.cardOverlap);
     final selectedPattern = _draft.dietaryPreferences.isNotEmpty
         ? _draft.dietaryPreferences.first
         : 'No preference';
     final dietOptions = _dietOptions.contains(selectedPattern)
         ? _dietOptions
         : [selectedPattern, ..._dietOptions];
-
     final metricsSummary = _draft.weightKg != null
-        ? '${_draft.age ?? '--'} yrs · ${_draft.heightCm?.toStringAsFixed(0) ?? '--'} cm · ${_draft.weightKg?.toStringAsFixed(1)} kg · ${_draft.activityLevel ?? 'Moderate'}'
+        ? '${_draft.age ?? '--'} yrs · '
+              '${_draft.heightCm?.toStringAsFixed(0) ?? '--'} cm · '
+              '${_draft.weightKg?.toStringAsFixed(1)} kg · '
+              '${_draft.activityLevel ?? 'Moderate'}'
         : 'Your primary nutrition goal';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
-        header: GoalsDietaryHeader(
-          onBack: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.goNamed('profile');
-            }
-          },
+        header: MealFlowHeader(
+          title: 'Goals & dietary preferences.',
+          subtitle: 'Shape your targets and food choices.',
+          backLabel: 'Profile & Settings',
+          bodyHeight: GoalsPreferencesScreen.headerHeight,
+          titleMaxLines: 2,
+          onBack: _goBack,
         ),
         foregrounds: const [ProfileFloatingNavBar()],
         body: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
             0,
-            headerHeight - overlap,
+            AppOverlayScaffold.contentTop(
+                  context,
+                  GoalsPreferencesScreen.headerHeight,
+                ) -
+                overlap,
             0,
-            AppResponsive.value(context, 115),
+            AppFloatingNavigationBar.bottomOffset(context) + v(96),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Top curved green continuation behind the overlapping YourGoalCard
+              // The green header continues behind the top of the first card.
               Stack(
                 children: [
                   Container(
                     height: overlap * 2,
-                    width: double.infinity,
                     decoration: BoxDecoration(
                       color: AppColors.green,
-                      borderRadius: BorderRadius.only(
-                        bottomLeft: Radius.circular(
-                          AppResponsive.value(context, 38),
-                        ),
-                        bottomRight: Radius.circular(
-                          AppResponsive.value(context, 38),
-                        ),
+                      borderRadius: BorderRadius.vertical(
+                        bottom: Radius.circular(v(48)),
                       ),
                     ),
                   ),
                   Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      AppResponsive.value(context, 20),
-                      overlap,
-                      AppResponsive.value(context, 20),
-                      0,
-                    ),
+                    padding: EdgeInsets.fromLTRB(v(20), overlap, v(20), 0),
                     child: YourGoalCard(
                       goal: _draft.goal ?? 'Eat healthier',
                       metricsSummary: metricsSummary,
@@ -496,18 +498,16 @@ class _GoalsPreferencesScreenState extends State<GoalsPreferencesScreen> {
                 ],
               ),
               Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 20),
-                ),
+                padding: EdgeInsets.symmetric(horizontal: v(20)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(height: AppResponsive.value(context, 16)),
+                    SizedBox(height: v(16)),
                     AllergiesCard(
                       allergies: _draft.activeAllergies.toList(),
                       onEditAllergies: _editAllergies,
                     ),
-                    SizedBox(height: AppResponsive.value(context, 16)),
+                    SizedBox(height: v(16)),
                     YourDailyTargetsCard(
                       calories: _calories,
                       proteinGrams: _protein,
@@ -516,93 +516,45 @@ class _GoalsPreferencesScreenState extends State<GoalsPreferencesScreen> {
                       waterMl: _water,
                       isCustom: _targetsEditedManually,
                       onEditField: _editTarget,
-                      onResetAuto: () {
-                        setState(() {
-                          _targetsEditedManually = false;
-                          _draft = _draft.copyWith(clearCustomTargets: true);
-                          _recalculateAutoTargets();
-                          _hasUnsavedChanges = true;
-                        });
-                      },
+                      onResetAuto: () => setState(() {
+                        _targetsEditedManually = false;
+                        _draft = _draft.copyWith(clearCustomTargets: true);
+                        _recalculateAutoTargets();
+                        _hasUnsavedChanges = true;
+                      }),
                     ),
-                    SizedBox(height: AppResponsive.value(context, 16)),
+                    SizedBox(height: v(16)),
                     DietaryPatternCard(
                       selectedPattern: selectedPattern,
                       patterns: dietOptions,
-                      onPatternChanged: (pattern) {
-                        setState(() {
-                          _draft = _draft.copyWith(
-                            dietaryPreferences: {pattern},
-                          );
-                          _hasUnsavedChanges = true;
-                        });
-                      },
+                      onPatternChanged: (pattern) => setState(() {
+                        _draft = _draft.copyWith(dietaryPreferences: {pattern});
+                        _hasUnsavedChanges = true;
+                      }),
                     ),
-                    SizedBox(height: AppResponsive.value(context, 16)),
+                    SizedBox(height: v(16)),
                     FoodPreferencesCard(
                       excludedIngredients: _draft.excludedIngredients.toList(),
                       likedFoods: _draft.favoriteFoods.toList(),
                       onEditExcluded: _editExcludedIngredients,
                       onEditLiked: _editLikedFoods,
                     ),
-                    SizedBox(height: AppResponsive.value(context, 20)),
-                    SizedBox(
-                      height: AppResponsive.value(context, 54),
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _saveChanges,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.green,
-                          foregroundColor: Colors.white,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: AppResponsive.value(context, 20),
-                          ),
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Save changes',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: AppResponsive.font(context, 15),
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              width: AppResponsive.value(context, 30),
-                              height: AppResponsive.value(context, 30),
-                              decoration: const BoxDecoration(
-                                color: AppColors.lime,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.check_rounded,
-                                color: AppColors.darkGreen,
-                                size: AppResponsive.value(context, 18),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    SizedBox(height: v(20)),
+                    AppActionButton(
+                      label: 'Save changes',
+                      icon: Icons.check_rounded,
+                      onPressed: _saveChanges,
                     ),
-                    SizedBox(height: AppResponsive.value(context, 10)),
+                    SizedBox(height: v(12)),
                     SizedBox(
-                      height: AppResponsive.value(context, 50),
-                      width: double.infinity,
+                      height: v(52),
                       child: OutlinedButton(
                         onPressed: () {
                           if (_hasUnsavedChanges) {
                             setState(() => _loadDraftFrom(_savedBaseline));
                             return;
                           }
-                          if (context.canPop()) {
-                            context.pop();
-                          } else {
-                            context.goNamed('profile');
-                          }
+                          _goBack();
                         },
                         style: OutlinedButton.styleFrom(
                           backgroundColor: AppColors.cream,
@@ -613,21 +565,24 @@ class _GoalsPreferencesScreenState extends State<GoalsPreferencesScreen> {
                         child: Text(
                           'Cancel',
                           style: TextStyle(
-                            fontSize: AppResponsive.font(context, 14),
-                            fontWeight: FontWeight.w700,
+                            fontSize: AppResponsive.font(context, 16),
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
                     ),
-                    SizedBox(height: AppResponsive.value(context, 10)),
-                    Text(
-                      _hasUnsavedChanges
-                          ? 'Unsaved edits · Tap Save changes to update Home & Plans'
-                          : 'Current saved settings · Save after editing',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(context, 11),
+                    SizedBox(height: v(12)),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _hasUnsavedChanges
+                            ? 'Unsaved edits · Save to update Home & plans'
+                            : 'Current saved settings · Save only after editing',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.mutedGreen,
+                          fontSize: AppResponsive.font(context, 13),
+                        ),
                       ),
                     ),
                   ],

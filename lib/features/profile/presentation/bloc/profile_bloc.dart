@@ -107,11 +107,11 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       await _repository?.initialize();
       final settings = await getSettings();
       emit(state.copyWith(status: ProfileStatus.loaded, settings: settings));
-    } catch (e) {
+    } catch (_) {
       emit(
         state.copyWith(
           status: ProfileStatus.failure,
-          errorMessage: 'Failed to load profile settings: $e',
+          errorMessage: 'Couldn’t load your settings. Try again.',
         ),
       );
     }
@@ -139,11 +139,11 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
           feedbackMessage: 'Preferences saved.',
         ),
       );
-    } catch (e) {
+    } catch (_) {
       emit(
         state.copyWith(
           status: ProfileStatus.failure,
-          errorMessage: 'Unable to save preferences: $e',
+          errorMessage: 'Couldn’t save your preferences. Try again.',
         ),
       );
     }
@@ -162,11 +162,11 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
           feedbackMessage: 'Prepared your personal nutrition summary export.',
         ),
       );
-    } catch (e) {
+    } catch (_) {
       emit(
         state.copyWith(
           status: ProfileStatus.failure,
-          errorMessage: 'Unable to export user data: $e',
+          errorMessage: 'Couldn’t prepare your export. Try again.',
         ),
       );
     }
@@ -184,11 +184,11 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
           feedbackMessage: 'Cleared logged meals and today’s hydration.',
         ),
       );
-    } catch (e) {
+    } catch (_) {
       emit(
         state.copyWith(
           status: ProfileStatus.failure,
-          errorMessage: 'Unable to clear user logs: $e',
+          errorMessage: 'Couldn’t clear your logs. Try again.',
         ),
       );
     }
