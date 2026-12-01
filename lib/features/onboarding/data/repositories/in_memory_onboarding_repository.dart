@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../../../../core/storage/local_key_value_store.dart';
+import '../../../../core/storage/user_scope_gate.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../domain/entities/nutrition_targets.dart';
 import '../../domain/entities/onboarding_profile.dart';
@@ -28,16 +29,15 @@ class InMemoryOnboardingRepository implements OnboardingRepository {
   final LocalKeyValueStore? _store;
   final AuthRepository? _authRepository;
   StreamSubscription<dynamic>? _authSub;
-  bool _initialized = false;
-  String? _loadedScope;
+  late final UserScopeGate _gate = UserScopeGate(
+    () => _authRepository?.currentScopeId ?? 'guest',
+  );
 
   OnboardingProfile _profile = const OnboardingProfile();
   final StreamController<OnboardingProfile> _profileController =
       StreamController<OnboardingProfile>.broadcast();
 
-  String get _currentScope => _authRepository?.currentScopeId ?? 'guest';
-
-  String get _storageKey => 'u:$_currentScope:$_storageKeySuffix';
+  static String _storageKeyFor(String scope) => 'u:$scope:$_storageKeySuffix';
 
   @override
   OnboardingProfile get draft => _profile;
@@ -48,80 +48,65 @@ class InMemoryOnboardingRepository implements OnboardingRepository {
   @override
   Stream<OnboardingProfile> get profileChanges => _profileController.stream;
 
-  /// A reload started by a session change and still reading storage.
-  Future<void>? _reloading;
-
+  /// Waits for a reload already in flight (for example right after a sign-in)
+  /// so [draft] belongs to the current account when this returns.
   @override
-  Future<void> initialize() async {
-    // Wait for a reload already in flight (for example right after a
-    // sign-in) so [draft] belongs to the current account when this returns.
-    final inFlight = _reloading;
-    if (inFlight != null) await inFlight;
-    final scope = _currentScope;
-    if (_initialized && _loadedScope == scope) return;
-    await reloadForCurrentUser(notify: false);
+  Future<void> initialize() => _gate.ensureLoaded(_load);
+
+  /// Reloads the signed-in account's profile (called on account changes).
+  Future<void> reloadForCurrentUser({bool notify = true}) async {
+    _gate.invalidate();
+    await _gate.ensureLoaded(_load);
+    if (notify) _emit();
   }
 
-  Future<void> reloadForCurrentUser({bool notify = true}) {
-    final reload = _reload(notify: notify);
-    _reloading = reload;
-    return reload.whenComplete(() {
-      if (identical(_reloading, reload)) _reloading = null;
-    });
-  }
-
-  Future<void> _reload({required bool notify}) async {
-    final scope = _currentScope;
-    _loadedScope = scope;
-    _initialized = true;
+  Future<void Function()> _load(String scope) async {
     final store = _store;
-    if (store == null) {
-      if (notify && !_profileController.isClosed) {
-        _profileController.add(_profile);
-      }
-      return;
-    }
-
-    final raw = await store.getString(_storageKey);
+    if (store == null) return () {};
+    final raw = await store.getString(_storageKeyFor(scope));
     final decoded = SharedPreferencesKeyValueStore.tryDecodeMap(raw);
-    if (decoded != null) {
-      _profile = OnboardingProfile.fromJson(decoded);
-    } else {
-      _profile = const OnboardingProfile();
-    }
-    if (notify && !_profileController.isClosed) {
-      _profileController.add(_profile);
-    }
+    return () {
+      _profile = decoded != null
+          ? OnboardingProfile.fromJson(decoded)
+          : const OnboardingProfile();
+    };
+  }
+
+  void _emit() {
+    if (!_profileController.isClosed) _profileController.add(_profile);
   }
 
   @override
   Future<void> saveDraft(OnboardingProfile profile) async {
+    final scope = await _gate.ensureLoaded(_load);
     _profile = profile;
-    await _persist(profile);
-    _profileController.add(_profile);
+    await _persist(scope, profile);
+    _emit();
   }
 
   @override
   Future<void> complete(OnboardingProfile profile) async {
+    final scope = await _gate.ensureLoaded(_load);
     _profile = profile.copyWith(isCompleted: true);
-    await _persist(_profile);
-    _profileController.add(_profile);
+    await _persist(scope, _profile);
+    _emit();
   }
 
   @override
   Future<void> reset() async {
+    final scope = await _gate.ensureLoaded(_load);
     _profile = const OnboardingProfile();
     final store = _store;
     if (store != null) {
-      await store.remove(_storageKey);
+      await store.remove(_storageKeyFor(scope));
     }
-    _profileController.add(_profile);
+    _emit();
   }
 
-  Future<void> _persist(OnboardingProfile profile) async {
+  Future<void> _persist(String scope, OnboardingProfile profile) async {
     final store = _store;
     if (store == null) return;
-    await store.setString(_storageKey, jsonEncode(profile.toJson()));
+    await store.setString(_storageKeyFor(scope), jsonEncode(profile.toJson()));
   }
 
   void dispose() {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../../../../core/storage/local_key_value_store.dart';
+import '../../../../core/storage/user_scope_gate.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../domain/entities/logged_meal.dart';
 import '../../domain/entities/meal_food_item.dart';
@@ -38,15 +39,14 @@ class InMemoryMealsRepository implements MealsRepository {
   final AuthRepository? _authRepository;
   final bool _seedDefaultIfEmpty;
   final List<LoggedMeal> _meals;
-  bool _initialized = false;
+  late final UserScopeGate _gate = UserScopeGate(
+    () => _authRepository?.currentScopeId ?? 'guest',
+  );
   StreamSubscription<dynamic>? _authSub;
   final StreamController<void> _changesController =
       StreamController<void>.broadcast();
 
-  String get _storageKey {
-    final scope = _authRepository?.currentScopeId ?? 'guest';
-    return 'u:$scope:$_storageKeySuffix';
-  }
+  static String _storageKeyFor(String scope) => 'u:$scope:$_storageKeySuffix';
 
   static LoggedMeal _buildDefaultSampleMeal() {
     final now = DateTime.now();
@@ -103,61 +103,71 @@ class InMemoryMealsRepository implements MealsRepository {
 
   @override
   Future<void> initialize() async {
-    if (_initialized) return;
-    _initialized = true;
-    await reloadForCurrentUser();
+    if (_gate.isCurrent) return;
+    await _gate.ensureLoaded(_load);
+    _notify();
   }
 
+  /// Reloads the meals of the signed-in account (called on account changes).
   Future<void> reloadForCurrentUser() async {
-    final store = _store;
-    if (store == null) {
-      _changesController.add(null);
-      return;
-    }
+    _gate.invalidate();
+    await _gate.ensureLoaded(_load);
+    _notify();
+  }
 
-    final raw = await store.getString(_storageKey);
+  Future<void Function()> _load(String scope) async {
+    final store = _store;
+    if (store == null) return () {};
+    final raw = await store.getString(_storageKeyFor(scope));
     final decoded = SharedPreferencesKeyValueStore.tryDecodeList(raw);
-    _meals.clear();
-    if (decoded != null) {
-      _meals.addAll(
-        decoded.whereType<Map<String, dynamic>>().map(LoggedMeal.fromJson),
-      );
-    } else if (_seedDefaultIfEmpty) {
-      _meals.add(_buildDefaultSampleMeal());
-    }
-    _sortNewestFirst();
-    _changesController.add(null);
+    return () {
+      _meals.clear();
+      if (decoded != null) {
+        _meals.addAll(
+          decoded.whereType<Map<String, dynamic>>().map(LoggedMeal.fromJson),
+        );
+      } else if (_seedDefaultIfEmpty) {
+        _meals.add(_buildDefaultSampleMeal());
+      }
+      _sortNewestFirst();
+    };
+  }
+
+  void _notify() {
+    if (!_changesController.isClosed) _changesController.add(null);
   }
 
   void _sortNewestFirst() {
     _meals.sort((a, b) => b.effectiveLoggedAt.compareTo(a.effectiveLoggedAt));
   }
 
-  Future<void> _ensureInitialized() async {
-    if (!_initialized && _store != null) {
-      await initialize();
-    }
+  /// Ensures [_meals] belongs to the signed-in account and returns its scope.
+  /// Callers must change [_meals] before their next `await`.
+  Future<String> _ready() async {
+    if (_store != null && !_gate.isCurrent) await initialize();
+    return _gate.ensureLoaded(_load);
   }
 
-  Future<void> _persist() async {
+  /// Saves [_meals] under [scope]; the list is encoded before any `await`.
+  Future<void> _persist(String scope) async {
     final store = _store;
     if (store == null) return;
     final encoded = jsonEncode(
       _meals.map((meal) => meal.toJson()).toList(growable: false),
     );
-    await store.setString(_storageKey, encoded);
+    await store.setString(_storageKeyFor(scope), encoded);
   }
 
   @override
   Future<List<LoggedMeal>> getRecentMeals() async {
-    await _ensureInitialized();
+    await _ready();
     _sortNewestFirst();
     return List.unmodifiable(_meals);
   }
 
   @override
   Future<List<LoggedMeal>> getMealsForDate(DateTime date) async {
-    await _ensureInitialized();
+    await _ready();
     return _meals
         .where((meal) {
           final dt = meal.effectiveLoggedAt;
@@ -173,7 +183,7 @@ class InMemoryMealsRepository implements MealsRepository {
     DateTime startInclusive,
     DateTime endInclusive,
   ) async {
-    await _ensureInitialized();
+    await _ready();
     final startDay = DateTime(
       startInclusive.year,
       startInclusive.month,
@@ -198,7 +208,7 @@ class InMemoryMealsRepository implements MealsRepository {
 
   @override
   Future<LoggedMeal?> getMealById(String id) async {
-    await _ensureInitialized();
+    await _ready();
     try {
       return _meals.firstWhere((meal) => meal.id == id);
     } catch (_) {
@@ -208,7 +218,7 @@ class InMemoryMealsRepository implements MealsRepository {
 
   @override
   Future<void> saveMeal(LoggedMeal meal) async {
-    await _ensureInitialized();
+    final scope = await _ready();
     final normalized = meal.loggedAt == null
         ? meal.copyWith(loggedAt: DateTime.now())
         : meal;
@@ -219,16 +229,16 @@ class InMemoryMealsRepository implements MealsRepository {
       _meals.insert(0, normalized);
     }
     _sortNewestFirst();
-    await _persist();
-    _changesController.add(null);
+    await _persist(scope);
+    _notify();
   }
 
   @override
   Future<void> deleteMeal(String id) async {
-    await _ensureInitialized();
+    final scope = await _ready();
     _meals.removeWhere((meal) => meal.id == id);
-    await _persist();
-    _changesController.add(null);
+    await _persist(scope);
+    _notify();
   }
 
   void dispose() {
