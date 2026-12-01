@@ -55,8 +55,18 @@ class InMemoryHomeRepository implements HomeRepository {
   final StreamController<void> _changesController =
       StreamController<void>.broadcast();
 
+  /// How many times the user swapped the suggestion; rotates through the
+  /// ranked suitable recipes.
+  int _suggestionSwaps = 0;
+
   @override
   Stream<void> get changes => _changesController.stream;
+
+  @override
+  Future<HomeDashboard> swapSuggestion() async {
+    _suggestionSwaps++;
+    return getDashboard();
+  }
 
   @override
   Future<HomeDashboard> getDashboard() async {
@@ -193,7 +203,7 @@ class InMemoryHomeRepository implements HomeRepository {
             (aSlotScore + aFitsCal + aProteinScore);
       });
 
-    final chosen = scored.first;
+    final chosen = scored[_suggestionSwaps % scored.length];
     final String description;
     if (remainingProtein > 0 && remainingCalories > 0) {
       if (chosen.calories <= remainingCalories) {

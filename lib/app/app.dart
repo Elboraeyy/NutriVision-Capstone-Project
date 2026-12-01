@@ -21,6 +21,7 @@ import '../features/auth/presentation/widgets/auth_session_guard.dart';
 import '../features/home/data/repositories/in_memory_home_repository.dart';
 import '../features/home/domain/repositories/home_repository.dart';
 import '../features/home/domain/usecases/get_home_dashboard.dart';
+import '../features/home/domain/usecases/swap_home_suggestion.dart';
 import '../features/home/presentation/bloc/home_bloc.dart';
 import '../features/meal_plan/data/repositories/in_memory_meal_plan_repository.dart';
 import '../features/meal_plan/domain/repositories/meal_plan_repository.dart';
@@ -284,6 +285,7 @@ class NutriVisionApp extends StatelessWidget {
               return HomeBloc(
                 GetHomeDashboard(repository),
                 repository: repository,
+                swapSuggestion: SwapHomeSuggestion(repository),
               )..add(const HomeDashboardRequested());
             },
           ),
