@@ -200,3 +200,7 @@ Figma scope; it is flagged only.
 5. **Light / ExtraBold fonts:** add the two font files (changes the
    `pubspec.yaml` fonts list, no dependency), or accept the nearest bundled
    weights?
+
+## Manual export
+
+`export@2x.png` is a copy of the owner's 2x PNG export from `figma-exports/` (added 2026-11-29). `reference.png` (Figma MCP screenshot) stays the comparison reference; use the export for finer detail.

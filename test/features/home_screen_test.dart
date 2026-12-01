@@ -65,7 +65,8 @@ void main() {
       MealSaveRequested(
         LoggedMeal(
           id: 'home-test-meal',
-          name: 'Chicken & quinoa bowl',
+          // Not a recipe title, so it never matches the AI suggestion.
+          name: 'Herbed lentil test bowl',
           category: 'Lunch',
           timeLabel: 'Today',
           servingLabel: '1 bowl',
@@ -84,7 +85,7 @@ void main() {
     await _flushUi(tester);
 
     expect(find.text('1,240'), findsOneWidget);
-    expect(find.text('Chicken & quinoa bowl'), findsOneWidget);
+    expect(find.text('Herbed lentil test bowl'), findsOneWidget);
     expect(find.text('Est. 1,240 kcal'), findsOneWidget);
     expect(find.text('No meals logged yet today'), findsNothing);
   });

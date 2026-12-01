@@ -221,10 +221,7 @@ class _HomeContent extends StatelessWidget {
               smallGap,
               _ManualLogButton(
                 onPressed: () {
-                  context.pushNamed(
-                    'food-entry',
-                    queryParameters: {'mode': 'log'},
-                  );
+                  context.pushNamed('food-entry');
                 },
               ),
               sectionGap,
@@ -267,6 +264,12 @@ class _HomeContent extends StatelessWidget {
                     );
                   },
                   onAddToDiary: () => _logSuggestion(context, suggestion),
+                  isSwapping: context.select(
+                    (HomeBloc bloc) => bloc.state.isSwappingSuggestion,
+                  ),
+                  onSwap: () => context.read<HomeBloc>().add(
+                    const HomeSuggestionSwapRequested(),
+                  ),
                 ),
               ],
             ]),
@@ -960,10 +963,10 @@ class _HomeFoodImage extends StatelessWidget {
     );
     Widget child = fallback;
     if (imageUrl.startsWith('http')) {
-      child = Image.network(
-        imageUrl,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => fallback,
+      child = AppNetworkImage(
+        url: imageUrl,
+        placeholder: Container(color: fallbackBackground),
+        fallback: fallback,
       );
     } else if (imageUrl.startsWith('assets/')) {
       child = Image.asset(
@@ -1151,16 +1154,26 @@ class _EmptyRecentMealCard extends StatelessWidget {
   }
 }
 
+/// Lines always reserved for the AI suggestion title, so one- and two-line
+/// names keep the same layout. Longer names are shown in full and add lines.
+const _kSuggestionTitleLines = 2;
+
 class _AiSuggestionCard extends StatelessWidget {
   const _AiSuggestionCard({
     required this.suggestion,
     required this.onTap,
     required this.onAddToDiary,
+    required this.onSwap,
+    this.isSwapping = false,
   });
 
   final MealSuggestion suggestion;
   final VoidCallback onTap;
   final VoidCallback onAddToDiary;
+
+  /// Replaces this suggestion with another suitable recipe.
+  final VoidCallback onSwap;
+  final bool isSwapping;
 
   @override
   Widget build(BuildContext context) {
@@ -1169,6 +1182,19 @@ class _AiSuggestionCard extends StatelessWidget {
     );
     final photo = AppResponsive.value(context, 100);
     final gap = SizedBox(height: AppResponsive.value(context, 12));
+    final titleStyle = TextStyle(
+      color: Colors.white,
+      fontSize: AppResponsive.font(context, 22),
+      fontWeight: FontWeight.w800,
+      height: 1.15,
+    );
+    // The title always gets at least two lines of space (at the current text
+    // scale), so one- and two-line names keep the same card layout.
+    final titleAreaHeight =
+        (MediaQuery.textScalerOf(context).scale(titleStyle.fontSize!) *
+                titleStyle.height! *
+                _kSuggestionTitleLines)
+            .ceilToDouble();
 
     return Material(
       color: Colors.transparent,
@@ -1198,60 +1224,68 @@ class _AiSuggestionCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: EdgeInsets.only(right: photo + 8),
-                    child: Wrap(
-                      spacing: AppResponsive.value(context, 8),
-                      runSpacing: AppResponsive.value(context, 6),
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                  // Header + title are never shorter than the photo, so the
+                  // description always starts below it at the same place.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: photo),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'AI suggestion',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: AppResponsive.font(context, 12),
-                            fontWeight: FontWeight.w700,
+                        Padding(
+                          padding: EdgeInsets.only(right: photo + 8),
+                          child: Wrap(
+                            spacing: AppResponsive.value(context, 8),
+                            runSpacing: AppResponsive.value(context, 6),
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                'AI suggestion',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: AppResponsive.font(context, 12),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: AppResponsive.value(context, 10),
+                                  vertical: AppResponsive.value(context, 5),
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.lime,
+                                  borderRadius: BorderRadius.circular(100),
+                                ),
+                                child: Text(
+                                  suggestion.tag,
+                                  style: TextStyle(
+                                    color: AppColors.green,
+                                    fontSize: AppResponsive.font(context, 11),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: AppResponsive.value(context, 10),
-                            vertical: AppResponsive.value(context, 5),
+                        gap,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: titleAreaHeight,
                           ),
-                          decoration: BoxDecoration(
-                            color: AppColors.lime,
-                            borderRadius: BorderRadius.circular(100),
-                          ),
-                          child: Text(
-                            suggestion.tag,
-                            style: TextStyle(
-                              color: AppColors.green,
-                              fontSize: AppResponsive.font(context, 11),
-                              fontWeight: FontWeight.w700,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            // The title sits beside the photo, so it keeps
+                            // the photo's width plus a gap clear (like the
+                            // header row) and wraps instead of running under
+                            // it.
+                            child: Padding(
+                              padding: EdgeInsets.only(right: photo + 8),
+                              child: Text(suggestion.title, style: titleStyle),
                             ),
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  gap,
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: AppResponsive.value(context, 64),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        right: AppResponsive.value(context, 96),
-                      ),
-                      child: Text(
-                        suggestion.title,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: AppResponsive.font(context, 22),
-                          fontWeight: FontWeight.w800,
-                          height: 1.15,
-                        ),
-                      ),
                     ),
                   ),
                   gap,
@@ -1276,13 +1310,88 @@ class _AiSuggestionCard extends StatelessWidget {
                     ),
                   ),
                   gap,
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: _AddToDiaryButton(onPressed: onAddToDiary),
+                  // Figma: refresh circle on the left, "Add to diary" right.
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _SwapSuggestionButton(
+                        mealTitle: suggestion.title,
+                        busy: isSwapping,
+                        onPressed: isSwapping ? null : onSwap,
+                      ),
+                      SizedBox(width: AppResponsive.value(context, 8)),
+                      Flexible(
+                        child: _AddToDiaryButton(onPressed: onAddToDiary),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lime 36 refresh circle on the green suggestion card (Figma "Actions").
+class _SwapSuggestionButton extends StatelessWidget {
+  const _SwapSuggestionButton({
+    required this.mealTitle,
+    required this.busy,
+    required this.onPressed,
+  });
+
+  final String mealTitle;
+  final bool busy;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = AppResponsive.value(context, 36);
+    final iconSize = AppResponsive.value(context, 20);
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: busy
+          ? 'Finding another suggestion'
+          : 'Swap $mealTitle for another suggestion',
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: 'Swap suggestion',
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            key: const ValueKey('homeSuggestionSwap'),
+            onTap: onPressed,
+            customBorder: const CircleBorder(),
+            child: Ink(
+              width: size,
+              height: size,
+              decoration: const BoxDecoration(
+                color: AppColors.lime,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: busy
+                    ? SizedBox(
+                        width: iconSize * .8,
+                        height: iconSize * .8,
+                        child: const CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.green,
+                        ),
+                      )
+                    : Icon(
+                        Icons.sync_rounded,
+                        color: AppColors.green,
+                        size: iconSize,
+                      ),
+              ),
+            ),
           ),
         ),
       ),
