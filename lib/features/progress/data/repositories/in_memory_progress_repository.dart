@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:intl/intl.dart';
 
+import '../../../../core/utils/allergens.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../meals/domain/entities/logged_meal.dart';
 import '../../../meals/domain/repositories/meals_repository.dart';
@@ -208,24 +209,45 @@ class InMemoryProgressRepository implements ProgressRepository {
     var sumProtein = 0;
     var sumCarbs = 0;
     var sumFat = 0;
+    // Days with at least one logged meal (today included): coverage and streak.
     var loggedDays = 0;
+    // Completed logged days (before today): the days the averages use.
+    var averagedDays = 0;
 
     for (var i = 0; i < daysInWindow; i++) {
       final d = start.add(Duration(days: i));
       final entry = dailyMap[_dateKey(d)];
       if (entry != null && entry.mealsCount > 0) {
         loggedDays++;
-        sumCal += entry.calories;
-        sumProtein += entry.protein;
-        sumCarbs += entry.carbs;
-        sumFat += entry.fat;
+        if (d.isBefore(today)) {
+          averagedDays++;
+          sumCal += entry.calories;
+          sumProtein += entry.protein;
+          sumCarbs += entry.carbs;
+          sumFat += entry.fat;
+        }
       }
     }
 
-    final avgCal = loggedDays > 0 ? (sumCal / loggedDays).round() : 0;
-    final avgProtein = loggedDays > 0 ? (sumProtein / loggedDays).round() : 0;
-    final avgCarbs = loggedDays > 0 ? (sumCarbs / loggedDays).round() : 0;
-    final avgFat = loggedDays > 0 ? (sumFat / loggedDays).round() : 0;
+    // Today is still being logged, so it is left out of the averages. When it
+    // is the only logged day, it is shown as "so far" instead of an average.
+    final todayEntry = dailyMap[_dateKey(today)];
+    final onlyTodaySoFar =
+        averagedDays == 0 && todayEntry != null && todayEntry.mealsCount > 0;
+    if (onlyTodaySoFar) {
+      averagedDays = 1;
+      sumCal = todayEntry.calories;
+      sumProtein = todayEntry.protein;
+      sumCarbs = todayEntry.carbs;
+      sumFat = todayEntry.fat;
+    }
+
+    final avgCal = averagedDays > 0 ? (sumCal / averagedDays).round() : 0;
+    final avgProtein = averagedDays > 0
+        ? (sumProtein / averagedDays).round()
+        : 0;
+    final avgCarbs = averagedDays > 0 ? (sumCarbs / averagedDays).round() : 0;
+    final avgFat = averagedDays > 0 ? (sumFat / averagedDays).round() : 0;
     final streakDays = _computeStreak(today, dailyMap);
     final spanLabel = _formatDateSpan(start, today);
     final coveragePct = ((loggedDays / daysInWindow) * 100).round();
@@ -235,11 +257,13 @@ class InMemoryProgressRepository implements ProgressRepository {
       dailyTitle: range == ProgressRange.last7Days
           ? 'Daily average'
           : '30-day average',
-      statusChipLabel: _statusLabel(
-        consumedCalories: avgCal,
-        targetCalories: targets.calories,
-        hasData: loggedDays > 0,
-      ),
+      statusChipLabel: onlyTodaySoFar
+          ? 'Today so far'
+          : _statusLabel(
+              consumedCalories: avgCal,
+              targetCalories: targets.calories,
+              hasData: loggedDays > 0,
+            ),
       dateAndSourceLabel:
           '$spanLabel · $loggedDays of $daysInWindow days logged',
       comparisons: _buildComparisons(
@@ -252,16 +276,22 @@ class InMemoryProgressRepository implements ProgressRepository {
       ),
       estimateDisclosure: loggedDays == 0
           ? 'No meals logged in this window yet.'
-          : 'Averages are calculated only across the $loggedDays logged ${loggedDays == 1 ? 'day' : 'days'}.',
+          : onlyTodaySoFar
+          ? 'Only today is logged so far. Averages start tomorrow, from completed days.'
+          : 'Averages use your $averagedDays completed logged ${averagedDays == 1 ? 'day' : 'days'}. Today is left out until it ends.',
       weekRangeLabel: weekRangeLabel,
       weeklyDays: weeklyDays,
       missingDataLegend:
           'Only days with logged entries contribute to your $daysInWindow-day average.',
       dataScopeLabel: loggedDays == 0
           ? 'Log meals to build your $daysInWindow-day nutrition trend.'
-          : 'Averaged across $loggedDays logged ${loggedDays == 1 ? 'day' : 'days'} compared with your daily goals.',
+          : onlyTodaySoFar
+          ? 'Today so far compared with your daily goals.'
+          : 'Averaged across $averagedDays completed logged ${averagedDays == 1 ? 'day' : 'days'} compared with your daily goals.',
       chartExplanation: loggedDays == 0
           ? 'No data recorded in the past $daysInWindow days yet.'
+          : onlyTodaySoFar
+          ? 'You are at $avgCal kcal so far today vs your ${targets.calories} kcal goal.'
           : 'Your daily calorie average sits at $avgCal kcal vs your ${targets.calories} kcal goal.',
       suggestion: _buildSuggestion(
         calories: avgCal,
@@ -271,7 +301,7 @@ class InMemoryProgressRepository implements ProgressRepository {
         targets: targets,
         profile: profile,
         hasData: loggedDays > 0,
-        rangeLabel: 'on average',
+        rangeLabel: onlyTodaySoFar ? 'so far today' : 'on average',
       ),
       pattern: ProgressPattern(
         title: range == ProgressRange.last7Days
@@ -281,12 +311,14 @@ class InMemoryProgressRepository implements ProgressRepository {
             '$loggedDays of $daysInWindow days logged · $coveragePct% coverage${streakDays > 0 ? ' · $streakDays-day streak' : ''}',
         description: loggedDays < 3
             ? 'Keep logging meals across more days so NutriVision can identify reliable macro and calorie trends.'
-            : 'Across your $loggedDays logged ${loggedDays == 1 ? 'day' : 'days'}, average protein reached $avgProtein g against your ${targets.proteinGrams} g target.',
+            : onlyTodaySoFar
+            ? 'Keep logging: averages use completed days.'
+            : 'Across your $averagedDays completed logged ${averagedDays == 1 ? 'day' : 'days'}, average protein reached $avgProtein g against your ${targets.proteinGrams} g target.',
         hasEnoughData: loggedDays >= 3,
       ),
       transparencyTitle: 'How insights are calculated',
       transparencyDescription:
-          'Unlogged days are excluded from averages so skipped days never artificially pull your nutrition numbers down.',
+          'Unlogged days and today (until it ends) are excluded from averages so skipped or unfinished days never pull your nutrition numbers down.',
     );
   }
 
@@ -399,35 +431,36 @@ class InMemoryProgressRepository implements ProgressRepository {
       categoryLabel: 'ON TRACK',
       headline: 'Balanced macros $rangeLabel',
       description:
-          'You reached $calories of ${targets.calories} kcal and $protein g of ${targets.proteinGrams} g protein while honoring your dietary preferences.',
+          'You reached $calories of ${targets.calories} kcal and $protein g of ${targets.proteinGrams} g protein.',
       actionLabel: 'View meal plan',
       targetRouteName: 'meal-plan',
     );
   }
 
   String _safeProteinIdea(OnboardingProfile profile) {
-    final allergies = profile.activeAllergies
-        .map((e) => e.toLowerCase())
-        .toSet();
+    // Compared through the shared allergen vocabulary, so "Milk" (onboarding)
+    // and "Dairy" (Goals & Preferences) both count.
+    bool avoids(String allergen) =>
+        Allergens.conflicts([allergen], profile.activeAllergies);
     final diets = profile.dietaryPreferences;
     if (diets.contains('Vegan')) {
-      return allergies.contains('soy')
+      return avoids(Allergens.soy)
           ? 'roasted chickpeas or lentil bowls'
           : 'herb tofu, lentils, or roasted chickpeas';
     }
     if (diets.contains('Vegetarian')) {
-      return allergies.contains('dairy')
+      return avoids(Allergens.milk)
           ? 'lentils or chickpea bowls'
           : 'Greek yogurt or chickpea bowls';
     }
     if (diets.contains('Pescatarian')) {
-      return allergies.contains('fish')
+      return avoids(Allergens.fish)
           ? 'lentils or chickpeas'
           : 'baked salmon or chickpeas';
     }
     final ideas = <String>['grilled chicken'];
-    if (!allergies.contains('fish')) ideas.add('salmon');
-    if (!allergies.contains('dairy')) ideas.add('Greek yogurt');
+    if (!avoids(Allergens.fish)) ideas.add('salmon');
+    if (!avoids(Allergens.milk)) ideas.add('Greek yogurt');
     if (ideas.length == 1) ideas.add('roasted chickpeas');
     return ideas.join(' or ');
   }
