@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show Bidi;
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
@@ -46,6 +47,98 @@ TextStyle _bubbleTextStyle(BuildContext context) => TextStyle(
   height: 1.4,
 );
 
+/// The reading direction of [text], from its first strong character (Arabic
+/// reads right to left); null when it has none yet.
+TextDirection? aiTextDirectionOf(String text) {
+  if (text.trim().isEmpty) return null;
+  return Bidi.detectRtlDirectionality(text)
+      ? TextDirection.rtl
+      : TextDirection.ltr;
+}
+
+/// A chat message with the direction of its language and, when [formatted],
+/// the light formatting AI replies use: `**bold**`, `*`/`-` bullet lines, and
+/// `#` headings shown as plain bold lines (the raw marks are not shown).
+class AiMessageText extends StatelessWidget {
+  const AiMessageText(this.text, {super.key, this.formatted = false});
+
+  final String text;
+  final bool formatted;
+
+  static final _bold = RegExp(r'\*\*(.+?)\*\*');
+  static final _bullet = RegExp(r'^\s*(?:[*\-•])\s+(.*)$');
+  static final _heading = RegExp(r'^\s*#{1,6}\s+(.*)$');
+
+  List<InlineSpan> _inline(String line, TextStyle style) {
+    final spans = <InlineSpan>[];
+    var index = 0;
+    for (final match in _bold.allMatches(line)) {
+      if (match.start > index) {
+        spans.add(TextSpan(text: line.substring(index, match.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: match.group(1),
+          style: style.copyWith(fontWeight: FontWeight.w800),
+        ),
+      );
+      index = match.end;
+    }
+    if (index < line.length) spans.add(TextSpan(text: line.substring(index)));
+    return spans;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = _bubbleTextStyle(context);
+    final direction = aiTextDirectionOf(text) ?? Directionality.of(context);
+    final lines = formatted ? text.trim().split('\n') : [text];
+    double v(double base) => AppResponsive.value(context, base);
+
+    final children = <Widget>[];
+    for (final raw in lines) {
+      if (formatted && raw.trim().isEmpty) {
+        children.add(SizedBox(height: v(6)));
+        continue;
+      }
+      final heading = formatted ? _heading.firstMatch(raw) : null;
+      final bullet = formatted && heading == null
+          ? _bullet.firstMatch(raw)
+          : null;
+      final content = heading?.group(1) ?? bullet?.group(1) ?? raw;
+      final lineStyle = heading == null
+          ? style
+          : style.copyWith(fontWeight: FontWeight.w800);
+      final spans = formatted
+          ? _inline(content, lineStyle)
+          : <InlineSpan>[TextSpan(text: content)];
+      final line = Text.rich(
+        TextSpan(style: lineStyle, children: spans),
+        textAlign: TextAlign.start,
+      );
+      children.add(
+        bullet == null
+            ? line
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('•  ', style: style),
+                  Expanded(child: line),
+                ],
+              ),
+      );
+    }
+
+    return Directionality(
+      textDirection: direction,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
+}
+
 /// White assistant bubble: "NUTRIVISION AI", the message, and optional
 /// extra content (a profile chip or a muted note).
 class AiAssistantBubble extends StatelessWidget {
@@ -83,7 +176,7 @@ class AiAssistantBubble extends StatelessWidget {
               icon: Icons.chat_bubble_outline_rounded,
             ),
             SizedBox(height: v(8)),
-            Text(text, style: _bubbleTextStyle(context)),
+            AiMessageText(text, formatted: true),
             if (note != null) ...[
               SizedBox(height: v(12)),
               Text(
@@ -136,7 +229,7 @@ class AiUserBubble extends StatelessWidget {
               children: [
                 const AiCapsLabel('You', color: AppColors.mutedGreen),
                 SizedBox(height: v(8)),
-                Text(text, style: _bubbleTextStyle(context)),
+                AiMessageText(text),
               ],
             ),
           ),
@@ -416,30 +509,34 @@ class AiComposer extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: TextField(
-                  controller: controller,
-                  minLines: 1,
-                  maxLines: 4,
-                  textInputAction: TextInputAction.send,
-                  textCapitalization: TextCapitalization.sentences,
-                  onSubmitted: onSend,
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 15),
-                  ),
-                  decoration: InputDecoration(
-                    hintText: hintText,
-                    hintMaxLines: 1,
-                    hintStyle: TextStyle(
-                      color: AppColors.mutedGreen,
+                child: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller,
+                  builder: (context, value, _) => TextField(
+                    controller: controller,
+                    textDirection: aiTextDirectionOf(value.text),
+                    minLines: 1,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.send,
+                    textCapitalization: TextCapitalization.sentences,
+                    onSubmitted: onSend,
+                    style: TextStyle(
+                      color: AppColors.darkGreen,
                       fontSize: AppResponsive.font(context, 15),
                     ),
-                    filled: false,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: v(14)),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
+                    decoration: InputDecoration(
+                      hintText: hintText,
+                      hintMaxLines: 1,
+                      hintStyle: TextStyle(
+                        color: AppColors.mutedGreen,
+                        fontSize: AppResponsive.font(context, 15),
+                      ),
+                      filled: false,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(vertical: v(14)),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                    ),
                   ),
                 ),
               ),

@@ -236,9 +236,14 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
           : ' (verified free of ${profile.activeAllergies.join(', ')})';
       replyText =
           'With $remainingKcal kcal and $remainingProtein g protein remaining today, try "${pick.title}" (${pick.calories} kcal, ${pick.protein} protein)$allergyNote.';
-    } else {
+    } else if (_asksAboutProgress(lower)) {
       replyText =
           'Today you are at $consumedKcal / ${targets.calories} kcal ($consumedProtein g / ${targets.proteinGrams} g protein). You have $remainingKcal kcal remaining for your ${profile.goal?.toLowerCase() ?? 'nutrition'} target.';
+    } else {
+      // Not a question this rule-based reply understands (for example a
+      // message in another language while the AI service is unavailable).
+      replyText =
+          "I can't answer that right now. I can help with your calories and protein today, water, and meal ideas, for example \"What's for dinner?\". So far today: $consumedKcal / ${targets.calories} kcal.";
     }
 
     final remoteReply = await _askRemote(
@@ -286,6 +291,23 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
     _emitMessages();
     return assistantMessage;
   }
+
+  /// Whether [lower] asks how the day is going (calories, protein, targets).
+  static bool _asksAboutProgress(String lower) => const [
+    'kcal',
+    'calorie',
+    'how am i',
+    'how many',
+    'how much',
+    'target',
+    'goal',
+    'progress',
+    'remaining',
+    'left',
+    'today',
+    'eaten',
+    'status',
+  ].any(lower.contains);
 
   /// The AI proxy's reply, or null when the local reply should be used (no
   /// proxy, not signed in, or the proxy could not give a valid answer).
