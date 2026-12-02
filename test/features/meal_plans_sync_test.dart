@@ -10,6 +10,7 @@ import 'package:nutrivision_capstone_project/features/auth/domain/repositories/a
 import 'package:nutrivision_capstone_project/features/meal_plan/data/datasources/meal_plans_remote_data_source.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/data/models/meal_plan_document.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/data/repositories/in_memory_meal_plan_repository.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/data/repositories/in_memory_recommendations_repository.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/entities/daily_meal_plan.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/entities/planned_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/repositories/in_memory_meals_repository.dart';
@@ -40,6 +41,7 @@ void main() {
 
     test('a meal added for A is never written for B', () async {
       final plans = InMemoryMealPlanRepository(
+        recommendationsRepository: InMemoryRecommendationsRepository(),
         store: store,
         authRepository: auth,
         mealsRepository: meals,
@@ -92,6 +94,7 @@ void main() {
 
     InMemoryMealPlanRepository build({Duration? timeout}) =>
         InMemoryMealPlanRepository(
+          recommendationsRepository: InMemoryRecommendationsRepository(),
           store: store,
           authRepository: auth,
           remote: remote,

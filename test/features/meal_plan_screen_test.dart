@@ -19,6 +19,7 @@ import 'package:nutrivision_capstone_project/features/meal_plan/domain/usecases/
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/bloc/meal_plan_bloc.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/meal_plan_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/repositories/in_memory_meals_repository.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/data/repositories/in_memory_recommendations_repository.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/logged_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/delete_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/get_recent_meals.dart';
@@ -52,7 +53,8 @@ Future<void> _dismissToasts(WidgetTester tester) async {
 
 /// Meal plan repository whose plans for [emptyDay] have no meals.
 class _MealPlanRepository extends InMemoryMealPlanRepository {
-  _MealPlanRepository({this.emptyDay, super.mealsRepository});
+  _MealPlanRepository({this.emptyDay, super.mealsRepository})
+    : super(recommendationsRepository: InMemoryRecommendationsRepository());
 
   final DateTime? emptyDay;
 
@@ -221,12 +223,12 @@ void main() {
     expect(find.text('Protein'), findsOneWidget);
     expect(find.text('Edit plan'), findsOneWidget);
     expect(find.textContaining(RegExp(r'planned meals')), findsOneWidget);
-    expect(find.text('Berry & yogurt oats'), findsOneWidget);
+    expect(find.text('Greek yogurt & berry parfait'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^Est\. \d+ kcal$')), findsWidgets);
     // Each meal has a check action instead of a "Log meal" button.
     expect(find.text('Log meal'), findsNothing);
     expect(
-      find.bySemanticsLabel('Mark Berry & yogurt oats as eaten'),
+      find.bySemanticsLabel('Mark Greek yogurt & berry parfait as eaten'),
       findsOneWidget,
     );
     expect(find.byIcon(Icons.check_rounded), findsWidgets);
@@ -328,13 +330,13 @@ void main() {
   ) async {
     await _openMealPlan(tester);
 
-    await _tapVisible(tester, find.text('Chicken & quinoa bowl'));
+    await _tapVisible(tester, find.text('Mediterranean lentil & rice bowl'));
     await _flushUi(tester);
 
     expect(
       find.text(
         'route:meal-details id=null mode=planned '
-        'extra=Chicken & quinoa bowl/false',
+        'extra=Mediterranean lentil & rice bowl/false',
       ),
       findsOneWidget,
     );
@@ -346,13 +348,13 @@ void main() {
     final blocs = await _openMealPlan(tester);
     await _tapVisible(
       tester,
-      find.bySemanticsLabel('Mark Berry & yogurt oats as eaten'),
+      find.bySemanticsLabel('Mark Greek yogurt & berry parfait as eaten'),
     );
     await _flushUi(tester);
     await _dismissToasts(tester);
     final entry = blocs.meals.state.meals.single;
 
-    await _tapVisible(tester, find.text('Berry & yogurt oats'));
+    await _tapVisible(tester, find.text('Greek yogurt & berry parfait'));
     await _flushUi(tester);
 
     expect(
@@ -369,12 +371,14 @@ void main() {
 
     await _tapVisible(
       tester,
-      find.bySemanticsLabel('Mark Berry & yogurt oats as eaten'),
+      find.bySemanticsLabel('Mark Greek yogurt & berry parfait as eaten'),
     );
     await _flushUi(tester);
     await _dismissToasts(tester);
 
-    final logged = find.bySemanticsLabel('Berry & yogurt oats logged as eaten');
+    final logged = find.bySemanticsLabel(
+      'Greek yogurt & berry parfait logged as eaten',
+    );
     expect(logged, findsOneWidget);
     expect(
       tester.getSemantics(logged),
@@ -390,11 +394,11 @@ void main() {
     expect(repository.saveAttempts, 1);
     expect(blocs.meals.state.meals, isEmpty);
     expect(
-      find.text('Removed "Berry & yogurt oats" from your diary.'),
+      find.text('Removed "Greek yogurt & berry parfait" from your diary.'),
       findsOneWidget,
     );
     expect(
-      find.bySemanticsLabel('Mark Berry & yogurt oats as eaten'),
+      find.bySemanticsLabel('Mark Greek yogurt & berry parfait as eaten'),
       findsOne,
     );
     expect(blocs.plan.state.activePlan!.meals.any((m) => m.isLogged), isFalse);
@@ -403,7 +407,7 @@ void main() {
     // And it can be logged again.
     await _tapVisible(
       tester,
-      find.bySemanticsLabel('Mark Berry & yogurt oats as eaten'),
+      find.bySemanticsLabel('Mark Greek yogurt & berry parfait as eaten'),
     );
     await _flushUi(tester);
     expect(repository.saveAttempts, 2);
@@ -419,13 +423,15 @@ void main() {
     final blocs = await _openMealPlan(tester, mealsRepository: repository);
     await _tapVisible(
       tester,
-      find.bySemanticsLabel('Mark Berry & yogurt oats as eaten'),
+      find.bySemanticsLabel('Mark Greek yogurt & berry parfait as eaten'),
     );
     await _flushUi(tester);
     await _dismissToasts(tester);
 
     final gate = repository.deleteGate = Completer<void>();
-    final logged = find.bySemanticsLabel('Berry & yogurt oats logged as eaten');
+    final logged = find.bySemanticsLabel(
+      'Greek yogurt & berry parfait logged as eaten',
+    );
     await _tapVisible(tester, logged);
     await tester.pump();
     expect(
@@ -448,7 +454,9 @@ void main() {
   ) async {
     final repository = _FlakyMealsRepository()..gate = Completer<void>();
     final blocs = await _openMealPlan(tester, mealsRepository: repository);
-    final log = find.bySemanticsLabel('Mark Berry & yogurt oats as eaten');
+    final log = find.bySemanticsLabel(
+      'Mark Greek yogurt & berry parfait as eaten',
+    );
 
     await _tapVisible(tester, log);
     await tester.pump();
@@ -465,7 +473,7 @@ void main() {
     expect(blocs.meals.state.meals, hasLength(1));
     expect(blocs.meals.state.meals.single.plannedMealId, isNotNull);
     expect(
-      find.text('Logged "Berry & yogurt oats" from your plan.'),
+      find.text('Logged "Greek yogurt & berry parfait" from your plan.'),
       findsOneWidget,
     );
     await _dismissToasts(tester);
@@ -476,12 +484,14 @@ void main() {
   ) async {
     final repository = _FlakyMealsRepository(failuresLeft: 1);
     final blocs = await _openMealPlan(tester, mealsRepository: repository);
-    final log = find.bySemanticsLabel('Mark Berry & yogurt oats as eaten');
+    final log = find.bySemanticsLabel(
+      'Mark Greek yogurt & berry parfait as eaten',
+    );
 
     await _tapVisible(tester, log);
     await _flushUi(tester);
     expect(
-      find.text('Couldn’t log "Berry & yogurt oats". Try again.'),
+      find.text('Couldn’t log "Greek yogurt & berry parfait". Try again.'),
       findsOne,
     );
     expect(find.textContaining('from your plan'), findsNothing);
@@ -493,7 +503,7 @@ void main() {
     expect(repository.saveAttempts, 2);
     expect(blocs.meals.state.meals, hasLength(1));
     expect(
-      find.text('Logged "Berry & yogurt oats" from your plan.'),
+      find.text('Logged "Greek yogurt & berry parfait" from your plan.'),
       findsOneWidget,
     );
     await _dismissToasts(tester);

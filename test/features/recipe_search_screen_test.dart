@@ -96,7 +96,9 @@ Future<_Harness> _open(
 
   MealPlanBloc? planBloc;
   if (withMealPlan) {
-    final planRepository = InMemoryMealPlanRepository();
+    final planRepository = InMemoryMealPlanRepository(
+      recommendationsRepository: InMemoryRecommendationsRepository(),
+    );
     planBloc = MealPlanBloc(
       getMealPlan: GetMealPlan(planRepository),
       generateAiMealPlan: GenerateAiMealPlan(planRepository),

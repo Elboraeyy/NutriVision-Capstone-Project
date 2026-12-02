@@ -5,9 +5,9 @@ import 'package:nutrivision_capstone_project/features/recommendations/data/repos
 import 'package:nutrivision_capstone_project/features/recommendations/domain/entities/recipe.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/domain/repositories/recommendations_repository.dart';
 
-/// Generated meal plans link a meal to a recipe only when the active recipe
-/// catalog (Supabase in the app) has it, so tapping a planned meal never
-/// opens a recipe that does not exist.
+/// Every meal in a plan is a recipe of the active catalog (Supabase in the
+/// app): nothing is invented, so tapping a planned meal always opens a recipe
+/// that exists. Without a catalog there is nothing to plan.
 void main() {
   const catalogRecipeId = 'catalog-lunch-bowl';
 
@@ -15,7 +15,7 @@ void main() {
     for (final meal in meals) meal.recipeId,
   };
 
-  group('a catalog without the sample recipes', () {
+  group('a catalog with a single lunch recipe', () {
     late InMemoryRecommendationsRepository catalog;
     late InMemoryMealPlanRepository plans;
 
@@ -33,14 +33,17 @@ void main() {
       catalog.dispose();
     });
 
-    test('today\'s plan links no recipe missing from the catalog', () async {
-      final today = await plans.getMealPlanForDate(DateTime.now());
+    test(
+      'the plan of a day holds only that recipe, no made-up meals',
+      () async {
+        final today = await plans.getMealPlanForDate(DateTime.now());
 
-      expect(today.meals, isNotEmpty);
-      expect(linksIn(today.meals), everyElement(isNull));
-    });
+        expect(today.meals, hasLength(1));
+        expect(linksIn(today.meals), {catalogRecipeId});
+      },
+    );
 
-    test('an AI draft links no recipe missing from the catalog', () async {
+    test('an AI draft holds only catalog recipes', () async {
       final draft = await plans.generateAiPlan(
         goal: 'Maintain',
         startDate: DateTime(2026, 12, 1),
@@ -49,24 +52,25 @@ void main() {
         mealPattern: '3 meals + 1 snack',
       );
 
-      final links = linksIn(draft.expand((day) => day.meals));
-      expect(links.whereType<String>(), everyElement(catalogRecipeId));
+      expect(linksIn(draft.expand((day) => day.meals)), {catalogRecipeId});
     });
 
-    test('alternatives link only catalog recipes', () async {
+    test('alternatives are catalog recipes, and none exists for a slot '
+        'without recipes', () async {
       final today = await plans.getMealPlanForDate(DateTime.now());
-      final links = <String?>{};
-      for (final meal in today.meals) {
-        for (var i = 0; i < 4; i++) {
-          links.add((await plans.cycleAlternativeMeal(meal.id)).recipeId);
-        }
-      }
+      final alternative = await plans.cycleAlternativeMeal(
+        today.meals.single.id,
+      );
 
-      expect(links.whereType<String>(), everyElement(catalogRecipeId));
+      expect(alternative.recipeId, catalogRecipeId);
+      expect(
+        () => plans.cycleAlternativeMeal('m1_cat_x@2026-12-01#0'),
+        throwsStateError,
+      );
     });
   });
 
-  test('template recipes that are in the catalog stay linked', () async {
+  test('the sample catalog fills every slot of the day', () async {
     final catalog = InMemoryRecommendationsRepository();
     final plans = InMemoryMealPlanRepository(
       recommendationsRepository: catalog,
@@ -76,50 +80,47 @@ void main() {
       catalog.dispose();
     });
 
-    final draft = await plans.generateAiPlan(
-      goal: 'Maintain',
-      startDate: DateTime(2026, 12, 1),
-      durationDays: 7,
-      availableFoods: const [],
-      mealPattern: '3 meals + 1 snack',
-    );
-
-    expect(
-      linksIn(draft.expand((day) => day.meals)),
-      contains('sample-chicken-quinoa-bowl'),
-    );
-  });
-
-  test('an unavailable catalog still gives a plan, without links', () async {
-    final plans = InMemoryMealPlanRepository(
-      recommendationsRepository: _UnavailableCatalog(),
-    );
-    addTearDown(plans.dispose);
-
-    final draft = await plans.generateAiPlan(
-      goal: 'Maintain',
-      startDate: DateTime(2026, 12, 1),
-      durationDays: 7,
-      availableFoods: const [],
-      mealPattern: '3 meals + 1 snack',
-    );
-
-    expect(draft, hasLength(7));
-    expect(linksIn(draft.expand((day) => day.meals)), everyElement(isNull));
-  });
-
-  test('an unavailable catalog still gives alternatives', () async {
-    final plans = InMemoryMealPlanRepository(
-      recommendationsRepository: _UnavailableCatalog(),
-    );
-    addTearDown(plans.dispose);
     final today = await plans.getMealPlanForDate(DateTime.now());
 
-    for (final meal in today.meals) {
-      final alternative = await plans.cycleAlternativeMeal(meal.id);
-      expect(alternative.id, meal.id);
-      expect(alternative.recipeId, isNull);
-    }
+    expect(today.meals.map((m) => m.type), [
+      'Breakfast',
+      'Lunch',
+      'Dinner',
+      'Snack',
+    ]);
+    expect(
+      linksIn(today.meals).every((id) => id!.startsWith('sample-')),
+      isTrue,
+    );
+  });
+
+  test('an unavailable catalog gives an empty day and no draft', () async {
+    final plans = InMemoryMealPlanRepository(
+      recommendationsRepository: _UnavailableCatalog(),
+    );
+    addTearDown(plans.dispose);
+
+    final today = await plans.getMealPlanForDate(DateTime.now());
+    expect(today.meals, isEmpty);
+    expect(
+      () => plans.generateAiPlan(
+        goal: 'Maintain',
+        startDate: DateTime(2026, 12, 1),
+        durationDays: 3,
+        availableFoods: const [],
+        mealPattern: '3 meals + 1 snack',
+      ),
+      throwsStateError,
+    );
+  });
+
+  test('without any catalog the day is empty too', () async {
+    final plans = InMemoryMealPlanRepository();
+    addTearDown(plans.dispose);
+
+    final today = await plans.getMealPlanForDate(DateTime.now());
+
+    expect(today.meals, isEmpty);
   });
 }
 

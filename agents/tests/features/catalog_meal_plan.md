@@ -12,8 +12,9 @@ slot takes the recipe closest to its share of the calorie target (breakfast
 25%, lunch 35%, dinner 30%, snack 10%, renormalized for the pattern) with a
 protein shortfall penalty and a small boost for foods the user listed; no
 recipe repeats in the plan while the catalog has another for that slot; a slot
-the catalog cannot fill keeps its built-in meal. Draft labels are honest:
-"Catalog N-day draft" or "Built-in N-day draft" (no catalog or none reachable).
+the catalog cannot fill is left out. There are no built-in meals: every planned
+meal (default day, draft, or alternative) is a catalog recipe, and a draft is
+labelled "Catalog N-day draft".
 
 ## Verification cases
 
@@ -24,7 +25,8 @@ the catalog cannot fill keeps its built-in meal. Draft labels are honest:
 4. Every planned meal has a recipe id from the catalog (so its link opens).
 5. A multi-day draft repeats no recipe while the catalog allows.
 6. A recipe with the user's allergen is never planned.
-7. Without a catalog the draft is labelled "Built-in".
+7. Without a catalog the day is empty, the draft fails, and no alternative is
+   offered (nothing is made up).
 
 Executable tests: `test/features/catalog_meal_plan_test.dart` (cases 4, 5, and
-7 fail on the old generator) and the updated `meal_plan_test.dart`.
+7) and `meal_plan_catalog_links_test.dart` and the updated `meal_plan_test.dart`.

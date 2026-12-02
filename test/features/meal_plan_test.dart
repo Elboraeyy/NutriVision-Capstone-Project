@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nutrivision_capstone_project/core/storage/local_key_value_store.dart';
 import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/data/repositories/in_memory_meal_plan_repository.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/data/repositories/in_memory_recommendations_repository.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/usecases/add_meal_to_plan.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/usecases/approve_meal_plan.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/usecases/cycle_alternative_meal.dart';
@@ -27,6 +28,7 @@ void main() {
       store = SharedPreferencesKeyValueStore();
       onboarding = InMemoryOnboardingRepository(store: store);
       repository = InMemoryMealPlanRepository(
+        recommendationsRepository: InMemoryRecommendationsRepository(),
         store: store,
         onboardingRepository: onboarding,
       );
@@ -47,7 +49,7 @@ void main() {
         plan.nutrition.targetCalories,
         onboarding.effectiveTargets.calories,
       );
-      expect(plan.meals.first.title, 'Berry & yogurt oats');
+      expect(plan.meals.first.title, 'Greek yogurt & berry parfait');
     });
 
     test(
@@ -76,7 +78,7 @@ void main() {
           expect(draft.date, DateTime(2026, 3, 28 + i));
           expect(draft.meals.length, 4);
           expect(draft.nutrition.calories, greaterThan(0));
-          expect(draft.statusNote, contains('Built-in 3-day draft'));
+          expect(draft.statusNote, contains('Catalog 3-day draft'));
           for (final meal in draft.meals) {
             expect(meal.allergens.toLowerCase(), isNot(contains('dairy')));
             expect(meal.allergens.toLowerCase(), isNot(contains('fish')));
@@ -114,6 +116,7 @@ void main() {
       await repository.approvePlan(days);
 
       final reloaded = InMemoryMealPlanRepository(
+        recommendationsRepository: InMemoryRecommendationsRepository(),
         store: store,
         onboardingRepository: onboarding,
       );
@@ -173,6 +176,7 @@ void main() {
       await repository.approvePlan([plan]);
 
       final reinitialized = InMemoryMealPlanRepository(
+        recommendationsRepository: InMemoryRecommendationsRepository(),
         store: store,
         onboardingRepository: onboarding,
       );
@@ -188,7 +192,9 @@ void main() {
     late MealPlanBloc bloc;
 
     setUp(() {
-      repository = InMemoryMealPlanRepository();
+      repository = InMemoryMealPlanRepository(
+        recommendationsRepository: InMemoryRecommendationsRepository(),
+      );
       bloc = MealPlanBloc(
         getMealPlan: GetMealPlan(repository),
         generateAiMealPlan: GenerateAiMealPlan(repository),
@@ -335,7 +341,9 @@ void main() {
     late MealPlanBloc bloc;
 
     setUp(() async {
-      repository = InMemoryMealPlanRepository();
+      repository = InMemoryMealPlanRepository(
+        recommendationsRepository: InMemoryRecommendationsRepository(),
+      );
       bloc = MealPlanBloc(
         getMealPlan: GetMealPlan(repository),
         generateAiMealPlan: GenerateAiMealPlan(repository),
@@ -367,8 +375,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Planned nutrition'), findsOneWidget);
-      expect(find.text('Berry & yogurt oats'), findsOneWidget);
-      expect(find.text('Chicken & quinoa bowl'), findsOneWidget);
+      expect(find.text('Greek yogurt & berry parfait'), findsOneWidget);
+      expect(find.text('Mediterranean lentil & rice bowl'), findsOneWidget);
       expect(find.text('Generate plan'), findsOneWidget);
       expect(find.text('Edit plan'), findsOneWidget);
     });
