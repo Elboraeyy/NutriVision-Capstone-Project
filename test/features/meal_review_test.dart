@@ -131,7 +131,7 @@ Future<MealsBloc> _pumpReview(
       GoRoute(
         path: '/home',
         name: 'home',
-        builder: (_, _) => const SizedBox.shrink(),
+        builder: (_, _) => const Text('home-screen'),
       ),
       GoRoute(
         path: '/meals/diary',
@@ -355,6 +355,10 @@ void main() {
     expect(bloc.state.meals, hasLength(1));
     expect(bloc.state.meals.single.id, 'logged-meal');
     expect(find.text('Meal updated in your diary.'), findsOneWidget);
+    // Update meal goes to Home (the owner's request), not one step back.
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('home-screen'), findsOneWidget);
+    expect(find.byType(MealScreen), findsNothing);
     await _dismissToasts(tester);
   });
 
