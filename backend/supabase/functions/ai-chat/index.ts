@@ -17,7 +17,7 @@ const FIREBASE_JWKS = createRemoteJWKSet(
     "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
   ),
 );
-const GEMINI_TIMEOUT_MS = 10_000;
+const GEMINI_TIMEOUT_MS = 20_000;
 
 function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), {
@@ -66,20 +66,48 @@ Deno.serve(async (req: Request): Promise<Response> => {
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify(buildGeminiBody(request)),
+        body: JSON.stringify(buildGeminiBody(request, model)),
         signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       },
     );
-  } catch {
+  } catch (error) {
+    // Only the error type is logged (for example TimeoutError), never the
+    // prompt or the key.
+    console.error("gemini_request_failed", error instanceof Error ? error.name : "unknown");
     return json(504, { error: "upstream_timeout" });
   }
-  if (response.status === 429) return json(429, { error: "quota" });
-  if (!response.ok) return json(502, { error: "upstream_error" });
+  if (response.status === 429) {
+    console.error("gemini_quota");
+    return json(429, { error: "quota" });
+  }
+  if (!response.ok) {
+    // Gemini's error status and short message (for example an unknown model
+    // or an invalid key) help the owner fix the configuration. They do not
+    // contain the user's prompt or the key.
+    const detail = await response.json().catch(() => null) as
+      | { error?: { status?: unknown; message?: unknown } }
+      | null;
+    console.error(
+      "gemini_error",
+      response.status,
+      String(detail?.error?.status ?? ""),
+      String(detail?.error?.message ?? "").slice(0, 200),
+    );
+    return json(502, { error: "upstream_error" });
+  }
 
-  const reply = parseGeminiReply(
-    await response.json().catch(() => null),
-    new Set(request.candidates.map((c) => c.id)),
-  );
-  if (reply === null) return json(502, { error: "bad_reply" });
+  const data = await response.json().catch(() => null);
+  const reply = parseGeminiReply(data, new Set(request.candidates.map((c) => c.id)));
+  if (reply === null) {
+    const root = data as
+      | { candidates?: { finishReason?: unknown }[]; promptFeedback?: { blockReason?: unknown } }
+      | null;
+    console.error(
+      "gemini_bad_reply",
+      String(root?.candidates?.[0]?.finishReason ?? "no_candidate"),
+      String(root?.promptFeedback?.blockReason ?? ""),
+    );
+    return json(502, { error: "bad_reply" });
+  }
   return json(200, { reply: reply.reply, recipeId: reply.recipeId });
 });

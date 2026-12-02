@@ -90,3 +90,15 @@ Deno.test("rejects malformed, empty, or oversized replies", () => {
   const long = { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "a".repeat(5000) }) }] } }] };
   assertEquals(parseGeminiReply(long, new Set()), null);
 });
+
+Deno.test("thinking is turned off only for Gemini 2.5 Flash models", () => {
+  const parsed = parseRequest({ message: "Hi" });
+  if (typeof parsed === "string") throw new Error(parsed);
+  const config = (model?: string) =>
+    (buildGeminiBody(parsed, model).generationConfig as Record<string, unknown>).thinkingConfig;
+  assertEquals(config("gemini-2.5-flash"), { thinkingBudget: 0 });
+  assertEquals(config("gemini-2.5-flash-lite"), { thinkingBudget: 0 });
+  assertEquals(config("gemini-2.5-pro"), undefined);
+  assertEquals(config("gemini-3.8-flash"), undefined);
+  assertEquals(config(undefined), undefined);
+});

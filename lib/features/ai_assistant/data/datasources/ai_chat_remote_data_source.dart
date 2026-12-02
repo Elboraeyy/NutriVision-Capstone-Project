@@ -31,7 +31,7 @@ class SupabaseAiChatRemoteDataSource implements AiChatRemoteDataSource {
   SupabaseAiChatRemoteDataSource(
     this._functions,
     this._idToken, {
-    this.timeout = const Duration(seconds: 12),
+    this.timeout = const Duration(seconds: 22),
   });
 
   static const functionName = 'ai-chat';
