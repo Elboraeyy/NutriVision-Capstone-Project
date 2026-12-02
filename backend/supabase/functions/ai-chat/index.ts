@@ -139,7 +139,7 @@ async function handleScan(raw: unknown, apiKey: string, model: string): Promise<
   const request = parseScanRequest(raw);
   if (typeof request === "string") return json(400, { error: request });
 
-  const result = await callGemini(apiKey, model, buildScanBody(request), SCAN_TIMEOUT_MS);
+  const result = await callGemini(apiKey, model, buildScanBody(request, model), SCAN_TIMEOUT_MS);
   if ("failure" in result) return result.failure;
 
   const scan = parseScanReply(result.data);
