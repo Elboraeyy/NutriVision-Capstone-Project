@@ -9,6 +9,7 @@ import '../../../recommendations/domain/entities/recipe.dart';
 import '../../../recommendations/domain/repositories/recommendations_repository.dart';
 import '../../../water_tracker/domain/repositories/water_repository.dart';
 import '../../domain/entities/home_dashboard.dart';
+import '../services/home_suggestion_ranker.dart';
 import '../../domain/repositories/home_repository.dart';
 
 /// Aggregates real user nutrition targets, logged meals, hydration, and
@@ -130,8 +131,16 @@ class InMemoryHomeRepository implements HomeRepository {
             imageUrl: latestMeal.imageUrl,
           );
 
+    // Recipes logged in the last three days are not suggested again.
+    final recentRecipeIds = {
+      for (final meal in allMeals)
+        if (meal.recipeId != null &&
+            now.difference(meal.effectiveLoggedAt).inDays < 3)
+          meal.recipeId!,
+    };
     final suggestion = await _buildSuggestion(
       hour: now.hour,
+      recentRecipeIds: recentRecipeIds,
       remainingCalories: remainingCalories,
       remainingProtein: goalProtein > consumedProtein
           ? goalProtein - consumedProtein
@@ -165,6 +174,7 @@ class InMemoryHomeRepository implements HomeRepository {
 
   Future<MealSuggestion?> _buildSuggestion({
     required int hour,
+    Set<String> recentRecipeIds = const {},
     required int remainingCalories,
     required int remainingProtein,
   }) async {
@@ -188,22 +198,19 @@ class InMemoryHomeRepository implements HomeRepository {
       _ => 'Smart snack',
     };
 
-    // Prefer recipes matching current time of day & fitting remaining budget.
-    final scored = List<Recipe>.of(recipes)
-      ..sort((a, b) {
-        final aSlotScore = a.mealTypes.contains(mealSlot) ? 20 : 0;
-        final bSlotScore = b.mealTypes.contains(mealSlot) ? 20 : 0;
-        final aFitsCal =
-            remainingCalories > 0 && a.calories <= remainingCalories ? 15 : 0;
-        final bFitsCal =
-            remainingCalories > 0 && b.calories <= remainingCalories ? 15 : 0;
-        final aProteinScore = a.proteinGrams;
-        final bProteinScore = b.proteinGrams;
-        return (bSlotScore + bFitsCal + bProteinScore) -
-            (aSlotScore + aFitsCal + aProteinScore);
-      });
-
-    final chosen = scored[_suggestionSwaps % scored.length];
+    // Right for the hour, within the calories left, useful for the missing
+    // protein, and not recently eaten (see HomeSuggestionRanker).
+    final ranked = HomeSuggestionRanker.rank(
+      recipes,
+      slot: mealSlot,
+      remainingCalories: remainingCalories,
+      remainingProtein: remainingProtein,
+      recentRecipeIds: recentRecipeIds,
+    );
+    final pool = ranked.length < HomeSuggestionRanker.swapPool
+        ? ranked.length
+        : HomeSuggestionRanker.swapPool;
+    final chosen = ranked[_suggestionSwaps % pool];
     final String description;
     if (remainingProtein > 0 && remainingCalories > 0) {
       final fits = chosen.calories <= remainingCalories;
