@@ -141,7 +141,7 @@ void main() {
 
     tearDown(() => ai.dispose());
 
-    test('a generated recipe named in the reply becomes part of it', () async {
+    test('a generated recipe becomes part of the reply', () async {
       remote.next = AiRemoteReply(
         text: 'Try Lemon Herb Chicken and Rice tonight.',
         generatedRecipes: [recipe()],
@@ -156,15 +156,15 @@ void main() {
       expect(saved.generatedRecipes.single.steps, hasLength(2));
     });
 
-    test('a generated recipe not named in the reply is dropped', () async {
+    test('a title in another language than the reply is still shown', () async {
       remote.next = AiRemoteReply(
-        text: 'Something light would be nice.',
-        generatedRecipes: [recipe()],
+        text: 'Here is the koshari recipe.',
+        generatedRecipes: [recipe(title: 'Koshari')],
       );
 
-      final reply = await ai.sendMessage('Dinner idea?');
+      final reply = await ai.sendMessage('I want a koshari recipe');
 
-      expect(reply.generatedRecipes, isEmpty);
+      expect(reply.generatedRecipes.map((r) => r.title), ['Koshari']);
     });
 
     test(
