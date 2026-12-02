@@ -1,3 +1,5 @@
+import 'ai_generated_recipe.dart';
+
 enum AiChatSender { user, assistant }
 
 /// Where an assistant reply came from.
@@ -19,6 +21,7 @@ class AiChatMessage {
     required this.timestamp,
     this.suggestedRecipeIds = const [],
     this.source = AiReplySource.local,
+    this.generatedRecipes = const [],
   });
 
   final String id;
@@ -31,6 +34,9 @@ class AiChatMessage {
 
   /// Where an assistant reply came from (user messages keep the default).
   final AiReplySource source;
+
+  /// Recipes the AI wrote itself for this reply (never from the catalog).
+  final List<AiGeneratedRecipe> generatedRecipes;
 
   /// The first recommended recipe, if any.
   String? get suggestedRecipeId =>
@@ -46,6 +52,7 @@ class AiChatMessage {
     'timestamp': timestamp.toIso8601String(),
     'suggestedRecipeIds': suggestedRecipeIds,
     'source': source.name,
+    'generatedRecipes': [for (final r in generatedRecipes) r.toJson()],
   };
 
   factory AiChatMessage.fromJson(Map<String, dynamic> json) {
@@ -67,6 +74,12 @@ class AiChatMessage {
           : [if (legacy is String && legacy.isNotEmpty) legacy],
       // Messages saved before the source was recorded are treated as local.
       source: json['source'] == 'ai' ? AiReplySource.ai : AiReplySource.local,
+      generatedRecipes: json['generatedRecipes'] is List
+          ? [
+              for (final item in json['generatedRecipes'] as List)
+                ?AiGeneratedRecipe.tryParse(item),
+            ]
+          : const [],
     );
   }
 }

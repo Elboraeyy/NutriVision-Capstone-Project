@@ -1,3 +1,5 @@
+import '../../domain/entities/ai_generated_recipe.dart';
+
 /// What the app sends to the AI proxy (the `ai-chat` Edge Function).
 ///
 /// It holds only what the user allowed: the question, the last messages,
@@ -114,9 +116,16 @@ class AiCandidateRecipe {
 
 /// A reply from the AI proxy.
 class AiRemoteReply {
-  const AiRemoteReply({required this.text, this.recipeIds = const []});
+  const AiRemoteReply({
+    required this.text,
+    this.recipeIds = const [],
+    this.generatedRecipes = const [],
+  });
 
   final String text;
+
+  /// Recipes the AI wrote itself (complete, estimated values), at most two.
+  final List<AiGeneratedRecipe> generatedRecipes;
 
   /// The candidate recipes the reply recommends, in order.
   final List<String> recipeIds;

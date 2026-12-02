@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../domain/entities/ai_generated_recipe.dart';
 import '../models/ai_chat_request.dart';
 
 /// The AI proxy could not answer (signed out, offline, timeout, quota, or a
@@ -70,7 +71,14 @@ class SupabaseAiChatRemoteDataSource implements AiChatRemoteDataSource {
     if (reply is! String) throw const AiChatUnavailableException('bad_reply');
     final ids = data['recipeIds'];
     final legacy = data['recipeId'];
+    final generated = data['generatedRecipes'];
     return AiRemoteReply(
+      generatedRecipes: generated is List
+          ? [
+              for (final item in generated.take(2))
+                ?AiGeneratedRecipe.tryParse(item),
+            ]
+          : const [],
       text: reply,
       recipeIds: ids is List
           ? [

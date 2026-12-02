@@ -6,6 +6,7 @@ import {
   MAX_CANDIDATES,
   MAX_HISTORY_MESSAGES,
   parseGeminiReply,
+  parseGeneratedRecipes,
   parseRequest,
   parseScanReply,
   parseScanRequest,
@@ -80,6 +81,7 @@ Deno.test("accepts a valid reply and the candidate recipes it names", () => {
   assertEquals(parseGeminiReply(data, new Set(["r1", "r2", "r3"])), {
     reply: "Try the bowl or the soup.",
     recipeIds: ["r1", "r2"],
+    generatedRecipes: [],
   });
 });
 
@@ -96,6 +98,7 @@ Deno.test("drops ids that are not candidates, repeats, and more than three", () 
   assertEquals(parseGeminiReply(data, new Set(["r1", "r2", "r3", "r4"])), {
     reply: "Ideas.",
     recipeIds: ["r1", "r2", "r3"],
+    generatedRecipes: [],
   });
 });
 
@@ -103,7 +106,11 @@ Deno.test("an old single recipeId is still understood", () => {
   const data = {
     candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Try this.", recipeId: "r1" }) }] } }],
   };
-  assertEquals(parseGeminiReply(data, new Set(["r1"])), { reply: "Try this.", recipeIds: ["r1"] });
+  assertEquals(parseGeminiReply(data, new Set(["r1"])), {
+    reply: "Try this.",
+    recipeIds: ["r1"],
+    generatedRecipes: [],
+  });
 });
 
 Deno.test("the chat request keeps the local time, meal slot, and richer candidates", () => {
@@ -211,4 +218,57 @@ Deno.test("links and control characters are removed from names", () => {
   if (result === null || result === "not_food") throw new Error("expected a meal");
   assertEquals(result.name.includes("http"), false);
   assertEquals(result.items[0].name, "Lettuce");
+});
+
+const goodRecipe = {
+  title: "Lemon Herb Chicken & Rice",
+  description: "Simple and filling.",
+  servings: 2,
+  calories: 520,
+  proteinG: 40,
+  carbsG: 55,
+  fatG: 14,
+  mealTypes: ["Dinner", "Brunch"],
+  ingredients: [
+    { name: "chicken breast", quantity: "300 g" },
+    { name: "rice", quantity: "1 cup" },
+  ],
+  steps: ["Cook the rice.", "Pan-fry the chicken and serve."],
+};
+
+Deno.test("a complete recipe named in the reply is kept; unknown meal types are dropped", () => {
+  const out = parseGeneratedRecipes([goodRecipe], "Try lemon herb chicken and rice tonight.");
+  assertEquals(out.length, 1);
+  assertEquals(out[0].mealTypes, ["Dinner"]);
+});
+
+Deno.test("a generated recipe is dropped when its title is not in the reply", () => {
+  assertEquals(parseGeneratedRecipes([goodRecipe], "Try something light."), []);
+});
+
+Deno.test("a generated recipe without steps, quantities, or with wrong calories is dropped", () => {
+  const reply = "Lemon Herb Chicken & Rice";
+  assertEquals(parseGeneratedRecipes([{ ...goodRecipe, steps: ["One."] }], reply), []);
+  assertEquals(
+    parseGeneratedRecipes([{ ...goodRecipe, ingredients: [{ name: "rice", quantity: "" }, { name: "egg", quantity: "" }] }], reply),
+    [],
+  );
+  assertEquals(parseGeneratedRecipes([{ ...goodRecipe, calories: 1500 }], reply), []);
+  assertEquals(parseGeneratedRecipes([{ ...goodRecipe, calories: -5 }], reply), []);
+});
+
+Deno.test("at most two generated recipes, each title once", () => {
+  const a = { ...goodRecipe, title: "Recipe A" };
+  const b = { ...goodRecipe, title: "Recipe B" };
+  const c = { ...goodRecipe, title: "Recipe C" };
+  const out = parseGeneratedRecipes([a, a, b, c], "Recipe A, Recipe B and Recipe C");
+  assertEquals(out.map((r) => r.title), ["Recipe A", "Recipe B"]);
+});
+
+Deno.test("the prompt allows own recipes only as a fallback and asks for the schema", () => {
+  const parsed = parseRequest({ message: "Invent a dessert" });
+  if (typeof parsed === "string") throw new Error(parsed);
+  const body = JSON.stringify(buildGeminiBody(parsed));
+  assertEquals(body.includes("generatedRecipes"), true);
+  assertEquals(body.includes("Prefer the candidate list"), true);
 });
