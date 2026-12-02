@@ -5,6 +5,7 @@ import {
   buildScanBody,
   MAX_CANDIDATES,
   MAX_HISTORY_MESSAGES,
+  MAX_SCAN_ITEMS,
   parseGeminiReply,
   parseGeneratedRecipes,
   parseRequest,
@@ -152,15 +153,16 @@ Deno.test("rejects malformed, empty, or oversized replies", () => {
   assertEquals(parseGeminiReply(long, new Set()), null);
 });
 
-Deno.test("thinking is turned off only for Gemini 2.5 Flash models", () => {
+Deno.test("thinking is off for Gemini 2.5 Flash and low for Gemini 3 models", () => {
   const parsed = parseRequest({ message: "Hi" });
   if (typeof parsed === "string") throw new Error(parsed);
   const config = (model?: string) =>
     (buildGeminiBody(parsed, model).generationConfig as Record<string, unknown>).thinkingConfig;
   assertEquals(config("gemini-2.5-flash"), { thinkingBudget: 0 });
   assertEquals(config("gemini-2.5-flash-lite"), { thinkingBudget: 0 });
+  assertEquals(config("gemini-3.1-flash-lite"), { thinkingLevel: "low" });
+  assertEquals(config("gemini-3.8-flash"), { thinkingLevel: "low" });
   assertEquals(config("gemini-2.5-pro"), undefined);
-  assertEquals(config("gemini-3.8-flash"), undefined);
   assertEquals(config(undefined), undefined);
 });
 
@@ -182,6 +184,19 @@ Deno.test("the scan request puts the photo and the prompt in one message", () =>
   const parts = (body.contents as { parts: Record<string, unknown>[] }[])[0].parts;
   assertEquals(Object.keys(parts[0]), ["inlineData"]);
   assertEquals(typeof parts[1].text, "string");
+});
+
+// A scan once ended with finishReason MAX_TOKENS: thinking and an unbounded
+// item list used up the output limit before the JSON was complete.
+Deno.test("the scan request limits thinking and the number of items", () => {
+  const image = { mimeType: "image/jpeg", data: tinyJpeg };
+  const generation = (model?: string) =>
+    buildScanBody(image, model).generationConfig as Record<string, unknown>;
+  assertEquals(generation("gemini-3.1-flash-lite").thinkingConfig, { thinkingLevel: "low" });
+  assertEquals(generation("gemini-2.5-flash").thinkingConfig, { thinkingBudget: 0 });
+  assertEquals(generation("gemini-2.5-pro").thinkingConfig, undefined);
+  const schema = generation().responseSchema as { properties: { items: { maxItems?: number } } };
+  assertEquals(schema.properties.items.maxItems, MAX_SCAN_ITEMS);
 });
 
 function scanReply(payload: unknown) {

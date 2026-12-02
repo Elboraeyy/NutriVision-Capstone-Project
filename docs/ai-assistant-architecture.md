@@ -151,8 +151,12 @@ List the models a key can use with
 (`gemini-2.5-flash` answered 404 "no longer available to new users"), and
 thinking models can take over 20 s and end with `MAX_TOKENS`. Tested on the
 owner's account: `gemini-3.1-flash-lite` answers in a few seconds;
-`gemini-3.8-flash` was too slow. Thinking is switched off in the request only
-for `gemini-2.5-flash*` models. To change the key, run `supabase secrets set
+`gemini-3.8-flash` was too slow. Thinking counts toward the output limit, so
+both the chat and the scan request keep it as small as the model allows:
+off (`thinkingBudget: 0`) for `gemini-2.5-flash*` models and
+`thinkingLevel: "low"` for `gemini-3*` models; other models get no thinking
+setting. The scan schema also caps the item list at `MAX_SCAN_ITEMS`; a scan
+once ended with `gemini_bad_reply MAX_TOKENS` before these limits. To change the key, run `supabase secrets set
 GEMINI_API_KEY=<new key>` again (no deploy needed); free-tier quota is per
 Google Cloud project, so a key from the same project does not add quota.
 The function replies `not_configured` until all three are set. The same
