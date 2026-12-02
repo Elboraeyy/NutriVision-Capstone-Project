@@ -112,8 +112,16 @@ reduced to at most 1280 px, JPEG quality 80, and kept in memory only)
   links, and answers `not_food` (HTTP 422) for a photo without food, or
   `no_items` (HTTP 422) when Gemini calls the photo food but names no usable
   item; the app shows "We couldn't read that photo" for `no_items`, not an
-  outage. The log line `scan_no_items` gives the item count and each dropped
-  item's first bad field (`drop=grams`, field names only). The app
+  outage. The log line `scan_no_items` gives the item count, where the reply
+  put its foods (`items:array|string|object|missing`, the schema fields
+  present as `keys=isFood+name`, and only a count of other keys as
+  `extra=1`, since an invented key can be a food name), and each dropped
+  item's first bad field (`drop=grams`, field names only). Real koshari
+  photos logged `items:missing keys=isFood+name+confidence+note`: Gemini
+  never wrote the optional list, then named `items` like the schema keyword.
+  The list Gemini fills is now `foods` and is required (empty only for a
+  photo without food); the proxy still answers the app with `items` and also
+  reads an `items` list. The app
   checks every value again, recomputes calories that differ from the macros
   by more than a third (4/4/9 kcal per gram), and limits the photo to
   2.8 MB. Allergens are detected from the food names with the shared
@@ -169,8 +177,8 @@ are short codes and never reply text (`no_text`, `json`, `no_reply`,
 `reply_too_long`, `no_is_food`, `no_items`) and the numbers are Gemini's
 thinking and answer token counts and the answer's length: a large `thoughts`
 means thinking used up the limit. Even with low thinking a scan still ended
-with `MAX_TOKENS json`, so the scan schema now writes `isFood` and `items`
-before the free text, and a scan reply cut off at the limit keeps every
+with `MAX_TOKENS json`, so the scan schema now writes `isFood` and the food
+list before the free text, and a scan reply cut off at the limit keeps every
 value written completely before the cut (logged as `gemini_reply_salvaged`);
 a food cut in the middle is dropped, never guessed. A later non-food photo
 logged `thoughts=126 output=8050 chars=36607`: the model repeated text in one
