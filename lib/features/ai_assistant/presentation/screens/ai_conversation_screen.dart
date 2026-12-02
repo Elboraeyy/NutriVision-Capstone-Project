@@ -30,7 +30,10 @@ import '../widgets/ai_generated_recipe_mapper.dart';
 /// Replies come from the configured [AiAssistantBloc] repository, which is
 /// currently local and rule-based; this screen only renders and dispatches.
 class AiConversationScreen extends StatefulWidget {
-  const AiConversationScreen({super.key});
+  const AiConversationScreen({super.key, this.initialPrompt});
+
+  /// A question put in the message box (not sent), for example from a tip.
+  final String? initialPrompt;
 
   /// Header height below the status bar at the 390 reference width (the 171
   /// Figma assistant header).
@@ -58,6 +61,8 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
   @override
   void initState() {
     super.initState();
+    final prompt = widget.initialPrompt?.trim();
+    if (prompt != null && prompt.isNotEmpty) _inputController.text = prompt;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _bloc.add(const AiAssistantStarted());
     });

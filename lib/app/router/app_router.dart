@@ -257,7 +257,9 @@ abstract final class AppRouter {
         name: 'ai-chat',
         pageBuilder: (context, state) => _smoothPage(
           key: state.pageKey,
-          child: const AiConversationScreen(),
+          child: AiConversationScreen(
+            initialPrompt: state.uri.queryParameters['q'],
+          ),
         ),
       ),
       GoRoute(

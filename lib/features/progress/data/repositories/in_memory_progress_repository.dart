@@ -7,14 +7,19 @@ import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../meals/domain/entities/logged_meal.dart';
 import '../../../meals/domain/repositories/meals_repository.dart';
 import '../../../onboarding/domain/entities/nutrition_targets.dart';
+import '../../../recommendations/domain/entities/recipe.dart';
 import '../../../onboarding/domain/entities/onboarding_profile.dart';
 import '../../../onboarding/domain/repositories/onboarding_repository.dart';
 import '../../../onboarding/domain/services/nutrition_target_calculator.dart';
+import '../../../recommendations/domain/repositories/recommendations_repository.dart';
+import '../../../water_tracker/domain/repositories/water_repository.dart';
 import '../../domain/entities/insight_summary.dart';
 import '../../domain/entities/nutrient_comparison.dart';
+import '../../domain/entities/nutrition_tip.dart';
 import '../../domain/entities/progress_snapshot.dart';
 import '../../domain/entities/weekly_nutrient_day.dart';
 import '../../domain/repositories/progress_repository.dart';
+import '../services/nutrition_tip_engine.dart';
 
 class _DailyTotals {
   const _DailyTotals({
@@ -39,9 +44,13 @@ class InMemoryProgressRepository implements ProgressRepository {
     MealsRepository? mealsRepository,
     OnboardingRepository? onboardingRepository,
     AuthRepository? authRepository,
+    WaterRepository? waterRepository,
+    RecommendationsRepository? recommendationsRepository,
   }) : _mealsRepository = mealsRepository,
        _onboardingRepository = onboardingRepository,
-       _authRepository = authRepository {
+       _authRepository = authRepository,
+       _waterRepository = waterRepository,
+       _recommendationsRepository = recommendationsRepository {
     _mealsSub = _mealsRepository?.changes.listen((_) => _notifyChanges());
     _profileSub = _onboardingRepository?.profileChanges.listen(
       (_) => _notifyChanges(),
@@ -52,6 +61,8 @@ class InMemoryProgressRepository implements ProgressRepository {
   final MealsRepository? _mealsRepository;
   final OnboardingRepository? _onboardingRepository;
   final AuthRepository? _authRepository;
+  final WaterRepository? _waterRepository;
+  final RecommendationsRepository? _recommendationsRepository;
   final StreamController<void> _changesController =
       StreamController<void>.broadcast();
 
@@ -87,6 +98,35 @@ class InMemoryProgressRepository implements ProgressRepository {
     final weekStart = today.subtract(const Duration(days: 6));
     final weekRangeLabel = _formatDateSpan(weekStart, today);
 
+    final tips = await _buildTips(
+      now: now,
+      today: today,
+      targets: targets,
+      profile: profile,
+      meals: allMeals,
+      dailyMap: dailyMap,
+    );
+    final snapshot = _snapshotFor(
+      range,
+      today: today,
+      targets: targets,
+      profile: profile,
+      dailyMap: dailyMap,
+      weeklyDays: weeklyDays,
+      weekRangeLabel: weekRangeLabel,
+    );
+    return snapshot.withTips(tips);
+  }
+
+  ProgressSnapshot _snapshotFor(
+    ProgressRange range, {
+    required DateTime today,
+    required NutritionTargets targets,
+    required OnboardingProfile profile,
+    required Map<String, _DailyTotals> dailyMap,
+    required List<WeeklyNutrientDay> weeklyDays,
+    required String weekRangeLabel,
+  }) {
     switch (range) {
       case ProgressRange.today:
         return _buildTodaySnapshot(
@@ -120,6 +160,79 @@ class InMemoryProgressRepository implements ProgressRepository {
           weekRangeLabel: weekRangeLabel,
         );
     }
+  }
+
+  /// Tips from the user's own logs, water, and the recipes of the catalog
+  /// that are safe for their allergies and diet.
+  Future<List<NutritionTip>> _buildTips({
+    required DateTime now,
+    required DateTime today,
+    required NutritionTargets targets,
+    required OnboardingProfile profile,
+    required List<LoggedMeal> meals,
+    required Map<String, _DailyTotals> dailyMap,
+  }) async {
+    TipDay? dayFor(DateTime d) {
+      final key = _dateKey(d);
+      final totals = dailyMap[key];
+      if (totals == null || totals.mealsCount == 0) return null;
+      return TipDay(
+        calories: totals.calories,
+        protein: totals.protein,
+        carbs: totals.carbs,
+        fat: totals.fat,
+        hasBreakfast: meals.any(
+          (m) => m.dateKey == key && m.category.toLowerCase() == 'breakfast',
+        ),
+      );
+    }
+
+    final completed = <TipDay>[];
+    for (var i = 1; i <= 7; i++) {
+      final day = dayFor(today.subtract(Duration(days: i)));
+      if (day != null) completed.add(day);
+    }
+    final todayDay = dayFor(today);
+
+    var waterMl = 0;
+    var waterGoalMl = 0;
+    try {
+      final water = await _waterRepository?.getTodayWater();
+      waterMl = water?.consumedMl ?? 0;
+      waterGoalMl = water?.goalMl ?? 0;
+    } on Object {
+      // No water data: no water tip.
+    }
+
+    var recipes = const <Recipe>[];
+    try {
+      final all =
+          await _recommendationsRepository?.getRecommendedRecipes().timeout(
+            const Duration(seconds: 3),
+          ) ??
+          const <Recipe>[];
+      final safe = all.where((r) => r.isSafeFor(profile.activeAllergies));
+      final matching = safe
+          .where((r) => r.matchesDiet(profile.dietaryPreferences))
+          .toList();
+      recipes = matching.isNotEmpty ? matching : safe.toList();
+    } on Object {
+      // The catalog is unreachable: tips are shown without a recipe.
+    }
+
+    return NutritionTipEngine.build(
+      TipContext(
+        targets: targets,
+        now: now,
+        today: todayDay,
+        completedDays: completed,
+        loggedDaysLast7: _countLoggedDays(today, 7, dailyMap),
+        streakDays: _computeStreak(today, dailyMap),
+        waterMl: waterMl,
+        waterGoalMl: waterGoalMl,
+        recipes: recipes,
+      ),
+    );
   }
 
   ProgressSnapshot _buildTodaySnapshot({

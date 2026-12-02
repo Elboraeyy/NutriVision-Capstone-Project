@@ -307,6 +307,16 @@ class InsightsScreen extends StatelessWidget {
               : () => router.goNamed(suggestion.targetRouteName),
         ),
         SizedBox(height: v(20)),
+        NutritionTipsSection(
+          tips: snapshot.tips,
+          onOpenRecipe: (id) =>
+              router?.pushNamed('recipe-details', queryParameters: {'id': id}),
+          onOpenRoute: (name) =>
+              name == 'home' ? router?.goNamed(name) : router?.pushNamed(name),
+          onAskAi: (prompt) =>
+              router?.pushNamed('ai-chat', queryParameters: {'q': prompt}),
+        ),
+        if (snapshot.tips.isNotEmpty) SizedBox(height: v(8)),
         InsightsPatternCard(
           title: pattern.hasEnoughData
               ? pattern.title

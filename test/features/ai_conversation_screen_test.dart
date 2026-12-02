@@ -55,6 +55,7 @@ class _AssistantRepository extends InMemoryAiAssistantRepository {
 
   bool failLoad = false;
   bool failSend = false;
+  final List<String> sent = [];
 
   @override
   Future<List<AiChatMessage>> getHistory() {
@@ -64,6 +65,7 @@ class _AssistantRepository extends InMemoryAiAssistantRepository {
 
   @override
   Future<AiChatMessage> sendMessage(String prompt) {
+    sent.add(prompt);
     if (failSend) throw Exception('model offline');
     return super.sendMessage(prompt);
   }
@@ -81,6 +83,7 @@ class _Harness {
 Future<_Harness> _open(
   WidgetTester tester, {
   bool failLoad = false,
+  String? prompt,
   Size size = const Size(390, 844),
   double textScale = 1.0,
 }) async {
@@ -139,7 +142,8 @@ Future<_Harness> _open(
       GoRoute(
         path: '/chat',
         name: 'ai-chat',
-        builder: (_, _) => const AiConversationScreen(),
+        builder: (_, state) =>
+            AiConversationScreen(initialPrompt: state.uri.queryParameters['q']),
       ),
       GoRoute(
         path: '/stub/recipe-details',
@@ -169,7 +173,10 @@ Future<_Harness> _open(
       ),
     ),
   );
-  router.pushNamed('ai-chat');
+  router.pushNamed(
+    'ai-chat',
+    queryParameters: prompt == null ? const {} : {'q': prompt},
+  );
   await _flushUi(tester);
   await _flushUi(tester);
   return _Harness(bloc, repository, meals, recipes);
@@ -203,6 +210,15 @@ Future<void> _ask(WidgetTester tester, String prompt) async {
 }
 
 void main() {
+  testWidgets('a question from a tip fills the message box without sending', (
+    tester,
+  ) async {
+    final harness = await _open(tester, prompt: 'How can I raise my protein?');
+
+    expect(find.text('How can I raise my protein?'), findsOneWidget);
+    expect(harness.repository.sent, isEmpty);
+  });
+
   testWidgets('shows the intro, prompts and composer before a chat', (
     tester,
   ) async {
