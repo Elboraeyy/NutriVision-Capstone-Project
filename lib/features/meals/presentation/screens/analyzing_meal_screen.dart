@@ -16,8 +16,8 @@ import '../widgets/analyzing_meal_widgets.dart';
 import '../widgets/meal_scan_texts.dart';
 
 /// Thin route screen shown while a captured or chosen meal photo is analyzed
-/// by the AI service. When the estimate is ready the user continues to the
-/// review screen; a failure returns to the scanner with a message.
+/// by the AI service. When the estimate is ready the review screen opens by
+/// itself; a failure returns to the scanner with a message.
 class AnalyzingMealScreen extends StatefulWidget {
   const AnalyzingMealScreen({super.key, this.onCancel, this.onContinue});
 
@@ -86,6 +86,15 @@ class _AnalyzingMealScreenState extends State<AnalyzingMealScreen> {
           );
         } catch (_) {
           // Standalone widget tests without MealsBloc.
+        }
+        // Open the review by itself, in place of this screen, so going back
+        // from the review returns to the scanner. The button below stays as
+        // a fallback.
+        if (widget.onContinue == null) {
+          GoRouter.maybeOf(context)?.pushReplacementNamed(
+            'meal-review',
+            queryParameters: const {'mode': 'scan'},
+          );
         }
       case MealScanStatus.failure:
         if (_failed) return;

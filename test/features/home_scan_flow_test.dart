@@ -1,6 +1,8 @@
 // Home "Scan a meal" flow with the AI photo analysis. Plan:
 // agents/tests/features/meal_photo_scan.md.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -87,15 +89,21 @@ void main() {
         expect(picker.sources, isEmpty);
         expect(remote.requests, isEmpty);
 
+        // The answer is held back so the Analyzing screen can be seen.
+        final answer = remote.gate = Completer<void>();
         await tester.tap(find.text('Allow and continue'));
         await _flushUi(tester);
         expect(find.byType(AnalyzingMealScreen), findsOneWidget);
         expect(remote.requests, hasLength(1));
 
-        await tester.ensureVisible(find.text('Continue to review'));
-        await tester.tap(find.text('Continue to review'));
+        // Review opens by itself once the estimate is ready, in place of the
+        // Analyzing screen: nothing is tapped.
+        answer.complete();
         await _flushUi(tester);
+        // Let the page transition finish.
+        await tester.pump(const Duration(seconds: 1));
         expect(find.byType(MealScreen), findsOneWidget);
+        expect(find.byType(AnalyzingMealScreen), findsNothing);
         expect(
           find.text('Review the AI results · Not saved yet'),
           findsOneWidget,
@@ -117,6 +125,31 @@ void main() {
       },
     );
   }
+
+  testWidgets('going back from the review returns to the scanner', (
+    tester,
+  ) async {
+    await _launchHome(
+      tester,
+      const Size(390, 844),
+      picker: picker,
+      remote: remote,
+    );
+    await _openScanner(tester);
+    await _takePhoto(tester);
+    await tester.tap(find.text('Allow and continue'));
+    await _flushUi(tester);
+    await _flushUi(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(MealScreen), findsOneWidget);
+
+    AppRouter.router.pop();
+    await _flushUi(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(CameraScannerScreen), findsOneWidget);
+    expect(find.byType(AnalyzingMealScreen), findsNothing);
+    expect(find.byType(MealScreen), findsNothing);
+  });
 
   testWidgets('"Not now" sends nothing and the scanner stays open', (
     tester,
@@ -150,6 +183,8 @@ void main() {
     );
     await _openScanner(tester);
     await _takePhoto(tester);
+    // Held back, so the analysis can be cancelled before review opens.
+    final answer = remote.gate = Completer<void>();
     await tester.tap(find.text('Allow and continue'));
     await _flushUi(tester);
     expect(find.byType(AnalyzingMealScreen), findsOneWidget);
@@ -166,6 +201,11 @@ void main() {
     expect(find.text('Send this photo to an AI service?'), findsNothing);
     expect(find.byType(AnalyzingMealScreen), findsOneWidget);
     expect(remote.requests, hasLength(2));
+
+    // Let the held answer finish so no timer is left running.
+    answer.complete();
+    await _flushUi(tester);
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets(
