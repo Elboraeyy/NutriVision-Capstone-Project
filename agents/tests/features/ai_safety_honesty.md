@@ -26,12 +26,9 @@ better Home suggestions, a catalog-based meal plan) have their own plans.
    "AI meal suggestions" in Insights, and the Privacy text "How photos are
    used" (no photo is analyzed) now say what is true.
 3. **Meal scan was a fake.** It never read the photo and always returned the
-   same sample foods, labeled AI. Home no longer shows "Scan a meal" (Home
-   keeps "Log food manually"; the empty Recently logged card opens Add Food),
-   and the welcome label says "Log meals". The scanner screens stay in the
-   code, unreachable, until real recognition exists (it needs a camera
-   package, which needs the owner's approval, and sending photos to an AI
-   service).
+   same sample foods, labeled AI. It was first hidden, then rebuilt for real
+   at the owner's request (2026-12-02): the photo is analyzed by Gemini; see
+   [`meal_photo_scan.md`](meal_photo_scan.md).
 4. **AI consent was on by default.** `ProfileSettings.allowAiContext` is now
    false by default (also when missing from stored data). Until the user turns
    it on, the chat explains what changes and what is sent, with a "Turn on
@@ -49,8 +46,7 @@ better Home suggestions, a catalog-based meal plan) have their own plans.
    not gluten.
 4. A catalog recipe with mozzarella is not safe for a Milk or Dairy user; one
    without allergen ingredients stays safe; the title counts.
-5. Home has no scan button; "Log food manually" and the empty card open Add
-   Food; the welcome screen says "Log meals".
+5. (Superseded by the real scan, see `meal_photo_scan.md`.)
 6. The consent setting is off by default; the chat banner shows while it is
    off, turning it on saves it and hides the banner, and it is hidden once on.
 7. The remaining texts (Home description, Diary label, Discover, Insights,
@@ -58,7 +54,7 @@ better Home suggestions, a catalog-based meal plan) have their own plans.
 
 Executable tests: `test/features/allergens_test.dart` (14 cases; against the
 previous mapper and `Recipe.isSafeFor`, the two catalog cases fail),
-`test/features/home_log_flow_test.dart`, `test/features/ai_context_consent_test.dart`
+`test/features/ai_context_consent_test.dart`
 (against the old default, the default case fails), and the updated
 `home_screen_test`, `food_diary_test`, `recipe_presentation_test`,
 `insights_screen_test`, `discover_screen_test`, `privacy_data_screen_test`,
@@ -72,7 +68,7 @@ previous mapper and `Recipe.isSafeFor`, the two catalog cases fail),
 2. Open the AI chat with the setting off: the banner appears and answers are
    general; tap "Turn on personalized answers": it disappears and answers use
    your targets.
-3. Home shows no "Scan a meal"; Welcome shows "Log meals".
+3. Scanning is covered in `meal_photo_scan.md`.
 
 ## Known limits
 

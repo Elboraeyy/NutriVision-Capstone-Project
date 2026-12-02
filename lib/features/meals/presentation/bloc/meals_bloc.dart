@@ -1,15 +1,16 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/allergens.dart';
 import '../../../nutrition/domain/entities/food_nutrition_item.dart';
 import '../../../nutrition/domain/usecases/find_best_food_match.dart';
-import '../../../onboarding/domain/repositories/onboarding_repository.dart';
 import '../../domain/entities/logged_meal.dart';
 import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../../domain/entities/meal_nutrition.dart';
+import '../../domain/entities/scanned_meal.dart';
 import '../../domain/repositories/meals_repository.dart';
 import '../../domain/usecases/delete_meal.dart';
 import '../../domain/usecases/get_recent_meals.dart';
@@ -30,10 +31,14 @@ final class MealSelected extends MealsEvent {
   final String mealId;
 }
 
-final class MealScanDraftPrepared extends MealsEvent {
-  const MealScanDraftPrepared({this.imageUrl, this.sourceLabel});
-  final String? imageUrl;
-  final String? sourceLabel;
+/// A photo was analyzed: start a draft from the estimated meal for the user
+/// to review and correct (nothing is saved yet).
+final class MealScanResultReady extends MealsEvent {
+  const MealScanResultReady(this.scanned, {this.photoBytes});
+  final ScannedMeal scanned;
+
+  /// The photo, kept in memory for the review screen only.
+  final Uint8List? photoBytes;
 }
 
 final class MealManualDraftStarted extends MealsEvent {
@@ -181,14 +186,12 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     required this.deleteMeal,
     MealsRepository? mealsRepository,
     FindBestFoodMatch? findBestFoodMatch,
-    OnboardingRepository? onboardingRepository,
   }) : _mealsRepository = mealsRepository,
        _findBestFoodMatch = findBestFoodMatch,
-       _onboardingRepository = onboardingRepository,
        super(const MealsState()) {
     on<MealsStarted>(_onStarted);
     on<MealSelected>(_onMealSelected);
-    on<MealScanDraftPrepared>(_onScanDraftPrepared);
+    on<MealScanResultReady>(_onScanResultReady);
     on<MealManualDraftStarted>(_onManualDraftStarted);
     on<MealEditDraftStarted>(_onEditDraftStarted);
     on<MealDraftMetadataUpdated>(_onDraftMetadataUpdated);
@@ -217,7 +220,6 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
   /// Matches food names to reference nutrition; without it, names stay
   /// unmatched.
   final FindBestFoodMatch? _findBestFoodMatch;
-  final OnboardingRepository? _onboardingRepository;
   StreamSubscription<void>? _changesSub;
 
   Future<void> _onStarted(MealsStarted event, Emitter<MealsState> emit) async {
@@ -275,49 +277,52 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     }
   }
 
-  Future<void> _onScanDraftPrepared(
-    MealScanDraftPrepared event,
+  Future<void> _onScanResultReady(
+    MealScanResultReady event,
     Emitter<MealsState> emit,
   ) async {
     final now = DateTime.now();
-    final profile = _onboardingRepository?.draft;
-    final allergies = profile?.activeAllergies ?? const <String>{};
-    final diets = profile?.dietaryPreferences ?? const <String>{};
-    final isPlantBased =
-        diets.contains('Vegan') || diets.contains('Vegetarian');
+    final scanned = event.scanned;
 
-    final candidateNames = isPlantBased
-        ? ['Firm tofu', 'Cooked quinoa', 'Avocado', 'Mixed vegetables']
-        : ['Grilled chicken', 'Cooked quinoa', 'Avocado', 'Mixed vegetables'];
+    final foods = <MealFoodItem>[
+      for (final item in scanned.items)
+        if (item.grams > 0)
+          () {
+            final allergens = Allergens.detect([item.name]);
+            return MealFoodItem(
+              name: item.name,
+              amount: item.grams.round().toString(),
+              caloriesPer100g: item.calories / item.grams * 100,
+              proteinPer100g: item.protein / item.grams * 100,
+              carbsPer100g: item.carbs / item.grams * 100,
+              fatPer100g: item.fat / item.grams * 100,
+              // The review screen shows an alert for foods that match the
+              // user's allergies.
+              allergens: allergens,
+              // A low-confidence estimate asks the user to check portions.
+              warning: scanned.confidence == ScanConfidence.low,
+            );
+          }(),
+    ];
 
-    final foods = <MealFoodItem>[];
-    for (final foodName in candidateNames) {
-      final ref = await _findBestFoodMatch?.call(foodName);
-      if (ref == null) continue;
-      final hasAllergyConflict = Allergens.conflicts(ref.allergens, allergies);
-      if (hasAllergyConflict) continue;
-      foods.add(
-        _itemFromReference(
-          ref,
-          amount: ref.defaultAmount.toStringAsFixed(0),
-          warning: ref.id == 'avocado',
-        ),
-      );
-    }
-
-    final mealTitle = isPlantBased
-        ? 'Tofu & quinoa power bowl'
-        : 'Chicken & quinoa bowl';
-
+    final confidence = switch (scanned.confidence) {
+      ScanConfidence.high => 'high',
+      ScanConfidence.medium => 'medium',
+      ScanConfidence.low => 'low',
+    };
     emit(
       state.copyWith(
         draft: MealDraft(
-          name: mealTitle,
+          name: scanned.name,
           category: MealDraft.inferCategoryForTime(now),
           loggedAt: now,
-          imageUrl:
-              event.imageUrl ??
-              'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400',
+          // The photo is not stored with the meal.
+          imageUrl: '',
+          photoBytes: event.photoBytes,
+          scanNote:
+              'Estimated from your photo (confidence: $confidence). '
+                      '${scanned.note}'
+                  .trim(),
           foods: foods,
           source: 'scan',
         ),

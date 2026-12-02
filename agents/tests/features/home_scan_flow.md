@@ -1,10 +1,9 @@
 # Home · Scan a meal flow
 
-> **Superseded on 2026-12-02:** the scan never analyzed the photo (it always
-> returned the same sample foods), so Home no longer offers it. Home logging
-> is covered by `test/features/home_log_flow_test.dart`; see
-> [`ai_safety_honesty.md`](ai_safety_honesty.md). The history below is kept
-> for the record.
+> **Superseded on 2026-12-02:** the scan used to return the same sample foods
+> whatever the photo. It now analyzes the photo with Gemini; the current flow
+> and tests are in [`meal_photo_scan.md`](meal_photo_scan.md). The history
+> below is kept for the record.
 
 Owner report: the Scan Meal buttons did not work.
 

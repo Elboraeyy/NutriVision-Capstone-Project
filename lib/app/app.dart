@@ -37,11 +37,20 @@ import '../features/meal_plan/domain/usecases/generate_ai_meal_plan.dart';
 import '../features/meal_plan/domain/usecases/get_meal_plan.dart';
 import '../features/meal_plan/presentation/bloc/meal_plan_bloc.dart';
 import '../features/meals/data/datasources/meal_logs_remote_data_source.dart';
+import '../features/meals/data/datasources/meal_scan_remote_data_source.dart';
+import '../features/meals/data/repositories/ai_meal_scan_repository.dart';
 import '../features/meals/data/repositories/in_memory_meals_repository.dart';
+import '../features/meals/data/repositories/no_meal_photo_picker.dart';
 import '../features/meals/domain/repositories/meals_repository.dart';
+import '../features/meals/domain/repositories/meal_scan_repository.dart';
+import '../features/meals/domain/usecases/analyze_meal_photo.dart';
 import '../features/meals/domain/usecases/delete_meal.dart';
+import '../features/meals/domain/usecases/get_meal_photo_consent.dart';
+import '../features/meals/domain/usecases/pick_meal_photo.dart';
+import '../features/meals/domain/usecases/set_meal_photo_consent.dart';
 import '../features/meals/domain/usecases/get_recent_meals.dart';
 import '../features/meals/domain/usecases/save_meal.dart';
+import '../features/meals/presentation/bloc/meal_scan_bloc.dart';
 import '../features/meals/presentation/bloc/meals_bloc.dart';
 import '../features/nutrition/data/datasources/favorite_foods_remote_data_source.dart';
 import '../features/nutrition/data/repositories/in_memory_nutrition_repository.dart';
@@ -107,6 +116,8 @@ class NutriVisionApp extends StatelessWidget {
     this.waterDataSource,
     this.accountDataRemoteDataSource,
     this.aiChatRemoteDataSource,
+    this.mealScanRemoteDataSource,
+    this.mealPhotoPicker,
     this.mealPlansRemoteDataSource,
   });
 
@@ -154,6 +165,14 @@ class NutriVisionApp extends StatelessWidget {
   /// The AI proxy (Gemini through a Supabase Edge Function); without it the
   /// assistant answers from its local rules.
   final AiChatRemoteDataSource? aiChatRemoteDataSource;
+
+  /// The AI service that recognizes the meal in a photo; without it a photo
+  /// scan reports that the service is unavailable.
+  final MealScanRemoteDataSource? mealScanRemoteDataSource;
+
+  /// The device camera and photo library; without it (tests) picking is
+  /// cancelled.
+  final MealPhotoPicker? mealPhotoPicker;
 
   /// Per-account meal plans (one document per day). `main.dart` passes the
   /// Firestore data source in production; when null (widget tests), plans
@@ -266,6 +285,15 @@ class NutriVisionApp extends StatelessWidget {
                 .read<RecommendationsRepository>(),
           ),
         ),
+        RepositoryProvider<MealScanRepository>(
+          create: (context) => AiMealScanRepository(
+            remote: mealScanRemoteDataSource,
+            store: context.read<LocalKeyValueStore>(),
+          ),
+        ),
+        RepositoryProvider<MealPhotoPicker>(
+          create: (_) => mealPhotoPicker ?? const NoMealPhotoPicker(),
+        ),
         RepositoryProvider<AiAssistantRepository>(
           create: (context) => InMemoryAiAssistantRepository(
             store: context.read<LocalKeyValueStore>(),
@@ -345,8 +373,18 @@ class NutriVisionApp extends StatelessWidget {
                 findBestFoodMatch: FindBestFoodMatch(
                   context.read<NutritionRepository>(),
                 ),
-                onboardingRepository: context.read<OnboardingRepository>(),
               )..add(const MealsStarted());
+            },
+          ),
+          BlocProvider(
+            create: (context) {
+              final scans = context.read<MealScanRepository>();
+              return MealScanBloc(
+                pickMealPhoto: PickMealPhoto(context.read<MealPhotoPicker>()),
+                analyzeMealPhoto: AnalyzeMealPhoto(scans),
+                getConsent: GetMealPhotoConsent(scans),
+                setConsent: SetMealPhotoConsent(scans),
+              );
             },
           ),
           BlocProvider(

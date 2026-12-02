@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -132,6 +134,7 @@ class MealInfoCard extends StatelessWidget {
     required this.category,
     required this.timeLabel,
     required this.imageUrl,
+    this.photoBytes,
     this.onEditName,
     this.onSelectCategory,
     this.onSelectTime,
@@ -143,6 +146,9 @@ class MealInfoCard extends StatelessWidget {
 
   /// Image URL from the meal data; an icon is shown when it is empty or fails.
   final String imageUrl;
+
+  /// The scanned photo, shown instead of [imageUrl] while reviewing.
+  final Uint8List? photoBytes;
   final VoidCallback? onEditName;
   final VoidCallback? onSelectCategory;
   final VoidCallback? onSelectTime;
@@ -161,7 +167,15 @@ class MealInfoCard extends StatelessWidget {
     );
 
     final Widget image;
-    if (imageUrl.isEmpty) {
+    if (photoBytes != null) {
+      image = Image.memory(
+        photoBytes!,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback(),
+      );
+    } else if (imageUrl.isEmpty) {
       image = fallback();
     } else if (imageUrl.startsWith('http')) {
       image = Image.network(

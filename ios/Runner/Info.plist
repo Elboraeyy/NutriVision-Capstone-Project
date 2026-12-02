@@ -27,6 +27,10 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>NSCameraUsageDescription</key>
+	<string>NutriVision uses the camera to photograph a meal so its ingredients and calories can be estimated.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>NutriVision lets you choose a meal photo to estimate its ingredients and calories.</string>
 	<key>CFBundleName</key>
 	<string>nutrivision_capstone_project</string>
 	<key>CFBundlePackageType</key>

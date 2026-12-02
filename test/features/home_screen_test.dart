@@ -40,8 +40,7 @@ void main() {
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text('Today’s nutrition'), findsOneWidget);
     expect(find.text('kcal consumed'), findsOneWidget);
-    // Photo scanning is not available, so Home offers no scan button.
-    expect(find.text('Scan a meal'), findsNothing);
+    expect(find.text('Scan a meal'), findsOneWidget);
     expect(find.text('Log food manually'), findsOneWidget);
     expect(find.text('Water'), findsOneWidget);
     expect(find.text('+250 ml'), findsOneWidget);

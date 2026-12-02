@@ -119,11 +119,7 @@ class _MealScreenState extends State<MealScreen> {
       if (bloc == null) return;
       _handledSaveCounter = bloc.state.saveCounter;
       if (bloc.state.draft == null) {
-        if (widget.mode == 'scan') {
-          bloc.add(const MealScanDraftPrepared());
-        } else {
-          bloc.add(const MealManualDraftStarted());
-        }
+        bloc.add(const MealManualDraftStarted());
       }
     });
   }
@@ -321,11 +317,24 @@ class _MealReviewBody extends StatelessWidget {
             category: draft.category,
             timeLabel: draft.formatTimeLabel(),
             imageUrl: draft.imageUrl,
+            photoBytes: draft.photoBytes,
             onEditName: () => _showNameDialog(context, draft.name),
             onSelectCategory: () =>
                 _showCategoryPicker(context, draft.category),
             onSelectTime: () => _showTimePicker(context, draft.loggedAt),
           ),
+          if (draft.scanNote != null && draft.scanNote!.isNotEmpty) ...[
+            SizedBox(height: AppResponsive.value(context, 12)),
+            Text(
+              '${draft.scanNote!} Check the foods and amounts below before '
+              'saving.',
+              style: TextStyle(
+                color: AppColors.mutedGreen,
+                fontSize: AppResponsive.font(context, 12),
+                height: 1.4,
+              ),
+            ),
+          ],
           SizedBox(height: AppResponsive.value(context, 15)),
           Semantics(
             header: true,

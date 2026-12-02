@@ -15,12 +15,12 @@ String _formatNumber(int value) => _homeNumberFormat.format(value);
 class _HomeBody extends StatelessWidget {
   const _HomeBody({
     required this.dashboard,
-    required this.onLogMeal,
+    required this.onScanMeal,
     required this.selectedTab,
     required this.onTabSelected,
   });
 
-  final VoidCallback onLogMeal;
+  final VoidCallback onScanMeal;
   final HomeDashboard dashboard;
   final int selectedTab;
   final ValueChanged<int> onTabSelected;
@@ -40,7 +40,7 @@ class _HomeBody extends StatelessWidget {
         Positioned.fill(
           child: _HomeContent(
             dashboard: dashboard,
-            onLogMeal: onLogMeal,
+            onScanMeal: onScanMeal,
             topPadding: contentTop,
             bottomPadding:
                 navigationBottom + AppResponsive.value(context, 60 + 24),
@@ -188,13 +188,13 @@ class _ProfileAvatarButton extends StatelessWidget {
 class _HomeContent extends StatelessWidget {
   const _HomeContent({
     required this.dashboard,
-    required this.onLogMeal,
+    required this.onScanMeal,
     required this.topPadding,
     required this.bottomPadding,
   });
 
   final HomeDashboard dashboard;
-  final VoidCallback onLogMeal;
+  final VoidCallback onScanMeal;
   final double topPadding;
   final double bottomPadding;
 
@@ -217,6 +217,8 @@ class _HomeContent extends StatelessWidget {
           ),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
+              _ScanMealButton(onPressed: onScanMeal),
+              smallGap,
               _ManualLogButton(
                 onPressed: () {
                   context.pushNamed('food-entry');
@@ -243,7 +245,7 @@ class _HomeContent extends StatelessWidget {
                   },
                 )
               else
-                _EmptyRecentMealCard(onTap: onLogMeal),
+                _EmptyRecentMealCard(onTap: onScanMeal),
               if (suggestion != null) ...[
                 sectionGap,
                 _AiSuggestionCard(
@@ -592,6 +594,75 @@ class _MacroTile extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ScanMealButton extends StatelessWidget {
+  const _ScanMealButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final circle = AppResponsive.value(context, 36);
+    return Semantics(
+      button: true,
+      label: 'Scan a meal',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(100),
+          child: Ink(
+            height: AppResponsive.value(context, 52),
+            padding: EdgeInsets.only(
+              left: AppResponsive.value(context, 20),
+              right: AppResponsive.value(context, 8),
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.green,
+              borderRadius: BorderRadius.circular(100),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.center_focus_weak_rounded,
+                  color: AppColors.lime,
+                  size: AppResponsive.value(context, 20),
+                ),
+                SizedBox(width: AppResponsive.value(context, 10)),
+                Expanded(
+                  child: Text(
+                    'Scan a meal',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.lime,
+                      fontSize: AppResponsive.font(context, 16),
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Container(
+                  width: circle,
+                  height: circle,
+                  decoration: const BoxDecoration(
+                    color: AppColors.lime,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.north_east_rounded,
+                    color: AppColors.green,
+                    size: AppResponsive.value(context, 20),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -1054,9 +1125,9 @@ class _EmptyRecentMealCard extends StatelessWidget {
     return _MealCardShell(
       onTap: onTap,
       color: AppColors.yellow.withValues(alpha: .7),
-      semanticsLabel: 'No meals logged yet today. Log a meal',
+      semanticsLabel: 'No meals logged yet today. Scan a meal',
       leading: Icon(
-        Icons.add_circle_outline_rounded,
+        Icons.add_a_photo_outlined,
         color: AppColors.green,
         size: AppResponsive.value(context, 26),
       ),
@@ -1072,7 +1143,7 @@ class _EmptyRecentMealCard extends StatelessWidget {
         ),
         SizedBox(height: AppResponsive.value(context, 3)),
         Text(
-          'Log a meal to track calories & macros.',
+          'Scan a meal or log food manually to track calories & macros.',
           style: TextStyle(
             color: AppColors.mutedGreen,
             fontSize: AppResponsive.font(context, 11),
