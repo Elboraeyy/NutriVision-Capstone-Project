@@ -67,3 +67,18 @@ Decisions (2026-11-29):
   covers the repository, bloc and a range switch.
 - Visual comparison: local renders in
   `build/visual_review/progress/insights/after/`.
+
+## Tips from your data (2026-12-02)
+
+Insights shows up to three tips under the next-meal idea. `NutritionTipEngine`
+(`lib/features/progress/data/services/`) builds them from the user's own
+numbers: protein and calories over the last completed logged days (needs 3),
+today's protein after 15:00, fat, water after 14:00, a skipped breakfast
+(needs 4 logged days), logging consistency, and streaks. Every tip states the
+numbers it uses. A recipe is named only when the catalog has an allergy-safe
+(and diet-matching) one for the slot that fits; the tip then offers "View
+recipe". "Ask AI about this" opens the chat with the question in the message
+box, not sent. No tips are shown when there is nothing true to say. The tips
+use no AI call and work offline (without the catalog, tips have no recipe).
+Tests: `nutrition_tip_engine_test.dart`, `progress_tips_test.dart`, and the
+prefill case in `ai_conversation_screen_test.dart`.

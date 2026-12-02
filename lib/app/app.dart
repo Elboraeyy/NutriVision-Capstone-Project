@@ -267,6 +267,9 @@ class NutriVisionApp extends StatelessWidget {
             mealsRepository: context.read<MealsRepository>(),
             onboardingRepository: context.read<OnboardingRepository>(),
             authRepository: context.read<AuthRepository>(),
+            waterRepository: context.read<WaterRepository>(),
+            recommendationsRepository: context
+                .read<RecommendationsRepository>(),
           ),
         ),
         RepositoryProvider<ProfileRepository>(

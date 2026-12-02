@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../domain/entities/insight_summary.dart';
 import '../../domain/entities/nutrient_comparison.dart';
+import '../../domain/entities/nutrition_tip.dart';
 import '../../domain/entities/weekly_nutrient_day.dart';
 
 // Progress tab sections, matching the Figma "Progress" frame (206:6306) at
@@ -1058,6 +1059,161 @@ class InsightsNoteSection extends StatelessWidget {
               fontSize: AppResponsive.font(context, 14),
               height: 1.45,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Tips from your data": up to three personal tips, each stating the numbers
+/// it is based on, with the matching recipe, route, or an AI question.
+class NutritionTipsSection extends StatelessWidget {
+  const NutritionTipsSection({
+    super.key,
+    required this.tips,
+    required this.onOpenRecipe,
+    required this.onOpenRoute,
+    required this.onAskAi,
+  });
+
+  final List<NutritionTip> tips;
+  final ValueChanged<String> onOpenRecipe;
+  final ValueChanged<String> onOpenRoute;
+  final ValueChanged<String> onAskAi;
+
+  @override
+  Widget build(BuildContext context) {
+    if (tips.isEmpty) return const SizedBox.shrink();
+    double v(double base) => AppResponsive.value(context, base);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            'Tips from your data',
+            style: TextStyle(
+              color: AppColors.darkGreen,
+              fontSize: AppResponsive.font(context, 18),
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        SizedBox(height: v(4)),
+        Text(
+          'Based on your logged meals, targets and the recipe catalog. Not '
+          'medical advice.',
+          style: TextStyle(
+            color: AppColors.mutedGreen,
+            fontSize: AppResponsive.font(context, 12.5),
+            height: 1.35,
+          ),
+        ),
+        SizedBox(height: v(12)),
+        for (final tip in tips) ...[
+          _NutritionTipCard(
+            tip: tip,
+            onOpenRecipe: onOpenRecipe,
+            onOpenRoute: onOpenRoute,
+            onAskAi: onAskAi,
+          ),
+          SizedBox(height: v(12)),
+        ],
+      ],
+    );
+  }
+}
+
+class _NutritionTipCard extends StatelessWidget {
+  const _NutritionTipCard({
+    required this.tip,
+    required this.onOpenRecipe,
+    required this.onOpenRoute,
+    required this.onAskAi,
+  });
+
+  final NutritionTip tip;
+  final ValueChanged<String> onOpenRecipe;
+  final ValueChanged<String> onOpenRoute;
+  final ValueChanged<String> onAskAi;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    final style = TextButton.styleFrom(
+      foregroundColor: AppColors.darkGreen,
+      minimumSize: Size(0, v(44)),
+      padding: EdgeInsets.symmetric(horizontal: v(8)),
+    );
+    final labelStyle = TextStyle(
+      fontSize: AppResponsive.font(context, 13.5),
+      fontWeight: FontWeight.w700,
+    );
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(v(16), v(14), v(16), v(6)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(v(24)),
+        border: Border.all(color: AppColors.borderGreen),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tip.category.toUpperCase(),
+            style: TextStyle(
+              color: AppColors.mutedGreen,
+              fontSize: AppResponsive.font(context, 11),
+              fontWeight: FontWeight.w800,
+              letterSpacing: .6,
+            ),
+          ),
+          SizedBox(height: v(4)),
+          Semantics(
+            header: true,
+            child: Text(
+              tip.headline,
+              style: TextStyle(
+                color: AppColors.darkGreen,
+                fontSize: AppResponsive.font(context, 17),
+                fontWeight: FontWeight.w800,
+                height: 1.2,
+              ),
+            ),
+          ),
+          SizedBox(height: v(6)),
+          Text(
+            tip.body,
+            style: TextStyle(
+              color: AppColors.darkGreen,
+              fontSize: AppResponsive.font(context, 14),
+              height: 1.4,
+            ),
+          ),
+          SizedBox(height: v(4)),
+          Wrap(
+            children: [
+              if (tip.recipeId != null)
+                TextButton(
+                  style: style,
+                  onPressed: () => onOpenRecipe(tip.recipeId!),
+                  child: Text('View ${tip.recipeTitle}', style: labelStyle),
+                ),
+              if (tip.routeName != null && tip.routeLabel != null)
+                TextButton(
+                  style: style,
+                  onPressed: () => onOpenRoute(tip.routeName!),
+                  child: Text(tip.routeLabel!, style: labelStyle),
+                ),
+              if (tip.askAiPrompt != null)
+                TextButton(
+                  style: style,
+                  onPressed: () => onAskAi(tip.askAiPrompt!),
+                  child: Text('Ask AI about this', style: labelStyle),
+                ),
+            ],
           ),
         ],
       ),
