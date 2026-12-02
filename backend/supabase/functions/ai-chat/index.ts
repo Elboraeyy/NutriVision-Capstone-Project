@@ -23,6 +23,7 @@ import {
   parseRequest,
   parseScanReply,
   parseScanRequest,
+  replyStats,
 } from "./logic.ts";
 
 const FIREBASE_JWKS = createRemoteJWKSet(
@@ -102,7 +103,10 @@ async function callGemini(
   return { data: await response.json().catch(() => null) };
 }
 
-/** Logs why a reply was rejected: Gemini's finish reason and our reason codes, never its text. */
+/**
+ * Logs why a reply was rejected: Gemini's finish reason, our reason codes,
+ * and token counts. Never any text of the reply.
+ */
 function logBadReply(data: unknown, reasons: string[]): void {
   const root = data as
     | { candidates?: { finishReason?: unknown }[]; promptFeedback?: { blockReason?: unknown } }
@@ -112,6 +116,7 @@ function logBadReply(data: unknown, reasons: string[]): void {
     String(root?.candidates?.[0]?.finishReason ?? "no_candidate"),
     String(root?.promptFeedback?.blockReason ?? ""),
     reasons.join(","),
+    replyStats(data),
   );
 }
 
@@ -151,6 +156,10 @@ async function handleScan(raw: unknown, apiKey: string, model: string): Promise<
   if (scan === null) {
     logBadReply(result.data, reasons);
     return json(502, { error: "bad_reply" });
+  }
+  if (reasons.includes("salvaged")) {
+    // The scan worked, but the reply hit the output limit; worth knowing.
+    console.warn("gemini_reply_salvaged", replyStats(result.data));
   }
   return json(200, { scan });
 }
