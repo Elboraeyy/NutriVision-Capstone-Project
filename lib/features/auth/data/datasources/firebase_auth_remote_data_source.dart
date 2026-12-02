@@ -60,17 +60,6 @@ abstract class FirebaseAuthRemoteDataSource {
   /// Signs out of Firebase and clears the cached Google account.
   Future<void> signOut();
 
-  /// Whether the signed-in account's email is verified, as last loaded;
-  /// false when signed out.
-  bool get isCurrentEmailVerified;
-
-  /// Sends a verification link to the signed-in account's email.
-  Future<void> sendEmailVerification();
-
-  /// Loads the signed-in account from the server again and returns whether
-  /// its email is verified now.
-  Future<bool> reloadEmailVerified();
-
   /// A current Firebase ID token for the signed-in account (refreshed when
   /// it is about to expire); null when signed out or when it cannot be
   /// obtained.
@@ -270,21 +259,6 @@ class FirebaseAuthRemoteDataSourceImpl implements FirebaseAuthRemoteDataSource {
       }
     }
     await _auth.signOut();
-  });
-
-  @override
-  bool get isCurrentEmailVerified => _auth.currentUser?.emailVerified ?? false;
-
-  @override
-  Future<void> sendEmailVerification() => _guard(() async {
-    await _auth.currentUser?.sendEmailVerification();
-  });
-
-  @override
-  Future<bool> reloadEmailVerified() => _guard(() async {
-    await _auth.currentUser?.reload();
-    // reload() replaces the user object; read the fresh one.
-    return _auth.currentUser?.emailVerified ?? false;
   });
 
   @override

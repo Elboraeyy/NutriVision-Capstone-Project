@@ -197,40 +197,11 @@ class FakeAuthDataSource implements FirebaseAuthRemoteDataSource {
     emit(null);
   }
 
-  /// The signed-in account's email verification, as last loaded.
-  bool emailVerified = false;
-
-  /// Becomes [emailVerified] on the next reload (the user opened the link).
-  bool? verifiedOnServer;
-  int verificationEmails = 0;
-
-  /// Thrown by [sendEmailVerification] / [reloadEmailVerified], when set.
-  AuthException? verificationError;
-  AuthException? verificationReloadError;
-
   /// The token [getIdToken] returns while signed in.
   String? idToken = 'test-token';
 
   @override
   Future<String?> getIdToken() async => current == null ? null : idToken;
-
-  @override
-  bool get isCurrentEmailVerified => current != null && emailVerified;
-
-  @override
-  Future<void> sendEmailVerification() async {
-    final error = verificationError;
-    if (error != null) throw error;
-    verificationEmails++;
-  }
-
-  @override
-  Future<bool> reloadEmailVerified() async {
-    final error = verificationReloadError;
-    if (error != null) throw error;
-    emailVerified = verifiedOnServer ?? emailVerified;
-    return isCurrentEmailVerified;
-  }
 }
 
 class FakeProfileDataSource implements UserProfileRemoteDataSource {
@@ -2416,102 +2387,6 @@ void main() {
       expect(s.auth.deletedAccounts, 1);
       expect(s.repository.currentUser, isNull);
       expect(await profile.pendingAccountDeletion(), isNull);
-      s.repository.dispose();
-    });
-  });
-
-  group('FirebaseAuthRepository: email verification (soft)', () {
-    test('signing up sends a verification email; the email then needs '
-        'verification', () async {
-      final s = _setUp();
-      await _signUpMaya(s.repository);
-      await Future<void>.delayed(Duration.zero);
-
-      expect(s.auth.verificationEmails, 1);
-      expect(s.repository.emailNeedsVerification, isTrue);
-      s.repository.dispose();
-    });
-
-    test('a failed verification email never fails sign-up', () async {
-      final s = _setUp();
-      s.auth.verificationError = FirebaseAuthErrorMapper.fromFirebaseCode(
-        'network-request-failed',
-      );
-      await _signUpMaya(s.repository);
-      await Future<void>.delayed(Duration.zero);
-
-      expect(s.repository.currentUser, isNotNull);
-      s.repository.dispose();
-    });
-
-    test(
-      'Google accounts and signed-out users have nothing to verify',
-      () async {
-        final s = _setUp(
-          signedIn: const AuthAccountModel(
-            uid: 'uid-g',
-            displayName: 'Maya',
-            email: 'maya@example.com',
-          ),
-        );
-        s.auth.providerIds = const ['google.com'];
-        await s.repository.initialize();
-        expect(s.repository.emailNeedsVerification, isFalse);
-        await s.repository.sendEmailVerification();
-        expect(s.auth.verificationEmails, 0);
-
-        await s.repository.signOut();
-        expect(s.repository.emailNeedsVerification, isFalse);
-        s.repository.dispose();
-      },
-    );
-
-    test(
-      'checking reads the server: verified after the link is opened',
-      () async {
-        final s = _setUp();
-        await _signUpMaya(s.repository);
-        expect(await s.repository.refreshEmailVerification(), isTrue);
-
-        s.auth.verifiedOnServer = true;
-        expect(await s.repository.refreshEmailVerification(), isFalse);
-        expect(s.repository.emailNeedsVerification, isFalse);
-        s.repository.dispose();
-      },
-    );
-
-    test('checking offline keeps the last known status', () async {
-      final s = _setUp();
-      await _signUpMaya(s.repository);
-      s.auth.verificationReloadError = FirebaseAuthErrorMapper.fromFirebaseCode(
-        'network-request-failed',
-      );
-
-      expect(await s.repository.refreshEmailVerification(), isTrue);
-      s.repository.dispose();
-    });
-
-    test('resending sends again; a failure reaches the caller', () async {
-      final s = _setUp();
-      await _signUpMaya(s.repository);
-      await Future<void>.delayed(Duration.zero);
-
-      await s.repository.sendEmailVerification();
-      expect(s.auth.verificationEmails, 2);
-
-      s.auth.verificationError = FirebaseAuthErrorMapper.fromFirebaseCode(
-        'too-many-requests',
-      );
-      await expectLater(
-        s.repository.sendEmailVerification(),
-        throwsA(
-          isA<AuthException>().having(
-            (e) => e.code,
-            'code',
-            AuthErrorCode.tooManyRequests,
-          ),
-        ),
-      );
       s.repository.dispose();
     });
   });

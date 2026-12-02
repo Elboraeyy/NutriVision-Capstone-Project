@@ -21,10 +21,11 @@ Changes:
   the box is ticked).
 - `ProfileBloc` export/clear errors are user-safe ("Couldn’t prepare your
   export. Try again.", "Couldn’t clear your logs. Try again.").
-- 2026-12-01: "Verify your email" (`EmailVerificationCard`) appears below
-  "View your data" only while a password account's email is not verified;
-  otherwise the screen is unchanged. See
-  [`email_verification.md`](email_verification.md).
+- 2026-12-02: email verification was removed (no "Verify your email" card,
+  no verification email at sign-up), and so were the "Share anonymous usage
+  diagnostics" switch (nothing used it) and the "Review AI estimates" block.
+  The stored `shareAnonymousAnalytics` field stays in the settings model
+  because the settings document keys are part of `firestore.rules`.
 
 Decisions (2026-11-29):
 
@@ -32,11 +33,8 @@ Decisions (2026-11-29):
   action stays "Clear food & water logs" (it clears local logs and keeps the
   account) instead of Figma's "Delete account & data". The confirmation copy
   says what is actually cleared.
-- The switches stay the existing settings ("Use goals & intake in AI
-  assistant", "Share anonymous usage diagnostics"). Figma's "Allow meal photo
-  processing" would claim photos go to an AI service, which the local
-  scanner does not do. Figma's "How photos are used" and "Review AI
-  estimates" text is shown as guidance.
+- The only switch is "Use goals & intake in AI assistant". "How your data is
+  used" describes the AI service and meal photos.
 - The "Open food diary" subtitle uses the Figma copy instead of the earlier
   live counts.
 

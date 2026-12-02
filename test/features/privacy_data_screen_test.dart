@@ -153,14 +153,16 @@ void main() {
     expect(find.text('View & review your logged food entries'), findsOne);
     expect(find.text('Privacy & AI data'), findsOneWidget);
     expect(find.text('Use goals & intake in AI assistant'), findsOneWidget);
-    expect(find.text('Share anonymous usage diagnostics'), findsOneWidget);
+    // Only settings that do something are offered.
+    expect(find.text('Share anonymous usage diagnostics'), findsNothing);
+    expect(find.text('Review AI estimates'), findsNothing);
+    expect(find.text('Verify your email'), findsNothing);
     expect(find.text('How your data is used'), findsOneWidget);
-    expect(find.text('Review AI estimates'), findsOneWidget);
     expect(find.text('Manage account data'), findsOneWidget);
     expect(find.text('Request data export'), findsOneWidget);
     expect(find.text('Clear food & water logs'), findsOneWidget);
     expect(find.text('Confirm log deletion'), findsNothing);
-    expect(find.byType(Switch), findsNWidgets(2));
+    expect(find.byType(Switch), findsOneWidget);
   });
 
   testWidgets('"Open food diary" opens the diary', (tester) async {
@@ -172,18 +174,15 @@ void main() {
     expect(find.text('Food diary screen'), findsOneWidget);
   });
 
-  testWidgets('the switches save the privacy settings', (tester) async {
+  testWidgets('the AI switch saves the privacy setting', (tester) async {
     final repository = await _open(tester);
 
-    await _tapVisible(tester, _switchFor('Share anonymous usage diagnostics'));
-    await _flushUi(tester);
     await _tapVisible(tester, _switchFor('Use goals & intake in AI assistant'));
     await _flushUi(tester);
 
     final saved = await tester.runAsync(repository.getSettings);
-    expect(saved!.shareAnonymousAnalytics, isTrue);
     // Off by default, so tapping the switch turns it on.
-    expect(saved.allowAiContext, isTrue);
+    expect(saved!.allowAiContext, isTrue);
   });
 
   testWidgets('a data export opens the export dialog', (tester) async {
