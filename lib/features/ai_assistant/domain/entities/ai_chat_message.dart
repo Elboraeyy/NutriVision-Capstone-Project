@@ -1,5 +1,15 @@
 enum AiChatSender { user, assistant }
 
+/// Where an assistant reply came from.
+enum AiReplySource {
+  /// The AI service (Gemini).
+  ai,
+
+  /// The built-in rule-based assistant, used when the AI service is off,
+  /// unavailable, or could not be used.
+  local,
+}
+
 /// Single message in an AI Nutrition Assistant conversation.
 class AiChatMessage {
   const AiChatMessage({
@@ -7,25 +17,41 @@ class AiChatMessage {
     required this.sender,
     required this.text,
     required this.timestamp,
-    this.suggestedRecipeId,
+    this.suggestedRecipeIds = const [],
+    this.source = AiReplySource.local,
   });
 
   final String id;
   final AiChatSender sender;
   final String text;
   final DateTime timestamp;
-  final String? suggestedRecipeId;
+
+  /// Catalog recipes the reply recommends, in the order it names them.
+  final List<String> suggestedRecipeIds;
+
+  /// Where an assistant reply came from (user messages keep the default).
+  final AiReplySource source;
+
+  /// The first recommended recipe, if any.
+  String? get suggestedRecipeId =>
+      suggestedRecipeIds.isEmpty ? null : suggestedRecipeIds.first;
+
+  bool get fromAi =>
+      sender == AiChatSender.assistant && source == AiReplySource.ai;
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'sender': sender.name,
     'text': text,
     'timestamp': timestamp.toIso8601String(),
-    'suggestedRecipeId': suggestedRecipeId,
+    'suggestedRecipeIds': suggestedRecipeIds,
+    'source': source.name,
   };
 
   factory AiChatMessage.fromJson(Map<String, dynamic> json) {
     final senderName = json['sender'] as String? ?? 'assistant';
+    final ids = json['suggestedRecipeIds'];
+    final legacy = json['suggestedRecipeId'];
     return AiChatMessage(
       id: json['id'] as String? ?? '',
       sender: senderName == 'user' ? AiChatSender.user : AiChatSender.assistant,
@@ -33,7 +59,14 @@ class AiChatMessage {
       timestamp:
           DateTime.tryParse(json['timestamp'] as String? ?? '') ??
           DateTime.now(),
-      suggestedRecipeId: json['suggestedRecipeId'] as String?,
+      suggestedRecipeIds: ids is List
+          ? [
+              for (final id in ids)
+                if (id is String && id.isNotEmpty) id,
+            ]
+          : [if (legacy is String && legacy.isNotEmpty) legacy],
+      // Messages saved before the source was recorded are treated as local.
+      source: json['source'] == 'ai' ? AiReplySource.ai : AiReplySource.local,
     );
   }
 }

@@ -35,6 +35,34 @@ AiMessageSubmitted → AiAssistantBloc → SendAiMessage → AiAssistantReposito
 The account-switch rules of the sync phases still apply: a reply prepared for
 one account is never shown or stored for another (`UserScopeGate`).
 
+## 2a. Chat recommendations (2026-12-02)
+
+A reply can recommend up to three recipes from the catalog, and every card
+matches what the reply says.
+
+- **Candidates.** `AiRecipeRanker` orders the allergy-checked recipes by how
+  well they fit the question (words in the title, tags, or ingredients), the
+  meal slot named in the question (English or Arabic) or else the current
+  hour, and the calories left today; up to 16 go to the proxy with their
+  macros and meal types.
+- **Context.** The request also carries the user's local time and meal slot
+  ("Late night" after 22:00 suggests something light).
+- **Answer.** The model must write each recommended recipe's exact title in
+  its reply and list the ids of exactly those recipes (`recipeIds`, at most
+  three). The proxy drops ids that were not offered; the app also drops any
+  id whose title is not in the reply text, so a card never shows a recipe
+  the text did not mention. Without personal data allowed, no cards.
+- **Safety net.** A reply that names something on the user's allergy list
+  (ignoring "dairy-free", "without nuts", and similar) gets no cards and a
+  warning line.
+- **Honest labels.** Each reply records its source. Cards of an AI reply say
+  "AI suggestion"; the built-in assistant's reply says "Suggested for you" and
+  carries the note "Reply from the built-in assistant; the AI service was not
+  used". The built-in assistant's replies, and the questions they answered,
+  are not sent back to the AI as history.
+- **Limits.** At least 2 seconds between messages and at most 10 a minute
+  (client side, nothing stored), to protect the free quota.
+
 ## 2b. Meal photo scan
 
 The same Edge Function has a second mode, `scan`, for the meal photo scan

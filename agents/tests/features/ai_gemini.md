@@ -46,6 +46,20 @@ token for protected services", case 10), and
 `backend/supabase/functions/ai-chat/logic_test.ts` (case 11, Deno; written but
 not run in this environment).
 
+## Chat recommendations (2026-12-02)
+
+Cases: several recipes become several cards, each only when its title is in
+the reply; candidates follow the question, the slot, and the calories left;
+the request carries the local time and meal slot; the built-in assistant's
+replies are not sent as history; allergen mentions give a warning and no
+cards ("peanut-free" does not); labels say AI or built-in; each card adds its
+own recipe to the diary; sends are limited to one per 2 s and 10 per minute.
+Executable tests: `test/features/ai_remote_chat_test.dart`,
+`test/features/ai_chat_suggestions_test.dart`, and the updated
+`test/features/ai_conversation_screen_test.dart`; function side in
+`logic_test.ts` (also checked with Node). After this change the function must
+be deployed again.
+
 ## Manual check (owner, after deploying the function and secrets)
 
 1. Signed in, ask "What should I eat for dinner?": a Gemini-style answer

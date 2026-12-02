@@ -125,7 +125,7 @@ async function handleChat(raw: unknown, apiKey: string, model: string): Promise<
     logBadReply(result.data);
     return json(502, { error: "bad_reply" });
   }
-  return json(200, { reply: reply.reply, recipeId: reply.recipeId });
+  return json(200, { reply: reply.reply, recipeIds: reply.recipeIds });
 }
 
 async function handleScan(raw: unknown, apiKey: string, model: string): Promise<Response> {

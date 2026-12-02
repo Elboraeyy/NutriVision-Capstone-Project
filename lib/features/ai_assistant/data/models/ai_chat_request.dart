@@ -44,6 +44,8 @@ class AiHistoryTurn {
 
 class AiNutritionContext {
   const AiNutritionContext({
+    this.localTime,
+    this.mealSlot,
     this.goal,
     this.dietaryPreferences = const [],
     this.allergies = const [],
@@ -51,6 +53,11 @@ class AiNutritionContext {
     required this.today,
   });
 
+  /// The user's local time, "HH:MM", so answers fit the hour.
+  final String? localTime;
+
+  /// Breakfast, Lunch, Dinner, Snack, or Late night.
+  final String? mealSlot;
   final String? goal;
   final List<String> dietaryPreferences;
   final List<String> allergies;
@@ -63,6 +70,8 @@ class AiNutritionContext {
   final Map<String, int> today;
 
   Map<String, Object?> toJson() => {
+    'localTime': localTime,
+    'mealSlot': mealSlot,
     'goal': goal,
     'dietaryPreferences': dietaryPreferences,
     'allergies': allergies,
@@ -77,25 +86,38 @@ class AiCandidateRecipe {
     required this.title,
     required this.calories,
     required this.protein,
+    this.carbs = '',
+    this.fat = '',
+    this.mealTypes = const [],
   });
 
   final String id;
   final String title;
   final int calories;
   final String protein;
+  final String carbs;
+  final String fat;
+
+  /// For example `lunch`, `dinner`; empty when the catalog does not say.
+  final List<String> mealTypes;
 
   Map<String, Object?> toJson() => {
     'id': id,
     'title': title,
     'calories': calories,
     'protein': protein,
+    'carbs': carbs,
+    'fat': fat,
+    'mealTypes': mealTypes,
   };
 }
 
 /// A reply from the AI proxy.
 class AiRemoteReply {
-  const AiRemoteReply({required this.text, this.recipeId});
+  const AiRemoteReply({required this.text, this.recipeIds = const []});
 
   final String text;
-  final String? recipeId;
+
+  /// The candidate recipes the reply recommends, in order.
+  final List<String> recipeIds;
 }

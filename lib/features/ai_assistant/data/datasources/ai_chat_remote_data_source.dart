@@ -68,10 +68,16 @@ class SupabaseAiChatRemoteDataSource implements AiChatRemoteDataSource {
     if (data is! Map) throw const AiChatUnavailableException('bad_reply');
     final reply = data['reply'];
     if (reply is! String) throw const AiChatUnavailableException('bad_reply');
-    final recipeId = data['recipeId'];
+    final ids = data['recipeIds'];
+    final legacy = data['recipeId'];
     return AiRemoteReply(
       text: reply,
-      recipeId: recipeId is String && recipeId.isNotEmpty ? recipeId : null,
+      recipeIds: ids is List
+          ? [
+              for (final id in ids)
+                if (id is String && id.isNotEmpty) id,
+            ]
+          : [if (legacy is String && legacy.isNotEmpty) legacy],
     );
   }
 }

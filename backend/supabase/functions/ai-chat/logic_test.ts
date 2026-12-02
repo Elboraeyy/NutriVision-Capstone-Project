@@ -55,7 +55,7 @@ Deno.test("without context there are no candidates and a general prompt", () => 
 
 Deno.test("limits history and candidates", () => {
   const history = Array.from({ length: 20 }, (_, i) => ({ role: "user", text: `m${i}` }));
-  const candidates = Array.from({ length: 30 }, (_, i) => ({
+  const candidates = Array.from({ length: 40 }, (_, i) => ({
     id: `r${i}`,
     title: "T",
     calories: 100,
@@ -67,22 +67,70 @@ Deno.test("limits history and candidates", () => {
   assertEquals(parsed.candidates.length, MAX_CANDIDATES);
 });
 
-Deno.test("accepts a valid reply and a candidate recipe id", () => {
+Deno.test("accepts a valid reply and the candidate recipes it names", () => {
   const data = {
     candidates: [
-      { content: { parts: [{ text: JSON.stringify({ reply: "Try the bowl.", recipeId: "r1" }) }] } },
+      {
+        content: {
+          parts: [{ text: JSON.stringify({ reply: "Try the bowl or the soup.", recipeIds: ["r1", "r2"] }) }],
+        },
+      },
     ],
   };
-  assertEquals(parseGeminiReply(data, new Set(["r1"])), { reply: "Try the bowl.", recipeId: "r1" });
+  assertEquals(parseGeminiReply(data, new Set(["r1", "r2", "r3"])), {
+    reply: "Try the bowl or the soup.",
+    recipeIds: ["r1", "r2"],
+  });
 });
 
-Deno.test("drops a recipe id that is not a candidate", () => {
+Deno.test("drops ids that are not candidates, repeats, and more than three", () => {
   const data = {
     candidates: [
-      { content: { parts: [{ text: JSON.stringify({ reply: "Try this.", recipeId: "x9" }) }] } },
+      {
+        content: {
+          parts: [{ text: JSON.stringify({ reply: "Ideas.", recipeIds: ["x9", "r1", "r1", "r2", "r3", "r4"] }) }],
+        },
+      },
     ],
   };
-  assertEquals(parseGeminiReply(data, new Set(["r1"])), { reply: "Try this.", recipeId: null });
+  assertEquals(parseGeminiReply(data, new Set(["r1", "r2", "r3", "r4"])), {
+    reply: "Ideas.",
+    recipeIds: ["r1", "r2", "r3"],
+  });
+});
+
+Deno.test("an old single recipeId is still understood", () => {
+  const data = {
+    candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Try this.", recipeId: "r1" }) }] } }],
+  };
+  assertEquals(parseGeminiReply(data, new Set(["r1"])), { reply: "Try this.", recipeIds: ["r1"] });
+});
+
+Deno.test("the chat request keeps the local time, meal slot, and richer candidates", () => {
+  const parsed = parseRequest({
+    message: "Dinner idea?",
+    context: { ...context, localTime: "03:12", mealSlot: "Late night" },
+    candidates: [
+      { id: "r1", title: "Bowl", calories: 500, protein: "30 g", carbs: "50 g", fat: "15 g", mealTypes: ["dinner", "lunch"] },
+    ],
+  });
+  if (typeof parsed === "string") throw new Error(parsed);
+  assertEquals(parsed.context?.localTime, "03:12");
+  assertEquals(parsed.context?.mealSlot, "Late night");
+  assertEquals(parsed.candidates[0].mealTypes, ["dinner", "lunch"]);
+  const prompt = JSON.stringify(buildGeminiBody(parsed));
+  assertEquals(prompt.includes("Local time: 03:12 (Late night)"), true);
+  assertEquals(prompt.includes("recipeIds"), true);
+});
+
+Deno.test("a bad local time or meal slot is dropped", () => {
+  const parsed = parseRequest({
+    message: "Hi",
+    context: { ...context, localTime: "evening", mealSlot: "Brunch" },
+  });
+  if (typeof parsed === "string") throw new Error(parsed);
+  assertEquals(parsed.context?.localTime, undefined);
+  assertEquals(parsed.context?.mealSlot, undefined);
 });
 
 Deno.test("rejects malformed, empty, or oversized replies", () => {
