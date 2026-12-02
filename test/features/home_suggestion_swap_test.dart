@@ -201,7 +201,7 @@ void main() {
         );
         expect(swap, findsOneWidget);
         await tester.runAsync(
-          () => Scrollable.ensureVisible(tester.element(swap), alignment: 0.5),
+          () => Scrollable.ensureVisible(tester.element(swap), alignment: 1.0),
         );
         await tester.pump();
         expect(tester.takeException(), isNull);

@@ -6,6 +6,7 @@ class HomeDashboard {
     required this.water,
     this.recentMeal,
     this.suggestion,
+    this.hasLoggedMeals = true,
   });
 
   final String dayLabel;
@@ -14,6 +15,10 @@ class HomeDashboard {
   final WaterSummary water;
   final RecentMeal? recentMeal;
   final MealSuggestion? suggestion;
+
+  /// Whether the user has ever logged a meal. A new user (false) sees the
+  /// "Get started" card on Home.
+  final bool hasLoggedMeals;
 }
 
 class NutritionSummary {

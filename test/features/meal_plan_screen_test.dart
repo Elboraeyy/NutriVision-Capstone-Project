@@ -214,6 +214,8 @@ void main() {
     expect(find.text(_dayTitle(today)), findsNWidgets(2));
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Generate plan'), findsOneWidget);
+    // One line tells a new user how the plan relates to the Food Diary.
+    expect(find.textContaining('Tick a meal when you eat it'), findsOneWidget);
     expect(find.text('Planned nutrition'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^kcal / [\d,]+ target$')), findsOne);
     expect(find.text('Protein'), findsOneWidget);
