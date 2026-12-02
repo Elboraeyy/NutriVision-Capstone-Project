@@ -13,13 +13,14 @@ import '../../domain/entities/meal_scan_exception.dart';
 import '../bloc/meal_scan_bloc.dart';
 import '../widgets/meal_scan_texts.dart';
 import '../widgets/camera_scanner_widgets.dart';
+import '../widgets/live_camera_viewfinder.dart';
 import '../../../../core/widgets/app_flow_header.dart';
 
 /// Thin route screen for scanning a meal using the camera or gallery.
 ///
 /// A chosen photo is analyzed by the AI service (after the user allowed it
 /// once); the Analyzing screen opens while that runs.
-class CameraScannerScreen extends StatelessWidget {
+class CameraScannerScreen extends StatefulWidget {
   const CameraScannerScreen({
     super.key,
     this.onBack,
@@ -31,7 +32,38 @@ class CameraScannerScreen extends StatelessWidget {
   final VoidCallback? onChoosePhoto;
   final VoidCallback? onTakePhoto;
 
+  @override
+  State<CameraScannerScreen> createState() => _CameraScannerScreenState();
+}
+
+class _CameraScannerScreenState extends State<CameraScannerScreen> {
   static const double _headerHeight = AppFlowHeader.height;
+
+  /// Takes the photo from the live viewfinder.
+  final MealCameraHandle _camera = MealCameraHandle();
+
+  /// Take photo: from the live camera in the app when it runs, otherwise the
+  /// system camera.
+  Future<void> _takePhoto(BuildContext context) async {
+    if (!_camera.isReady) {
+      _request(context, MealPhotoSource.camera);
+      return;
+    }
+    try {
+      final photo = await _camera.capture();
+      if (!context.mounted) return;
+      context.read<MealScanBloc>().add(MealScanPhotoProvided(photo));
+    } on MealScanException catch (error) {
+      if (!context.mounted) return;
+      AppToast.show(
+        context,
+        message: mealScanFailureMessage(error.failure),
+        type: AppToastType.error,
+      );
+    } catch (_) {
+      // Isolated widget tests without a MealScanBloc provider.
+    }
+  }
 
   void _request(BuildContext context, MealPhotoSource source) {
     try {
@@ -77,14 +109,15 @@ class CameraScannerScreen extends StatelessWidget {
         header: AppFlowHeader(
           title: 'Scan your meal',
           subtitle: 'A quick photo. A clearer food diary.',
-          onBack: onBack ?? () => Navigator.maybePop(context),
+          onBack: widget.onBack ?? () => Navigator.maybePop(context),
         ),
         body: _CameraScannerBody(
           headerHeight: _headerHeight,
+          camera: _camera,
           onChoosePhoto:
-              onChoosePhoto ?? () => _request(context, MealPhotoSource.gallery),
-          onTakePhoto:
-              onTakePhoto ?? () => _request(context, MealPhotoSource.camera),
+              widget.onChoosePhoto ??
+              () => _request(context, MealPhotoSource.gallery),
+          onTakePhoto: widget.onTakePhoto ?? () => _takePhoto(context),
         ),
       ),
     );
@@ -105,11 +138,13 @@ class CameraScannerScreen extends StatelessWidget {
 class _CameraScannerBody extends StatelessWidget {
   const _CameraScannerBody({
     required this.headerHeight,
+    required this.camera,
     required this.onChoosePhoto,
     required this.onTakePhoto,
   });
 
   final double headerHeight;
+  final MealCameraHandle camera;
   final VoidCallback onChoosePhoto;
   final VoidCallback onTakePhoto;
 
@@ -129,7 +164,7 @@ class _CameraScannerBody extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const ScannerViewfinder(),
+          LiveCameraViewfinder(handle: camera),
           gap,
           Text(
             'Keep the whole meal in view',

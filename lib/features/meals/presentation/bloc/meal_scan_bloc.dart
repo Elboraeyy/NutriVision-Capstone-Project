@@ -26,6 +26,7 @@ class MealScanState {
     this.scanned,
     this.failure,
     this.pendingSource,
+    this.pendingPhoto,
   });
 
   final MealScanStatus status;
@@ -37,6 +38,9 @@ class MealScanState {
 
   /// The source waiting for the user's answer to the consent question.
   final MealPhotoSource? pendingSource;
+
+  /// A photo already taken (from the live camera) that waits for the answer.
+  final MealPhoto? pendingPhoto;
 }
 
 sealed class MealScanEvent {
@@ -48,6 +52,13 @@ final class MealScanRequested extends MealScanEvent {
   const MealScanRequested(this.source);
 
   final MealPhotoSource source;
+}
+
+/// A photo was taken from the live camera in the app.
+final class MealScanPhotoProvided extends MealScanEvent {
+  const MealScanPhotoProvided(this.photo);
+
+  final MealPhoto photo;
 }
 
 /// The user answered the "send this photo to the AI service?" question.
@@ -76,6 +87,7 @@ class MealScanBloc extends Bloc<MealScanEvent, MealScanState> {
        _setConsent = setConsent,
        super(const MealScanState()) {
     on<MealScanRequested>(_onRequested);
+    on<MealScanPhotoProvided>(_onPhotoProvided);
     on<MealScanConsentAnswered>(_onConsent);
     on<MealScanReset>((event, emit) => emit(const MealScanState()));
   }
@@ -106,19 +118,77 @@ class MealScanBloc extends Bloc<MealScanEvent, MealScanState> {
     await _run(event.source, emit);
   }
 
+  Future<void> _onPhotoProvided(
+    MealScanPhotoProvided event,
+    Emitter<MealScanState> emit,
+  ) async {
+    if (_busy) return;
+    if (await _getConsent() != true) {
+      emit(
+        MealScanState(
+          status: MealScanStatus.needsConsent,
+          pendingPhoto: event.photo,
+        ),
+      );
+      return;
+    }
+    await _analyzePhoto(event.photo, emit);
+  }
+
   Future<void> _onConsent(
     MealScanConsentAnswered event,
     Emitter<MealScanState> emit,
   ) async {
     final source = state.pendingSource;
-    if (state.status != MealScanStatus.needsConsent || source == null) return;
+    final photo = state.pendingPhoto;
+    if (state.status != MealScanStatus.needsConsent ||
+        (source == null && photo == null)) {
+      return;
+    }
     if (!event.allowed) {
       // "Not now": nothing is stored, so the question comes back next time.
       emit(const MealScanState());
       return;
     }
     await _setConsent(true);
-    await _run(source, emit);
+    if (photo != null) {
+      await _analyzePhoto(photo, emit);
+    } else {
+      await _run(source!, emit);
+    }
+  }
+
+  Future<void> _analyzePhoto(
+    MealPhoto photo,
+    Emitter<MealScanState> emit,
+  ) async {
+    try {
+      emit(MealScanState(status: MealScanStatus.analyzing, photo: photo));
+      final scanned = await _analyze(photo);
+      emit(
+        MealScanState(
+          status: MealScanStatus.done,
+          photo: photo,
+          scanned: scanned,
+        ),
+      );
+    } on MealScanException catch (error) {
+      emit(
+        MealScanState(
+          status: MealScanStatus.failure,
+          photo: photo,
+          failure: error.failure,
+        ),
+      );
+    } on Object {
+      emit(
+        MealScanState(
+          status: MealScanStatus.failure,
+          photo: photo,
+          failure: MealScanFailure.unavailable,
+        ),
+      );
+    }
   }
 
   Future<void> _run(MealPhotoSource source, Emitter<MealScanState> emit) async {
