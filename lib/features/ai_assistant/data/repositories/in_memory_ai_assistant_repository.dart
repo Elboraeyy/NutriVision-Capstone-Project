@@ -427,15 +427,15 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
             '$text\n\nNote: this mentions ${mentioned.join(', ')}, which is '
             'on your allergy list. Check the ingredients before you eat it.';
       }
-      // Recipes the AI wrote itself: shown only when named in the reply, at
-      // most two, once each, and never when an ingredient is on the user's
+      // Recipes the AI wrote itself: at most two, once each (the title may
+      // be in another language than the reply), and never when an ingredient is on the user's
       // allergy list (checked here from the ingredient names).
       var generated = <AiGeneratedRecipe>[];
       final seenTitles = <String>{};
       final removedFor = <String>{};
       for (final recipe in reply.generatedRecipes) {
         final key = _plain(recipe.title);
-        if (key.isEmpty || !plain.contains(key) || !seenTitles.add(key)) {
+        if (key.isEmpty || !seenTitles.add(key)) {
           continue;
         }
         final hit = Allergens.matching(

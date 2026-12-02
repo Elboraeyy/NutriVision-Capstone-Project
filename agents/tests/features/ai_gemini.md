@@ -62,13 +62,13 @@ be deployed again.
 
 ## AI-generated recipes (2026-12-02)
 
-Cases: a complete recipe named in the reply becomes a card labelled
-"AI-generated recipe"; one not named in the reply is dropped; one with the
+Cases: a complete recipe becomes a card labelled
+"AI-generated recipe" even when its title is in another language than the
+reply; one with the
 user's allergen is removed with a note; at most two, once each; the built-in
 reply never has any; the details screen shows ingredients and steps without
 saving or planning; the diary entry has no recipe link. Proxy side: missing
-steps, quantities, wrong calories, or a title absent from the reply drop the
-recipe. Executable tests: `test/features/ai_generated_recipes_test.dart` and
+steps, quantities, or wrong calories drop the recipe and log a reason code. Executable tests: `test/features/ai_generated_recipes_test.dart` and
 `logic_test.ts` (also checked with Node). The function must be deployed again.
 
 ## Manual check (owner, after deploying the function and secrets)

@@ -68,9 +68,10 @@ matches what the reply says.
 When no catalog recipe fits, or the user asks for a new recipe, the model may
 write up to two recipes of its own (`generatedRecipes` in the proxy reply).
 
-- **Complete or dropped.** The proxy keeps a recipe only when its title is in
-  the reply, it has at least two ingredients with quantities and two steps,
-  its numbers are in range, and its calories match its macros within 30%.
+- **Complete or dropped.** The proxy keeps a recipe only when it has at least two ingredients with quantities and two steps,
+  its numbers are in range, and its calories match its macros within 30%. A
+  rejected recipe is logged as a reason code only (`generated_recipe_dropped`),
+  never its text. The title may be in another language than the reply.
   The app checks the same shape again (`AiGeneratedRecipe.tryParse`).
 - **Allergies.** The app detects allergens from the ingredient names and
   removes any recipe that conflicts with the user's allergies, adding a note

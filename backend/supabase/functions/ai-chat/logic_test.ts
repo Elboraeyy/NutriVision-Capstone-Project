@@ -82,6 +82,7 @@ Deno.test("accepts a valid reply and the candidate recipes it names", () => {
     reply: "Try the bowl or the soup.",
     recipeIds: ["r1", "r2"],
     generatedRecipes: [],
+    droppedGenerated: [],
   });
 });
 
@@ -99,6 +100,7 @@ Deno.test("drops ids that are not candidates, repeats, and more than three", () 
     reply: "Ideas.",
     recipeIds: ["r1", "r2", "r3"],
     generatedRecipes: [],
+    droppedGenerated: [],
   });
 });
 
@@ -110,6 +112,7 @@ Deno.test("an old single recipeId is still understood", () => {
     reply: "Try this.",
     recipeIds: ["r1"],
     generatedRecipes: [],
+    droppedGenerated: [],
   });
 });
 
@@ -237,31 +240,33 @@ const goodRecipe = {
 };
 
 Deno.test("a complete recipe named in the reply is kept; unknown meal types are dropped", () => {
-  const out = parseGeneratedRecipes([goodRecipe], "Try lemon herb chicken and rice tonight.");
+  const out = parseGeneratedRecipes([goodRecipe]);
   assertEquals(out.length, 1);
   assertEquals(out[0].mealTypes, ["Dinner"]);
 });
 
-Deno.test("a generated recipe is dropped when its title is not in the reply", () => {
-  assertEquals(parseGeneratedRecipes([goodRecipe], "Try something light."), []);
+Deno.test("a generated recipe is kept when its title is in another language than the reply", () => {
+  const out = parseGeneratedRecipes([{ ...goodRecipe, title: "Koshari" }]);
+  assertEquals(out.length, 1);
 });
 
 Deno.test("a generated recipe without steps, quantities, or with wrong calories is dropped", () => {
-  const reply = "Lemon Herb Chicken & Rice";
-  assertEquals(parseGeneratedRecipes([{ ...goodRecipe, steps: ["One."] }], reply), []);
+  const dropped: string[] = [];
+  assertEquals(parseGeneratedRecipes([{ ...goodRecipe, steps: ["One."] }], dropped), []);
   assertEquals(
-    parseGeneratedRecipes([{ ...goodRecipe, ingredients: [{ name: "rice", quantity: "" }, { name: "egg", quantity: "" }] }], reply),
+    parseGeneratedRecipes([{ ...goodRecipe, ingredients: [{ name: "rice", quantity: "" }, { name: "egg", quantity: "" }] }], dropped),
     [],
   );
-  assertEquals(parseGeneratedRecipes([{ ...goodRecipe, calories: 1500 }], reply), []);
-  assertEquals(parseGeneratedRecipes([{ ...goodRecipe, calories: -5 }], reply), []);
+  assertEquals(parseGeneratedRecipes([{ ...goodRecipe, calories: 1500 }], dropped), []);
+  assertEquals(parseGeneratedRecipes([{ ...goodRecipe, calories: -5 }], dropped), []);
+  assertEquals(dropped, ["steps", "ingredients", "macro_mismatch", "number_range"]);
 });
 
 Deno.test("at most two generated recipes, each title once", () => {
   const a = { ...goodRecipe, title: "Recipe A" };
   const b = { ...goodRecipe, title: "Recipe B" };
   const c = { ...goodRecipe, title: "Recipe C" };
-  const out = parseGeneratedRecipes([a, a, b, c], "Recipe A, Recipe B and Recipe C");
+  const out = parseGeneratedRecipes([a, a, b, c]);
   assertEquals(out.map((r) => r.title), ["Recipe A", "Recipe B"]);
 });
 

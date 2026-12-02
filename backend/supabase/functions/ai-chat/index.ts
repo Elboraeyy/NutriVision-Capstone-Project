@@ -125,6 +125,9 @@ async function handleChat(raw: unknown, apiKey: string, model: string): Promise<
     logBadReply(result.data);
     return json(502, { error: "bad_reply" });
   }
+  if (reply.droppedGenerated.length > 0) {
+    console.error("generated_recipe_dropped", reply.droppedGenerated.join(","));
+  }
   return json(200, {
     reply: reply.reply,
     recipeIds: reply.recipeIds,
