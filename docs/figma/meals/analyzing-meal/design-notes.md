@@ -27,7 +27,7 @@ Status: implemented
 
 | Item | Decision | Class |
 | --- | --- | --- |
-| "Continue to review" | Kept above Cancel, styled as a 52 green pill. Figma only shows the in-progress state, and nothing advances automatically without a real analysis backend | Inferred, preserves behaviour |
+| "Continue to review" | Kept above Cancel, styled as a 52 green pill. Figma only shows the in-progress state. Since the Gemini analysis works, the review opens by itself when the estimate is ready (owner request, 2026-12-03), replacing this screen so Back returns to the scanner; the button stays as a fallback | Owner decision |
 | "AI VISION" chip, photo shadow | Removed; not in Figma | Confirmed |
 | Back action | Still cancels: clears the draft, then goes back | Confirmed, existing behaviour |
 | Status text | "…" character, as in Figma; the existing test was updated | Confirmed |

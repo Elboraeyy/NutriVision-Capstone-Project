@@ -49,9 +49,11 @@ and a one-time consent kept on the device.
    service unavailable (offline, signed out, timeout), free limit used up,
    unreadable or oversized photo, camera or photos not allowed. Cancelling
    the camera does nothing.
-6. A second request while one runs is ignored; a result that arrives before
+6. When the estimate is ready, the review opens by itself in place of the
+   Analyzing screen; Back from the review returns to the scanner.
+7. A second request while one runs is ignored; a result that arrives before
    the Analyzing screen is built still reaches review.
-7. On the proxy: bad photo types, bad base64, and oversized photos are
+8. On the proxy: bad photo types, bad base64, and oversized photos are
    rejected; a reply is checked; links are stripped; a photo without food is
    `not_food`; a food reply with no usable item is `no_items` (422), which
    the app shows as an unreadable photo, not as an unavailable service; a
