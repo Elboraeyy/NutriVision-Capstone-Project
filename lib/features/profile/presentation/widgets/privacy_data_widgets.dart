@@ -229,21 +229,17 @@ class _InfoBlock extends StatelessWidget {
   }
 }
 
-/// Soft green "Privacy & AI data" card: the AI context and diagnostics
-/// switches, how photos are used and the AI estimate reminder.
+/// Soft green "Privacy & AI data" card: the AI context switch and how the AI
+/// service and meal photos are used.
 class PrivacyAndAiDataCard extends StatelessWidget {
   const PrivacyAndAiDataCard({
     super.key,
     required this.allowAiContext,
-    required this.shareAnonymousAnalytics,
     required this.onToggleAiContext,
-    required this.onToggleDiagnostics,
   });
 
   final bool allowAiContext;
-  final bool shareAnonymousAnalytics;
   final ValueChanged<bool> onToggleAiContext;
-  final ValueChanged<bool> onToggleDiagnostics;
 
   @override
   Widget build(BuildContext context) {
@@ -267,13 +263,6 @@ class PrivacyAndAiDataCard extends StatelessWidget {
             onChanged: onToggleAiContext,
           ),
           _divider(context),
-          _SwitchRow(
-            title: 'Share anonymous usage diagnostics',
-            subtitle: 'Helps improve food recognition and scanner reliability.',
-            value: shareAnonymousAnalytics,
-            onChanged: onToggleDiagnostics,
-          ),
-          _divider(context),
           const _InfoBlock(
             title: 'How your data is used',
             body:
@@ -282,14 +271,6 @@ class PrivacyAndAiDataCard extends StatelessWidget {
                 'and allergies are sent. A meal photo you scan is sent to '
                 'Gemini only after you allow it, and NutriVision does not '
                 'save it.',
-          ),
-          _divider(context),
-          const _InfoBlock(
-            title: 'Review AI estimates',
-            body:
-                'AI answers and nutrition values can be inaccurate. Confirm '
-                'values before saving a log entry, and read ingredient labels '
-                'for allergens.',
           ),
         ],
       ),
@@ -708,123 +689,6 @@ class _DeleteAccountPasswordDialogState
           child: const Text('Delete account'),
         ),
       ],
-    );
-  }
-}
-
-/// "Verify your email": shown only while a password account's email is not
-/// verified. The app stays usable; the card offers to send the link again
-/// and to check after the user opened it.
-class EmailVerificationCard extends StatelessWidget {
-  const EmailVerificationCard({
-    super.key,
-    required this.email,
-    required this.isSending,
-    required this.isChecking,
-    required this.onResend,
-    required this.onCheck,
-  });
-
-  final String email;
-  final bool isSending;
-  final bool isChecking;
-  final VoidCallback onResend;
-  final VoidCallback onCheck;
-
-  @override
-  Widget build(BuildContext context) {
-    double v(double base) => AppResponsive.value(context, base);
-    final busy = isSending || isChecking;
-    final buttonText = TextStyle(
-      fontSize: AppResponsive.font(context, 14),
-      fontWeight: FontWeight.w700,
-    );
-    Widget progress(String label) => SizedBox.square(
-      dimension: v(18),
-      child: CircularProgressIndicator(
-        strokeWidth: 2,
-        color: AppColors.darkGreen,
-        semanticsLabel: label,
-      ),
-    );
-    return PrivacySectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.mark_email_unread_outlined,
-                color: AppColors.darkGreen,
-                size: v(24),
-              ),
-              SizedBox(width: v(10)),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    'Verify your email',
-                    style: _cardTitleStyle(context),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: v(10)),
-          Text(
-            email.isEmpty
-                ? 'We sent you a verification link. Open it to confirm '
-                      'your email; it helps you recover your account.'
-                : 'We sent a verification link to $email. Open it to '
-                      'confirm your email; it helps you recover your account.',
-            style: _bodyStyle(context),
-          ),
-          SizedBox(height: v(14)),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: v(48),
-                  child: OutlinedButton(
-                    onPressed: busy ? null : onResend,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.darkGreen,
-                      side: const BorderSide(color: AppColors.borderGreen),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: isSending
-                        ? progress('Sending')
-                        : FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text('Resend email', style: buttonText),
-                          ),
-                  ),
-                ),
-              ),
-              SizedBox(width: v(12)),
-              Expanded(
-                child: SizedBox(
-                  height: v(48),
-                  child: FilledButton(
-                    onPressed: busy ? null : onCheck,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.green,
-                      foregroundColor: Colors.white,
-                      shape: const StadiumBorder(),
-                    ),
-                    child: isChecking
-                        ? progress('Checking')
-                        : FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text("I've verified", style: buttonText),
-                          ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

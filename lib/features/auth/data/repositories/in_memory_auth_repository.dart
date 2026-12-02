@@ -174,16 +174,6 @@ class InMemoryAuthRepository implements AuthRepository {
   @override
   bool get lastSessionEndWasAccountDeletion => _endingByDeletion;
 
-  /// Local test accounts have no email to verify.
-  @override
-  bool get emailNeedsVerification => false;
-
-  @override
-  Future<void> sendEmailVerification() async {}
-
-  @override
-  Future<bool> refreshEmailVerification() async => false;
-
   /// Local test accounts have no server token.
   @override
   Future<String?> getIdToken() async => null;

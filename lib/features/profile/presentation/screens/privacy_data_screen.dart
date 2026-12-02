@@ -12,14 +12,13 @@ import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../auth/domain/entities/reauth_method.dart';
-import '../../../auth/presentation/bloc/email_verification_bloc.dart';
 import '../../../../core/widgets/app_flow_header.dart';
 import '../bloc/profile_bloc.dart';
 import '../widgets/privacy_data_widgets.dart';
 import '../widgets/profile_widgets.dart';
 
 /// Privacy & Data Management (Figma "Privacy & Data Management", 206:5750,
-/// route `profile-privacy`): the food diary link, AI and diagnostics
+/// route `profile-privacy`): the food diary link, AI data
 /// switches, the local data export and clearing food & water logs.
 class PrivacyDataScreen extends StatefulWidget {
   const PrivacyDataScreen({super.key});
@@ -262,19 +261,11 @@ class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _EmailVerificationSection(),
-                SizedBox(height: v(16)),
                 PrivacyAndAiDataCard(
                   allowAiContext: settings.allowAiContext,
-                  shareAnonymousAnalytics: settings.shareAnonymousAnalytics,
                   onToggleAiContext: (value) => bloc?.add(
                     ProfileSettingsUpdated(
                       settings.copyWith(allowAiContext: value),
-                    ),
-                  ),
-                  onToggleDiagnostics: (value) => bloc?.add(
-                    ProfileSettingsUpdated(
-                      settings.copyWith(shareAnonymousAnalytics: value),
                     ),
                   ),
                 ),
@@ -323,85 +314,6 @@ class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// The "Verify your email" card while the signed-in password account's
-/// email is not verified; nothing for verified and Google accounts (or when
-/// no [EmailVerificationBloc] is provided).
-class _EmailVerificationSection extends StatefulWidget {
-  const _EmailVerificationSection();
-
-  @override
-  State<_EmailVerificationSection> createState() =>
-      _EmailVerificationSectionState();
-}
-
-class _EmailVerificationSectionState extends State<_EmailVerificationSection> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _maybeBloc()?.add(const EmailVerificationStarted());
-    });
-  }
-
-  EmailVerificationBloc? _maybeBloc() {
-    try {
-      return BlocProvider.of<EmailVerificationBloc>(context, listen: false);
-    } on FlutterError {
-      return null;
-    }
-  }
-
-  void _showFeedback(BuildContext context, EmailVerificationState state) {
-    final (message, type) = switch (state.feedback) {
-      EmailVerificationFeedback.sent => (
-        'Verification email sent to ${state.email}.',
-        AppToastType.success,
-      ),
-      EmailVerificationFeedback.sendFailed => (
-        state.feedbackMessage ?? "We couldn't send the email. Try again.",
-        AppToastType.error,
-      ),
-      EmailVerificationFeedback.verified => (
-        'Your email is verified.',
-        AppToastType.success,
-      ),
-      EmailVerificationFeedback.stillUnverified => (
-        'Not verified yet. Open the link in the email, then try again.',
-        AppToastType.info,
-      ),
-      null => (null, AppToastType.info),
-    };
-    if (message != null) {
-      AppToast.show(context, message: message, type: type);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bloc = _maybeBloc();
-    if (bloc == null) return const SizedBox.shrink();
-    return BlocConsumer<EmailVerificationBloc, EmailVerificationState>(
-      bloc: bloc,
-      listenWhen: (previous, current) =>
-          previous.feedbackId != current.feedbackId,
-      listener: _showFeedback,
-      builder: (context, state) {
-        if (!state.needsVerification) return const SizedBox.shrink();
-        return Padding(
-          padding: EdgeInsets.only(top: AppResponsive.value(context, 16)),
-          child: EmailVerificationCard(
-            email: state.email,
-            isSending: state.isSending,
-            isChecking: state.isChecking,
-            onResend: () => bloc.add(const EmailVerificationResendRequested()),
-            onCheck: () => bloc.add(const EmailVerificationCheckRequested()),
-          ),
-        );
-      },
     );
   }
 }
