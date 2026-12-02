@@ -678,7 +678,7 @@ class FoodPreferencesCard extends StatelessWidget {
           ),
           SizedBox(height: v(14)),
           section(
-            title: 'Excluded ingredients',
+            title: 'Allergies & foods to avoid',
             items: excludedIngredients,
             empty: 'No excluded ingredients',
             tooltip: 'Edit excluded ingredients',

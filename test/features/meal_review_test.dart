@@ -184,10 +184,7 @@ void main() {
     await _pumpScanReview(tester, _FlakyMealsRepository());
 
     expect(find.text('Make it your meal'), findsOneWidget);
-    expect(
-      find.text('AI results & review · Not yet in your diary'),
-      findsOneWidget,
-    );
+    expect(find.text('Review the AI results · Not saved yet'), findsOneWidget);
     expect(find.text('Meal name'), findsOneWidget);
     expect(find.text('Chicken and rice bowl'), findsOneWidget);
     expect(find.text('Foods & portions'), findsOneWidget);
@@ -211,7 +208,7 @@ void main() {
     expect(find.text('Review meal details'), findsOneWidget);
     expect(find.text('Confirm & save'), findsNothing);
     expect(
-      find.text('Confirmed food updates Diary, Home and Progress together.'),
+      find.text('Saving adds this meal to your daily totals.'),
       findsOneWidget,
     );
     // The item-count chip is not part of the Figma frame.
@@ -346,7 +343,10 @@ void main() {
     );
 
     expect(find.text('Update your meal'), findsOneWidget);
-    expect(find.text('Changes update Diary, Home & Progress'), findsOneWidget);
+    expect(
+      find.text('Saved meals count toward your daily totals'),
+      findsOneWidget,
+    );
     expect(find.text('Update meal'), findsOneWidget);
 
     await _tapVisible(tester, find.text('Update meal'));

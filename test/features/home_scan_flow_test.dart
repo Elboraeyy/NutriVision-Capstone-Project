@@ -97,7 +97,7 @@ void main() {
         await _flushUi(tester);
         expect(find.byType(MealScreen), findsOneWidget);
         expect(
-          find.text('AI results & review · Not yet in your diary'),
+          find.text('Review the AI results · Not saved yet'),
           findsOneWidget,
         );
         expect(find.text('Chicken and rice bowl'), findsOneWidget);

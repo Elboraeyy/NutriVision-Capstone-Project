@@ -180,8 +180,7 @@ class _MealSavedSheet extends StatelessWidget {
                 SizedBox(width: v(8)),
                 Expanded(
                   child: Text(
-                    'Diary, Home nutrition & Progress updated — no retry '
-                    'needed',
+                    'Saved. Your Diary and Progress are updated.',
                     style: TextStyle(
                       color: AppColors.mutedGreen,
                       fontSize: AppResponsive.font(context, 13),

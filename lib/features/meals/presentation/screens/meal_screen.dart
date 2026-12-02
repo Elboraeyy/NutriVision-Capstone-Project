@@ -489,7 +489,7 @@ class _MealReviewBody extends StatelessWidget {
           SizedBox(height: AppResponsive.value(context, 12)),
           Center(
             child: Text(
-              'Confirmed food updates Diary, Home and Progress together.',
+              'Saving adds this meal to your daily totals.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: AppResponsive.font(context, 13),
