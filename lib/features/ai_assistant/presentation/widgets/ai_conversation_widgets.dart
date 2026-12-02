@@ -239,6 +239,73 @@ class AiUserBubble extends StatelessWidget {
   }
 }
 
+/// Shown while the user has not allowed the assistant to use their data:
+/// explains what changes and what is sent, with a button to turn it on.
+class AiContextBanner extends StatelessWidget {
+  const AiContextBanner({super.key, required this.onTurnOn});
+
+  final VoidCallback onTurnOn;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    return Semantics(
+      container: true,
+      label: 'Personalized answers are off',
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(v(16)),
+        decoration: BoxDecoration(
+          color: AppColors.softGreen,
+          borderRadius: BorderRadius.circular(v(24)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Personalized answers are off',
+              style: TextStyle(
+                color: AppColors.darkGreen,
+                fontSize: AppResponsive.font(context, 14),
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            SizedBox(height: v(6)),
+            Text(
+              'The assistant answers generally and cannot suggest recipes. '
+              'Turn this on to let it use your daily targets, daily totals, '
+              'diet and allergies. They are sent to the AI service with your '
+              'question; your name and email never are. You can turn it off '
+              'in Privacy & data.',
+              style: TextStyle(
+                color: AppColors.mutedGreen,
+                fontSize: AppResponsive.font(context, 13),
+                height: 1.4,
+              ),
+            ),
+            SizedBox(height: v(10)),
+            TextButton(
+              onPressed: onTurnOn,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.darkGreen,
+                minimumSize: Size(0, v(44)),
+                padding: EdgeInsets.symmetric(horizontal: v(8)),
+              ),
+              child: Text(
+                'Turn on personalized answers',
+                style: TextStyle(
+                  fontSize: AppResponsive.font(context, 14),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Soft green chip with a shield, e.g. "Flexitarian · No peanuts".
 class AiProfileChip extends StatelessWidget {
   const AiProfileChip({super.key, required this.label});

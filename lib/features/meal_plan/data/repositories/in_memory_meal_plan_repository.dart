@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../../../../core/storage/local_key_value_store.dart';
+import '../../../../core/utils/allergens.dart';
 import '../../../../core/storage/user_scope_gate.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../meals/domain/entities/logged_meal.dart';
@@ -31,11 +32,8 @@ class _MealTemplate {
   final Set<String> dietaryTags;
   final Set<String> keywords;
 
-  bool isSafeFor(Set<String> userAllergies) {
-    if (userAllergies.isEmpty || allergens.isEmpty) return true;
-    final lower = userAllergies.map((e) => e.toLowerCase()).toSet();
-    return !allergens.any((a) => lower.contains(a.toLowerCase()));
-  }
+  bool isSafeFor(Set<String> userAllergies) =>
+      !Allergens.conflicts(allergens, userAllergies);
 
   bool matchesDiet(Set<String> userDiets) {
     if (userDiets.isEmpty || userDiets.contains('No preference')) return true;

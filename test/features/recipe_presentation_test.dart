@@ -435,7 +435,7 @@ void main() {
       position.jumpTo(position.maxScrollExtent);
       await tester.pump();
 
-      final label = tester.getRect(find.text('AI suggestion'));
+      final label = tester.getRect(find.text('Suggested for you'));
       // The full title is shown: never truncated with "…".
       final titleText = tester.widget<Text>(find.text(title));
       expect(titleText.maxLines, isNull);

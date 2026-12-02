@@ -224,7 +224,7 @@ void main() {
     );
     expect(find.text('Patterns need more time'), findsOneWidget);
     expect(find.textContaining('1 of 7 days logged'), findsOneWidget);
-    expect(find.textContaining('AI meal suggestions aren’t logged'), findsOne);
+    expect(find.textContaining('Suggested meals aren’t logged'), findsOne);
   });
 
   testWidgets('the period picker switches to the 7-day average', (

@@ -105,11 +105,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         parts.add('Excludes ${allergies.join(', ')}');
       }
       if (parts.isEmpty) {
-        return 'Uses your saved food preferences & allergy settings.';
+        return 'Filtered by your saved preferences and each recipe’s listed ingredients.';
       }
       return 'Filtered for ${parts.join(' · ')}.';
     } catch (_) {
-      return 'Uses your saved food preferences & allergy settings.';
+      return 'Filtered by your saved preferences and each recipe’s listed ingredients.';
     }
   }
 

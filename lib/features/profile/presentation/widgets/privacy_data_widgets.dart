@@ -275,18 +275,20 @@ class PrivacyAndAiDataCard extends StatelessWidget {
           ),
           _divider(context),
           const _InfoBlock(
-            title: 'How photos are used',
+            title: 'How your data is used',
             body:
-                'AI estimates may be inaccurate. Review foods, portions and '
-                'ingredients. Retention and training use must be explained by '
-                'the service before consent.',
+                'The AI assistant answers with Gemini. Only your questions '
+                'and, if you allow it above, your targets, daily totals, diet '
+                'and allergies are sent. NutriVision does not analyze or '
+                'upload your meal photos.',
           ),
           _divider(context),
           const _InfoBlock(
             title: 'Review AI estimates',
             body:
-                'Meal recognition can be inaccurate. Always confirm nutrition '
-                'values before saving a log entry.',
+                'AI answers and nutrition values can be inaccurate. Confirm '
+                'values before saving a log entry, and read ingredient labels '
+                'for allergens.',
           ),
         ],
       ),

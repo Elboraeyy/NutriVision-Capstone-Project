@@ -251,7 +251,7 @@ void main() {
       findsOneWidget,
     );
     await _scrollTo(tester, find.text(messages.last.text));
-    expect(find.textContaining('Review ingredient labels'), findsOneWidget);
+    expect(find.textContaining('Always read the label'), findsOneWidget);
     expect(find.byType(AppMealSuggestionCard), findsOneWidget);
     expect(find.text('AI suggestion'), findsOneWidget);
     expect(find.text('For dinner'), findsOneWidget);

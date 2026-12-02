@@ -154,7 +154,7 @@ void main() {
     expect(find.text('Privacy & AI data'), findsOneWidget);
     expect(find.text('Use goals & intake in AI assistant'), findsOneWidget);
     expect(find.text('Share anonymous usage diagnostics'), findsOneWidget);
-    expect(find.text('How photos are used'), findsOneWidget);
+    expect(find.text('How your data is used'), findsOneWidget);
     expect(find.text('Review AI estimates'), findsOneWidget);
     expect(find.text('Manage account data'), findsOneWidget);
     expect(find.text('Request data export'), findsOneWidget);
@@ -182,7 +182,8 @@ void main() {
 
     final saved = await tester.runAsync(repository.getSettings);
     expect(saved!.shareAnonymousAnalytics, isTrue);
-    expect(saved.allowAiContext, isFalse);
+    // Off by default, so tapping the switch turns it on.
+    expect(saved.allowAiContext, isTrue);
   });
 
   testWidgets('a data export opens the export dialog', (tester) async {

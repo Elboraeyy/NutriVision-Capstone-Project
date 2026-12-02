@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/utils/allergens.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
@@ -499,13 +500,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     final selected = _selectedFood;
     final matchedAllergens = selected == null
         ? const <String>[]
-        : selected.allergens
-              .where(
-                (a) => userAllergies.any(
-                  (ua) => ua.toLowerCase() == a.toLowerCase(),
-                ),
-              )
-              .toList();
+        : Allergens.matching(selected.allergens, userAllergies).toList();
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(

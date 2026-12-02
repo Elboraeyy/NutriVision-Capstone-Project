@@ -165,7 +165,7 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
       name: suggestion.title,
       category: category,
       timeLabel: _timeFormat.format(loggedAt),
-      servingLabel: '1 serving · Added from AI suggestion',
+      servingLabel: '1 serving · Added from a suggestion',
       imageUrl: suggestion.imageUrl,
       nutrition: MealNutrition.fromTotals(
         calories: suggestion.calories,
@@ -417,6 +417,7 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
           ..add(gap)
           ..add(
             AppMealSuggestionCard(
+              label: 'Suggested for you',
               title: suggestion.title,
               description: suggestion.description,
               tag: suggestion.tag,

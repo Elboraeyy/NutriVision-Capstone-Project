@@ -53,6 +53,8 @@ void main() {
       remote: remote,
     );
     await signIn('maya@test.com');
+    // The user allowed the assistant to use their data (off by default).
+    await profile.saveSettings(const ProfileSettings(allowAiContext: true));
     await onboarding.initialize();
     await onboarding.saveDraft(
       const OnboardingProfile(

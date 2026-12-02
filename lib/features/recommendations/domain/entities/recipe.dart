@@ -1,3 +1,4 @@
+import '../../../../core/utils/allergens.dart';
 import 'recipe_ingredient.dart';
 import 'recipe_step.dart';
 
@@ -78,12 +79,12 @@ class Recipe {
     return int.tryParse(digits) ?? 0;
   }
 
-  /// Returns true when the recipe contains none of [userAllergies].
-  bool isSafeFor(Set<String> userAllergies) {
-    if (userAllergies.isEmpty || allergens.isEmpty) return true;
-    final lowerUser = userAllergies.map((e) => e.toLowerCase()).toSet();
-    return !allergens.any((a) => lowerUser.contains(a.toLowerCase()));
-  }
+  /// Returns true when none of the recipe's known [allergens] is one of
+  /// [userAllergies] ("Dairy" and "Milk" are the same). Catalog recipes
+  /// list allergens detected from their ingredient names, so this is only as
+  /// complete as those names.
+  bool isSafeFor(Set<String> userAllergies) =>
+      !Allergens.conflicts(allergens, userAllergies);
 
   /// Returns true when the recipe satisfies the user's primary dietary pattern.
   bool matchesDiet(Set<String> userDiets) {
