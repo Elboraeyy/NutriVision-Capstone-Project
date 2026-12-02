@@ -307,17 +307,62 @@ export function buildGeminiBody(request: ChatRequest, model?: string): Record<st
 }
 
 /**
- * The reply from a Gemini response, or null when it is missing, empty, too
- * long, or malformed. A recipeId that is not one of the candidates is dropped.
+ * The JSON object in a Gemini response, or null with a short reason code
+ * (never any text of the reply) added to [reasons]. A thinking model can send
+ * thought parts first and split its answer across parts, so every non-thought
+ * text part is joined; a Markdown code fence around the JSON is removed.
  */
-export function parseGeminiReply(data: unknown, candidateIds: Set<string>): ChatReply | null {
+export function replyJson(data: unknown, reasons: string[] = []): Record<string, unknown> | null {
+  const root = data as
+    | { candidates?: { content?: { parts?: { text?: unknown; thought?: unknown }[] } }[] }
+    | null;
+  const parts = root?.candidates?.[0]?.content?.parts;
+  const raw = Array.isArray(parts)
+    ? parts
+      .filter((p) => p?.thought !== true && typeof p?.text === "string")
+      .map((p) => p.text as string)
+      .join("")
+      .trim()
+    : "";
+  if (raw.length === 0) {
+    reasons.push("no_text");
+    return null;
+  }
+  const unfenced = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   try {
-    const root = data as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] };
-    const raw = root.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (typeof raw !== "string") return null;
-    const parsed = JSON.parse(raw) as { reply?: unknown; recipeIds?: unknown; recipeId?: unknown };
+    const parsed: unknown = JSON.parse(unfenced);
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    // Reported below.
+  }
+  reasons.push("json");
+  return null;
+}
+
+/**
+ * The reply from a Gemini response, or null when it is missing, empty, too
+ * long, or malformed; the reason is added to [reasons]. A recipeId that is
+ * not one of the candidates is dropped.
+ */
+export function parseGeminiReply(
+  data: unknown,
+  candidateIds: Set<string>,
+  reasons: string[] = [],
+): ChatReply | null {
+  try {
+    const parsed = replyJson(data, reasons);
+    if (parsed === null) return null;
     const reply = text(parsed.reply, MAX_REPLY_CHARS + 1);
-    if (reply === null || reply.length > MAX_REPLY_CHARS) return null;
+    if (reply === null) {
+      reasons.push("no_reply");
+      return null;
+    }
+    if (reply.length > MAX_REPLY_CHARS) {
+      reasons.push("reply_too_long");
+      return null;
+    }
 
     // Only ids the app offered, once each, at most three.
     const asked = Array.isArray(parsed.recipeIds)
@@ -557,17 +602,22 @@ function inRange(value: unknown, min: number, max: number): number | null {
 
 /**
  * The meal from a Gemini response: "not_food" when the photo is not food,
- * null when the reply is missing or unusable. Items with missing or
- * out-of-range values are dropped; at most MAX_SCAN_ITEMS are kept.
+ * null when the reply is missing or unusable, with the reason added to
+ * [reasons]. Items with missing or out-of-range values are dropped; at most
+ * MAX_SCAN_ITEMS are kept.
  */
-export function parseScanReply(data: unknown): ScanResult | "not_food" | null {
+export function parseScanReply(
+  data: unknown,
+  reasons: string[] = [],
+): ScanResult | "not_food" | null {
   try {
-    const root = data as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] };
-    const raw = root.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (typeof raw !== "string") return null;
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const parsed = replyJson(data, reasons);
+    if (parsed === null) return null;
     if (parsed.isFood === false) return "not_food";
-    if (parsed.isFood !== true) return null;
+    if (parsed.isFood !== true) {
+      reasons.push("no_is_food");
+      return null;
+    }
 
     const items: ScanItem[] = [];
     if (Array.isArray(parsed.items)) {
@@ -585,7 +635,10 @@ export function parseScanReply(data: unknown): ScanResult | "not_food" | null {
         items.push({ name, grams, calories, protein, carbs, fat });
       }
     }
-    if (items.length === 0) return null;
+    if (items.length === 0) {
+      reasons.push("no_items");
+      return null;
+    }
 
     const name = plainText(parsed.name, 100) ?? items[0].name;
     const confidence = parsed.confidence === "high" || parsed.confidence === "medium"

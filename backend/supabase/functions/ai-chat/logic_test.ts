@@ -227,6 +227,52 @@ Deno.test("a photo that is not food, or a bad reply, is reported", () => {
   assertEquals(parseScanReply({}), null);
 });
 
+// A scan once ended with finishReason STOP and was still rejected: the parser
+// read only the first part, but a thinking model can send a thought part
+// first or split the JSON across parts.
+const meal = {
+  isFood: true,
+  name: "Rice bowl",
+  items: [{ name: "Rice", grams: 150, calories: 195, protein: 4, carbs: 42, fat: 0.5 }],
+};
+
+Deno.test("a scan reply split across parts or after a thought part is read", () => {
+  const json = JSON.stringify(meal);
+  const split = { candidates: [{ content: { parts: [{ text: json.slice(0, 20) }, { text: json.slice(20) }] } }] };
+  const thought = {
+    candidates: [{ content: { parts: [{ text: "Looking at the bowl", thought: true }, { text: json }] } }],
+  };
+  for (const data of [split, thought]) {
+    const result = parseScanReply(data);
+    if (result === null || result === "not_food") throw new Error("expected a meal");
+    assertEquals(result.items[0].name, "Rice");
+  }
+});
+
+Deno.test("a reply wrapped in a code fence is read", () => {
+  const fenced = { candidates: [{ content: { parts: [{ text: "```json\n" + JSON.stringify(meal) + "\n```" }] } }] };
+  const result = parseScanReply(fenced);
+  if (result === null || result === "not_food") throw new Error("expected a meal");
+  assertEquals(result.name, "Rice bowl");
+  const chat = { candidates: [{ content: { parts: [{ text: "```json\n" }, { text: '{"reply":"Hi"}\n```' }] } }] };
+  assertEquals(parseGeminiReply(chat, new Set())?.reply, "Hi");
+});
+
+Deno.test("a rejected reply records a short reason", () => {
+  const reason = (data: unknown) => {
+    const reasons: string[] = [];
+    parseScanReply(data, reasons);
+    return reasons;
+  };
+  assertEquals(reason({}), ["no_text"]);
+  assertEquals(reason({ candidates: [{ content: { parts: [{ text: "not json" }] } }] }), ["json"]);
+  assertEquals(reason(scanReply({ name: "x" })), ["no_is_food"]);
+  assertEquals(reason(scanReply({ isFood: true, items: [] })), ["no_items"]);
+  const chatReasons: string[] = [];
+  parseGeminiReply(scanReply({ reply: " " }), new Set(), chatReasons);
+  assertEquals(chatReasons, ["no_reply"]);
+});
+
 Deno.test("links and control characters are removed from names", () => {
   const result = parseScanReply(scanReply({
     isFood: true,

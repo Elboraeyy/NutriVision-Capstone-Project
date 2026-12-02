@@ -102,7 +102,8 @@ async function callGemini(
   return { data: await response.json().catch(() => null) };
 }
 
-function logBadReply(data: unknown): void {
+/** Logs why a reply was rejected: Gemini's finish reason and our reason codes, never its text. */
+function logBadReply(data: unknown, reasons: string[]): void {
   const root = data as
     | { candidates?: { finishReason?: unknown }[]; promptFeedback?: { blockReason?: unknown } }
     | null;
@@ -110,6 +111,7 @@ function logBadReply(data: unknown): void {
     "gemini_bad_reply",
     String(root?.candidates?.[0]?.finishReason ?? "no_candidate"),
     String(root?.promptFeedback?.blockReason ?? ""),
+    reasons.join(","),
   );
 }
 
@@ -120,9 +122,10 @@ async function handleChat(raw: unknown, apiKey: string, model: string): Promise<
   const result = await callGemini(apiKey, model, buildGeminiBody(request, model), CHAT_TIMEOUT_MS);
   if ("failure" in result) return result.failure;
 
-  const reply = parseGeminiReply(result.data, new Set(request.candidates.map((c) => c.id)));
+  const reasons: string[] = [];
+  const reply = parseGeminiReply(result.data, new Set(request.candidates.map((c) => c.id)), reasons);
   if (reply === null) {
-    logBadReply(result.data);
+    logBadReply(result.data, reasons);
     return json(502, { error: "bad_reply" });
   }
   if (reply.droppedGenerated.length > 0) {
@@ -142,10 +145,11 @@ async function handleScan(raw: unknown, apiKey: string, model: string): Promise<
   const result = await callGemini(apiKey, model, buildScanBody(request, model), SCAN_TIMEOUT_MS);
   if ("failure" in result) return result.failure;
 
-  const scan = parseScanReply(result.data);
+  const reasons: string[] = [];
+  const scan = parseScanReply(result.data, reasons);
   if (scan === "not_food") return json(422, { error: "not_food" });
   if (scan === null) {
-    logBadReply(result.data);
+    logBadReply(result.data, reasons);
     return json(502, { error: "bad_reply" });
   }
   return json(200, { scan });

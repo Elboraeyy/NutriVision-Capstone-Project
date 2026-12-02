@@ -156,7 +156,13 @@ both the chat and the scan request keep it as small as the model allows:
 off (`thinkingBudget: 0`) for `gemini-2.5-flash*` models and
 `thinkingLevel: "low"` for `gemini-3*` models; other models get no thinking
 setting. The scan schema also caps the item list at `MAX_SCAN_ITEMS`; a scan
-once ended with `gemini_bad_reply MAX_TOKENS` before these limits. To change the key, run `supabase secrets set
+once ended with `gemini_bad_reply MAX_TOKENS` before these limits. A thinking
+model can send thought parts first and split its JSON across parts, so the
+function joins every non-thought text part (and removes a code fence) before
+parsing. A rejected reply is logged as `gemini_bad_reply <finishReason>
+<blockReason> <reasons>`, where the reasons are short codes and never reply
+text: `no_text`, `json`, `no_reply`, `reply_too_long`, `no_is_food`, or
+`no_items`. To change the key, run `supabase secrets set
 GEMINI_API_KEY=<new key>` again (no deploy needed); free-tier quota is per
 Google Cloud project, so a key from the same project does not add quota.
 The function replies `not_configured` until all three are set. The same
