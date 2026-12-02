@@ -306,6 +306,56 @@ void main() {
       },
     );
 
+    test('a photo from the live camera waits for permission, then is analyzed '
+        'without opening the system camera', () async {
+      final photo = MealPhoto(bytes: fakePhotoBytes);
+      bloc.add(MealScanPhotoProvided(photo));
+      var state = await settle();
+
+      expect(state.status, MealScanStatus.needsConsent);
+      expect(state.pendingPhoto, same(photo));
+      expect(remote.requests, isEmpty);
+
+      bloc.add(const MealScanConsentAnswered(allowed: true));
+      state = await settle();
+
+      expect(state.status, MealScanStatus.done);
+      expect(state.photo, same(photo));
+      expect(remote.requests, hasLength(1));
+      expect(picker.sources, isEmpty);
+    });
+
+    test('declining keeps the live-camera photo from being sent', () async {
+      bloc
+        ..add(MealScanPhotoProvided(MealPhoto(bytes: fakePhotoBytes)))
+        ..add(const MealScanConsentAnswered(allowed: false));
+
+      expect((await settle()).status, MealScanStatus.idle);
+      expect(remote.requests, isEmpty);
+    });
+
+    test('with permission a live-camera photo is analyzed at once', () async {
+      await repository.setPhotoConsent(true);
+
+      bloc.add(MealScanPhotoProvided(MealPhoto(bytes: fakePhotoBytes)));
+      final state = await settle();
+
+      expect(state.status, MealScanStatus.done);
+      expect(state.scanned!.name, 'Chicken and rice bowl');
+      expect(picker.sources, isEmpty);
+    });
+
+    test('a failed analysis of a live-camera photo is reported', () async {
+      await repository.setPhotoConsent(true);
+      remote.error = const MealScanException(MealScanFailure.notFood);
+
+      bloc.add(MealScanPhotoProvided(MealPhoto(bytes: fakePhotoBytes)));
+      final state = await settle();
+
+      expect(state.status, MealScanStatus.failure);
+      expect(state.failure, MealScanFailure.notFood);
+    });
+
     test(
       'allowing it picks the photo, analyzes it, and remembers the answer',
       () async {

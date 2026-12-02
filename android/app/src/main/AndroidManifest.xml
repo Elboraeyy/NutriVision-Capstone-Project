@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Required in release builds to read the Supabase meal catalog. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The live camera preview of the meal scanner. The camera is optional:
+         without one the photo library still works. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- allowBackup is off: per-user data is restored from Firestore after
          sign-in, and the Firestore cache, the local AI chat, and device keys
          must not be copied to cloud backups or another device

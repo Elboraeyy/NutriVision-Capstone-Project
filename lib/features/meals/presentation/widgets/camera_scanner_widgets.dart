@@ -5,18 +5,24 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 
-/// Camera preview area with framing corners, flash and zoom controls
-/// (Figma "Viewfinder", 350 high at the 390 reference).
-class ScannerViewfinder extends StatefulWidget {
-  const ScannerViewfinder({super.key});
+/// The frame of the camera viewfinder (Figma "Viewfinder", 350 high at the
+/// 390 reference): the [child] (the live preview), the framing corners, and
+/// the flash and zoom controls. A null callback disables its control.
+class ScannerViewfinderFrame extends StatelessWidget {
+  const ScannerViewfinderFrame({
+    super.key,
+    required this.child,
+    required this.flashOn,
+    required this.zoomed,
+    this.onToggleFlash,
+    this.onToggleZoom,
+  });
 
-  @override
-  State<ScannerViewfinder> createState() => _ScannerViewfinderState();
-}
-
-class _ScannerViewfinderState extends State<ScannerViewfinder> {
-  bool _flashOn = false;
-  bool _zoom2x = false;
+  final Widget child;
+  final bool flashOn;
+  final bool zoomed;
+  final VoidCallback? onToggleFlash;
+  final VoidCallback? onToggleZoom;
 
   @override
   Widget build(BuildContext context) {
@@ -32,25 +38,7 @@ class _ScannerViewfinderState extends State<ScannerViewfinder> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            AnimatedScale(
-              scale: _zoom2x ? 1.18 : 1.0,
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              child: Image.network(
-                'https://images.unsplash.com/photo-1547592180-85f173990554'
-                '?auto=format&fit=crop&w=900&q=85',
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
-                  color: AppColors.softGreen,
-                  alignment: Alignment.center,
-                  child: Icon(
-                    Icons.restaurant_rounded,
-                    size: AppResponsive.value(context, 54),
-                    color: AppColors.green,
-                  ),
-                ),
-              ),
-            ),
+            child,
             Positioned(
               left: inset,
               right: inset,
@@ -70,12 +58,12 @@ class _ScannerViewfinderState extends State<ScannerViewfinder> {
               top: AppResponsive.value(context, 12),
               right: AppResponsive.value(context, 20),
               child: _ViewfinderControl(
-                semanticsLabel: _flashOn ? 'Turn flash off' : 'Turn flash on',
-                selected: _flashOn,
-                onTap: () => setState(() => _flashOn = !_flashOn),
+                semanticsLabel: flashOn ? 'Turn flash off' : 'Turn flash on',
+                selected: flashOn,
+                onTap: onToggleFlash,
                 child: Icon(
-                  _flashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
-                  color: _flashOn ? AppColors.green : Colors.white,
+                  flashOn ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                  color: flashOn ? AppColors.green : Colors.white,
                   size: AppResponsive.value(context, 20),
                 ),
               ),
@@ -86,11 +74,11 @@ class _ScannerViewfinderState extends State<ScannerViewfinder> {
               right: 0,
               child: Center(
                 child: _ViewfinderControl(
-                  semanticsLabel: _zoom2x ? 'Zoom out to 1×' : 'Zoom in to 2×',
+                  semanticsLabel: zoomed ? 'Zoom out to 1×' : 'Zoom in to 2×',
                   selected: false,
-                  onTap: () => setState(() => _zoom2x = !_zoom2x),
+                  onTap: onToggleZoom,
                   child: Text(
-                    _zoom2x ? '2×' : '1×',
+                    zoomed ? '2×' : '1×',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: AppResponsive.font(context, 13),
@@ -117,7 +105,7 @@ class _ViewfinderControl extends StatelessWidget {
 
   final String semanticsLabel;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Widget child;
 
   @override
@@ -125,20 +113,24 @@ class _ViewfinderControl extends StatelessWidget {
     final size = AppResponsive.value(context, 44);
     return Semantics(
       button: true,
+      enabled: onTap != null,
       label: semanticsLabel,
       excludeSemantics: true,
       child: Tooltip(
         message: semanticsLabel,
-        child: Material(
-          color: selected ? AppColors.lime : AppColors.green,
-          shape: const CircleBorder(),
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: Center(child: child),
+        child: Opacity(
+          opacity: onTap == null ? .5 : 1,
+          child: Material(
+            color: selected ? AppColors.lime : AppColors.green,
+            shape: const CircleBorder(),
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: Center(child: child),
+              ),
             ),
           ),
         ),

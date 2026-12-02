@@ -91,3 +91,23 @@ has not been run).
   (stated in the consent notice).
 - Web is not a target of the scan (no `dart:io` use, but the camera plugin
   behavior on web was not checked).
+
+## Live camera in the scanner (2026-12-02)
+
+The scanner frame shows the live camera (`camera` package, approved dependency
+change) instead of opening the system camera app: back camera, medium-high
+resolution JPEG (about 1280 px, far below the 3 MB limit), flash and 1×/2×
+zoom working on the camera. "Take photo" captures from the preview and sends
+it through the same consent and analysis flow (`MealScanPhotoProvided`); the
+photo is never saved. If the camera cannot start within 8 s (permission
+denied, no camera) the frame says so and "Take photo" falls back to the system
+camera; "Choose photo" is unchanged. The camera is released when the app goes
+to the background and started again on return. Android declares the CAMERA
+permission (camera optional); iOS keeps `NSCameraUsageDescription`.
+
+Tests: `live_camera_viewfinder_test.dart` (handle, no-camera fallback),
+`meal_scan_test.dart` (live-camera photo and consent). The live preview, the
+permission prompt, flash, zoom, and the background/resume behavior need a
+device check by the owner: open Home > Scan a meal, allow the camera, see the
+preview inside the frame, toggle flash and zoom, take a photo and confirm the
+review screen.
