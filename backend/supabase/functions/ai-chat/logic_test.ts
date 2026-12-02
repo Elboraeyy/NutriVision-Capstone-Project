@@ -11,6 +11,7 @@ import {
   parseRequest,
   parseScanReply,
   parseScanRequest,
+  replyStats,
 } from "./logic.ts";
 
 const context = {
@@ -271,6 +272,76 @@ Deno.test("a rejected reply records a short reason", () => {
   const chatReasons: string[] = [];
   parseGeminiReply(scanReply({ reply: " " }), new Set(), chatReasons);
   assertEquals(chatReasons, ["no_reply"]);
+});
+
+// A scan ended with finishReason MAX_TOKENS even with low thinking: the JSON
+// was cut off. The complete items before the cut are kept.
+function cutReply(text: string, finishReason: string) {
+  return { candidates: [{ finishReason, content: { parts: [{ text }] } }] };
+}
+const rice = '{"name":"Rice","grams":150,"calories":195,"protein":4,"carbs":42,"fat":0.5}';
+const egg = '{"name":"Egg","grams":50,"calories":72,"protein":6,"carbs":0.4,"fat":5}';
+
+Deno.test("a scan reply cut off at the output limit keeps its complete items", () => {
+  const inNote = `{"isFood":true,"items":[${rice},${egg}],"name":"Rice and egg","note":"The portion is uncl`;
+  const reasons: string[] = [];
+  const result = parseScanReply(cutReply(inNote, "MAX_TOKENS"), reasons);
+  if (result === null || result === "not_food") throw new Error("expected a meal");
+  assertEquals(result.items.map((i) => i.name), ["Rice", "Egg"]);
+  assertEquals(reasons, ["salvaged"]);
+
+  const blank = `{"isFood":true,"items":[${rice},` + "\n ".repeat(500);
+  const fromBlank = parseScanReply(cutReply(blank, "MAX_TOKENS"));
+  if (fromBlank === null || fromBlank === "not_food") throw new Error("expected a meal");
+  assertEquals(fromBlank.name, "Rice");
+
+  const halfItem = `{"isFood":true,"items":[${rice},{"name":"Egg","grams":50,"calo`;
+  const fromHalf = parseScanReply(cutReply(halfItem, "MAX_TOKENS"));
+  if (fromHalf === null || fromHalf === "not_food") throw new Error("expected a meal");
+  assertEquals(fromHalf.items.length, 1);
+});
+
+Deno.test("a cut reply is not repaired when the model did not hit the limit", () => {
+  const inNote = `{"isFood":true,"items":[${rice}],"note":"unfinished`;
+  const reasons: string[] = [];
+  assertEquals(parseScanReply(cutReply(inNote, "STOP"), reasons), null);
+  assertEquals(reasons, ["json"]);
+  const noItem = '{"isFood":true,"items":[{"name":"Ri';
+  assertEquals(parseScanReply(cutReply(noItem, "MAX_TOKENS")), null);
+});
+
+// A non-food photo ended with MAX_TOKENS after 36,607 characters: the model
+// repeated text in one field, so no object or list was ever closed.
+Deno.test("a reply cut off inside a long text keeps the values written before it", () => {
+  const notFood = '{"isFood":false,"note":"' + "a screen with squares ".repeat(1500);
+  assertEquals(parseScanReply(cutReply(notFood, "MAX_TOKENS")), "not_food");
+
+  const inFirstName = '{"isFood":true,"items":[{"name":"Rice ' + "rice ".repeat(1500);
+  const reasons: string[] = [];
+  assertEquals(parseScanReply(cutReply(inFirstName, "MAX_TOKENS"), reasons), null);
+  assertEquals(reasons, ["salvaged", "no_items"]);
+});
+
+Deno.test("the scan reply has a smaller output limit than chat", () => {
+  const body = buildScanBody({ mimeType: "image/jpeg", data: tinyJpeg });
+  assertEquals((body.generationConfig as Record<string, unknown>).maxOutputTokens, 3072);
+});
+
+Deno.test("the scan schema writes isFood and items before the free text", () => {
+  const body = buildScanBody({ mimeType: "image/jpeg", data: tinyJpeg });
+  const schema = (body.generationConfig as Record<string, unknown>).responseSchema as {
+    propertyOrdering: string[];
+  };
+  assertEquals(schema.propertyOrdering, ["isFood", "items", "name", "confidence", "note"]);
+});
+
+Deno.test("reply stats give token counts and text length only", () => {
+  const data = {
+    candidates: [{ content: { parts: [{ text: "abc" }, { text: "de" }] } }],
+    usageMetadata: { promptTokenCount: 300, candidatesTokenCount: 120, thoughtsTokenCount: 8000 },
+  };
+  assertEquals(replyStats(data), "thoughts=8000 output=120 chars=5");
+  assertEquals(replyStats({}), "thoughts=? output=? chars=0");
 });
 
 Deno.test("links and control characters are removed from names", () => {

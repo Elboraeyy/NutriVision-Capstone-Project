@@ -160,9 +160,19 @@ once ended with `gemini_bad_reply MAX_TOKENS` before these limits. A thinking
 model can send thought parts first and split its JSON across parts, so the
 function joins every non-thought text part (and removes a code fence) before
 parsing. A rejected reply is logged as `gemini_bad_reply <finishReason>
-<blockReason> <reasons>`, where the reasons are short codes and never reply
-text: `no_text`, `json`, `no_reply`, `reply_too_long`, `no_is_food`, or
-`no_items`. To change the key, run `supabase secrets set
+<blockReason> <reasons> thoughts=<n> output=<n> chars=<n>`, where the reasons
+are short codes and never reply text (`no_text`, `json`, `no_reply`,
+`reply_too_long`, `no_is_food`, `no_items`) and the numbers are Gemini's
+thinking and answer token counts and the answer's length: a large `thoughts`
+means thinking used up the limit. Even with low thinking a scan still ended
+with `MAX_TOKENS json`, so the scan schema now writes `isFood` and `items`
+before the free text, and a scan reply cut off at the limit keeps every
+value written completely before the cut (logged as `gemini_reply_salvaged`);
+a food cut in the middle is dropped, never guessed. A later non-food photo
+logged `thoughts=126 output=8050 chars=36607`: the model repeated text in one
+field. The scan output limit is therefore 3,072 tokens (a real scan needs
+under 1,000), so such a reply is cut off in seconds and salvaged; a reply cut
+after `"isFood": false` still reports "not food". To change the key, run `supabase secrets set
 GEMINI_API_KEY=<new key>` again (no deploy needed); free-tier quota is per
 Google Cloud project, so a key from the same project does not add quota.
 The function replies `not_configured` until all three are set. The same
