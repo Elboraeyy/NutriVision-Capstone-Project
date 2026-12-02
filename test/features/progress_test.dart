@@ -312,4 +312,121 @@ void main() {
       },
     );
   });
+
+  group('Progress is truthful', () {
+    Future<InMemoryProgressRepository> repoWith({
+      OnboardingProfile profile = const OnboardingProfile(
+        goal: 'Maintain weight',
+        isCompleted: true,
+      ),
+      required List<(int daysAgo, int cal, int protein)> logs,
+    }) async {
+      final store = InMemoryKeyValueStore();
+      final onboarding = InMemoryOnboardingRepository(store: store);
+      await onboarding.complete(profile);
+      final meals = InMemoryMealsRepository(
+        store: store,
+        seedDefaultIfEmpty: false,
+      );
+      final now = DateTime.now();
+      for (final (daysAgo, cal, protein) in logs) {
+        await meals.saveMeal(
+          _mealAt(
+            now.subtract(Duration(days: daysAgo)),
+            id: 'log-$daysAgo',
+            cal: cal,
+            p: protein,
+            c: 100,
+            f: 30,
+          ),
+        );
+      }
+      final repository = InMemoryProgressRepository(
+        mealsRepository: meals,
+        onboardingRepository: onboarding,
+      );
+      addTearDown(repository.dispose);
+      return repository;
+    }
+
+    test('an unfinished today does not pull the averages down', () async {
+      final repository = await repoWith(logs: [(1, 2000, 110), (0, 300, 10)]);
+
+      final week = await repository.getProgress(ProgressRange.last7Days);
+      final month = await repository.getProgress(ProgressRange.last30Days);
+
+      expect(week.comparisons.first.consumed, 2000);
+      expect(month.comparisons.first.consumed, 2000);
+      expect(week.statusChipLabel, 'On track');
+      expect(week.estimateDisclosure, contains('Today is left out'));
+      // Coverage still counts today as a logged day.
+      expect(week.pattern.coverageLabel, contains('2 of 7 days'));
+    });
+
+    test('when only today is logged it is shown as so far', () async {
+      final repository = await repoWith(logs: [(0, 600, 30)]);
+
+      final week = await repository.getProgress(ProgressRange.last7Days);
+
+      expect(week.statusChipLabel, 'Today so far');
+      expect(week.estimateDisclosure, contains('Averages start tomorrow'));
+      expect(week.comparisons.first.consumed, 600);
+    });
+
+    for (final label in ['Milk', 'Dairy']) {
+      test('a "$label" allergy never gets a yogurt idea', () async {
+        final repository = await repoWith(
+          profile: OnboardingProfile(
+            goal: 'Maintain weight',
+            allergies: {label},
+            dietaryPreferences: const {'Vegetarian'},
+            isCompleted: true,
+          ),
+          logs: [(0, 500, 10)],
+        );
+
+        final today = await repository.getProgress(ProgressRange.today);
+
+        expect(today.suggestion.description, isNot(contains('yogurt')));
+        expect(today.suggestion.description, contains('lentils'));
+      });
+    }
+
+    test(
+      'without a diet, a milk allergy drops yogurt but keeps chicken',
+      () async {
+        final repository = await repoWith(
+          profile: const OnboardingProfile(
+            goal: 'Maintain weight',
+            allergies: {'Milk'},
+            isCompleted: true,
+          ),
+          logs: [(0, 500, 10)],
+        );
+
+        final today = await repository.getProgress(ProgressRange.today);
+
+        expect(today.suggestion.description, isNot(contains('yogurt')));
+        expect(today.suggestion.description, contains('grilled chicken'));
+      },
+    );
+
+    test('on track makes no claim about dietary preferences', () async {
+      final repository = await repoWith(logs: [(0, 2000, 125)]);
+      final today = await repository.getProgress(ProgressRange.today);
+      final targets = today.comparisons;
+      expect(targets.first.target, greaterThan(0));
+
+      final onTrack = await repoWith(
+        logs: [(0, targets.first.target, targets[1].target)],
+      );
+      final snapshot = await onTrack.getProgress(ProgressRange.today);
+
+      expect(snapshot.suggestion.categoryLabel, 'ON TRACK');
+      expect(
+        snapshot.suggestion.description,
+        isNot(contains('dietary preferences')),
+      );
+    });
+  });
 }

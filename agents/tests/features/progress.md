@@ -64,3 +64,15 @@ Decisions (2026-11-29):
   covers the repository, bloc and Insights.
 - Visual comparison: local renders in
   `build/visual_review/progress/progress/after/`.
+
+## Truthfulness fixes (2026-12-02)
+
+- 7- and 30-day averages use completed days only; today is left out until it
+  ends. When today is the only logged day the status chip says "Today so far"
+  and the note says averages start tomorrow. Coverage and streak still count
+  today.
+- Protein ideas compare allergies through `Allergens` ("Milk" and "Dairy" both
+  remove yogurt; "Soy" and "Fish" likewise).
+- The "On track" text no longer claims it honors dietary preferences.
+Tests: `test/features/progress_test.dart` ("Progress is truthful"; the milk,
+today-only, and unfinished-today cases fail on the old code).

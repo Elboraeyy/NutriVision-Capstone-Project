@@ -239,7 +239,12 @@ void main() {
     expect(find.text('1,240 kcal avg / day'), findsOneWidget);
     await _scrollTo(tester, find.text('A note on these numbers'));
     expect(find.text('A next-meal idea · Based on your average'), findsOne);
-    expect(find.textContaining('Unlogged days are excluded'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Unlogged days and today (until it ends) are excluded',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the suggestion action opens its destination', (tester) async {
