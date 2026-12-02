@@ -132,7 +132,7 @@ void main() {
     expect(find.text('A little inspiration.'), findsOneWidget);
     expect(find.text('Good food, made for your everyday.'), findsOneWidget);
     expect(find.text('Search recipes or ingredients'), findsOneWidget);
-    expect(find.textContaining('saved food preferences'), findsOneWidget);
+    expect(find.textContaining('listed ingredients'), findsOneWidget);
     expect(find.text('You might like these Meals'), findsOneWidget);
     expect(find.text(featured.title), findsOneWidget);
     expect(

@@ -233,7 +233,7 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
       suggestedId = pick.id;
       final allergyNote = profile.activeAllergies.isEmpty
           ? ''
-          : ' (verified free of ${profile.activeAllergies.join(', ')})';
+          : ' (none of its listed ingredients is ${profile.activeAllergies.join(', ')}; still check the label)';
       replyText =
           'With $remainingKcal kcal and $remainingProtein g protein remaining today, try "${pick.title}" (${pick.calories} kcal, ${pick.protein} protein)$allergyNote.';
     } else if (_asksAboutProgress(lower)) {

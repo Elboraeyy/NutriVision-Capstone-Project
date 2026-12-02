@@ -1,3 +1,4 @@
+import '../../../../core/utils/allergens.dart';
 import '../../domain/entities/recipe.dart';
 import '../../domain/entities/recipe_ingredient.dart';
 import '../../domain/entities/recipe_step.dart';
@@ -8,8 +9,10 @@ import '../models/preparation_step_dto.dart';
 /// Maps catalog DTOs to the [Recipe] domain entity.
 ///
 /// Only values present in the catalog are mapped. Fields the catalog does not
-/// store (preparation/cooking time, difficulty, allergens) are left empty
-/// instead of being guessed, and the UI already hides empty values.
+/// store (preparation/cooking time, difficulty) are left empty instead of
+/// being guessed, and the UI already hides empty values. Allergens are the
+/// exception: the catalog has none, so they are detected from the ingredient
+/// names, because an empty set would wrongly mean "safe".
 abstract final class MealRecipeMapper {
   /// Meal-slot names the app plans around. A catalog `category` or tag is
   /// treated as a meal type only when it is exactly one of these names.
@@ -41,7 +44,12 @@ abstract final class MealRecipeMapper {
       steps: toSteps(dto.preparationSteps),
       tagline: _tagline(dto),
       categories: [?dto.category],
-      allergens: const {},
+      // The catalog stores no allergen data: detect it from the title and the
+      // ingredient names (conservatively; see Allergens).
+      allergens: Allergens.detect([
+        dto.name,
+        ...dto.ingredients.map((i) => i.name),
+      ]),
       dietaryTags: tags.map(normalizeTag).toSet(),
       mealTypes: _mealTypes(dto.category, tags),
       cuisine: dto.cuisine ?? '',

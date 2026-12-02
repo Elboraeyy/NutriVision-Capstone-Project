@@ -244,7 +244,7 @@ class _Benefits extends StatelessWidget {
               compact: compact,
               backgroundColor: AppColors.softGreen,
               assetPath: AppAssets.scanLine,
-              label: 'Scan meals',
+              label: 'Log meals',
             ),
           ),
           SizedBox(width: AppResponsive.value(context, 9)),

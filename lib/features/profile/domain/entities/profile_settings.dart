@@ -7,7 +7,7 @@ class ProfileSettings {
     this.reminderHour = 9,
     this.reminderMinute = 0,
     this.shareAnonymousAnalytics = false,
-    this.allowAiContext = true,
+    this.allowAiContext = false,
     this.pushPermissionStatus = 'notChecked',
     this.mealScheduleLabel,
     this.waterScheduleLabel,
@@ -21,6 +21,10 @@ class ProfileSettings {
   final int reminderHour;
   final int reminderMinute;
   final bool shareAnonymousAnalytics;
+
+  /// Whether the AI assistant may use the user's goals, daily totals, diet,
+  /// and allergies. Off until the user turns it on: those details are sent
+  /// to the AI service.
   final bool allowAiContext;
   final String pushPermissionStatus;
   final String? mealScheduleLabel;
@@ -95,7 +99,7 @@ class ProfileSettings {
       reminderMinute: (json['reminderMinute'] as num?)?.toInt() ?? 0,
       shareAnonymousAnalytics:
           json['shareAnonymousAnalytics'] as bool? ?? false,
-      allowAiContext: json['allowAiContext'] as bool? ?? true,
+      allowAiContext: json['allowAiContext'] as bool? ?? false,
       pushPermissionStatus:
           json['pushPermissionStatus'] as String? ?? 'notChecked',
       mealScheduleLabel: json['mealScheduleLabel'] as String?,

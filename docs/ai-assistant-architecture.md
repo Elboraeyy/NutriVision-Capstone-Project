@@ -14,7 +14,7 @@ Supabase Edge Function, minimal context). Read with
 | Proxy | `backend/supabase/functions/ai-chat/`. It forwards the request and stores nothing. This is the only added backend use: Supabase Edge Functions as a stateless proxy; Supabase still holds no user data. |
 | Who may call it | Only signed-in users: the app sends the Firebase ID token in `x-firebase-token`; the function verifies it against Google's public keys and the Firebase project id. |
 | Data sent (minimal context) | The question, the last 6 messages, and, only when Privacy & data → "Use goals & intake in AI assistant" is on: goal, diet, allergies, daily targets, today's totals and water, and up to 8 candidate recipes (id, title, calories, protein) that are already safe for the allergies. Never the name, email, account id, or photos. |
-| "AI context" off | Only the question and the chat are sent; no context, no candidate recipes, no recipe suggestion cards. |
+| "AI context" setting | Off by default. Until the user turns it on (Privacy & data, or the "Turn on personalized answers" button in the chat), only the question and the chat are sent: no context, no candidate recipes, no recipe suggestion cards. Stored values are kept. |
 | Chat history | Stays on the device (`ai_chat_v1_{uid}`), as before. Each question is sent to the proxy to be answered and is not stored there. |
 | Fallback | If the proxy cannot answer (signed out, offline, 20 s function timeout, 22 s app request, 24 s overall, quota, bad answer), the assistant gives its previous local reply. No error is shown. |
 | Per-user rate limit | None. Storing usage counters would write user data to Supabase, which is out of scope; Google's own free-tier limits apply, and the local reply covers a spent quota. |
@@ -77,6 +77,10 @@ gates the request before the Firebase token is checked.
 
 ## 5. Privacy notes
 
+- Allergies: catalog recipes carry no allergen data, so the app detects them
+  from ingredient names (`lib/core/utils/allergens.dart`). This is
+  conservative but only as complete as the listed ingredients, so nothing is
+  described as verified; texts tell the user to read labels.
 - The free Gemini API tier may let Google use prompts to improve its
   products. Check the current terms in AI Studio before using real health
   data; this is why only minimal context is sent and only with consent.

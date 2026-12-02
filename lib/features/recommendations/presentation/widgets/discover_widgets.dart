@@ -331,7 +331,8 @@ class PreferenceNotice extends StatelessWidget {
         SizedBox(width: AppResponsive.value(context, 10)),
         Expanded(
           child: Text(
-            summary ?? 'Uses your saved food preferences & allergy settings.',
+            summary ??
+                'Filtered by your saved preferences and each recipe’s listed ingredients.',
             style: TextStyle(
               color: AppColors.mutedGreen,
               fontSize: AppResponsive.font(context, 13),

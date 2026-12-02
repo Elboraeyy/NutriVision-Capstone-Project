@@ -400,31 +400,6 @@ void main() {
     await tester.pumpWidget(_buildRouterTestApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Scan a meal'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CameraScannerScreen), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Take photo'));
-    await tester.tap(find.text('Take photo'));
-    // The capture button finishes its press morph before navigating.
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(AnalyzingMealScreen), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Continue to review'));
-    await tester.tap(find.text('Continue to review'));
-    await tester.pumpAndSettle();
-    // Figma flow: Make it your meal first, then Meal details to save.
-    expect(find.byType(MealScreen), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Review meal details'));
-    await tester.tap(find.text('Review meal details'));
-    await tester.pumpAndSettle();
-    expect(find.byType(MealDetailsScreen), findsOneWidget);
-    expect(find.text('Confirm & save'), findsOneWidget);
-    expect(find.text('Delete meal'), findsOneWidget);
-
     AppRouter.router.goNamed('home');
     await tester.pumpAndSettle();
 

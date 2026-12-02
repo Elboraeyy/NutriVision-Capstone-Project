@@ -17,6 +17,7 @@ import '../../../../core/widgets/app_flow_header.dart';
 import '../../../meals/presentation/widgets/meal_saved_sheet.dart';
 import '../../../onboarding/domain/entities/onboarding_profile.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../../profile/presentation/bloc/profile_bloc.dart';
 import '../../../recommendations/domain/entities/recipe.dart';
 import '../../../recommendations/presentation/bloc/recommendations_bloc.dart';
 import '../../domain/entities/ai_chat_message.dart';
@@ -245,6 +246,7 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
     final recipes =
         _maybeRead<RecommendationsBloc>(context, listen: true)?.state.recipes ??
         const <Recipe>[];
+    final profileState = _maybeRead<ProfileBloc>(context, listen: true)?.state;
 
     Widget screen = BlocConsumer<AiAssistantBloc, AiAssistantState>(
       listenWhen: (previous, current) =>
@@ -269,7 +271,13 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
         body: Column(
           children: [
             Expanded(
-              child: _buildConversation(context, state, profile, recipes),
+              child: _buildConversation(
+                context,
+                state,
+                profile,
+                recipes,
+                profileState,
+              ),
             ),
             _buildComposer(context, state),
           ],
@@ -292,6 +300,7 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
     AiAssistantState state,
     OnboardingProfile? profile,
     List<Recipe> recipes,
+    ProfileState? profileState,
   ) {
     double v(double base) => AppResponsive.value(context, base);
     final messages = state.messages;
@@ -305,6 +314,9 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
       (m) => m.sender == AiChatSender.assistant && m.suggestedRecipeId != null,
     );
     final gap = SizedBox(height: v(20));
+    final profileBloc = _maybeRead<ProfileBloc>(context);
+    final settings = profileState?.settings;
+    final profileLoaded = profileState?.status == ProfileStatus.loaded;
 
     return ListView(
       controller: _scrollController,
@@ -333,6 +345,14 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
           onSelected: state.isSending || failed ? null : _send,
         ),
         gap,
+        if (settings != null && profileLoaded && !settings.allowAiContext) ...[
+          AiContextBanner(
+            onTurnOn: () => profileBloc?.add(
+              ProfileSettingsUpdated(settings.copyWith(allowAiContext: true)),
+            ),
+          ),
+          gap,
+        ],
         if (loading)
           Padding(
             padding: EdgeInsets.all(v(24)),
@@ -409,8 +429,8 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
       AiAssistantBubble(
         text: message.text,
         note:
-            'This idea uses your saved preferences and allergy settings. '
-            'Review ingredient labels before planning.',
+            'Checked against the ingredients the recipe lists, which may be '
+            'incomplete. Always read the label for allergens.',
       ),
       SizedBox(height: AppResponsive.value(context, 20)),
       AppMealSuggestionCard(

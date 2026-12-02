@@ -206,19 +206,30 @@ class InMemoryHomeRepository implements HomeRepository {
     final chosen = scored[_suggestionSwaps % scored.length];
     final String description;
     if (remainingProtein > 0 && remainingCalories > 0) {
-      if (chosen.calories <= remainingCalories) {
+      final fits = chosen.calories <= remainingCalories;
+      final covers = chosen.proteinGrams >= remainingProtein;
+      if (fits && covers) {
         description =
-            'Closes $remainingProtein g of your protein gap while fitting within $remainingCalories kcal left.';
+            'Covers your remaining $remainingProtein g of protein within the '
+            '$remainingCalories kcal you have left.';
+      } else if (fits) {
+        description =
+            'Adds ${chosen.proteinGrams} g of your remaining $remainingProtein '
+            'g of protein and fits within your $remainingCalories kcal left.';
       } else {
         description =
-            'Adds ${chosen.proteinGrams} g protein toward your remaining $remainingProtein g target.';
+            'Adds ${chosen.proteinGrams} g of your remaining $remainingProtein '
+            'g of protein, but its ${chosen.calories} kcal is more than the '
+            '$remainingCalories kcal you have left.';
       }
     } else if (remainingCalories > 0) {
       description =
-          'Balanced ${chosen.calories} kcal option tailored to your preferences.';
+          '${chosen.calories} kcal · ${chosen.protein} protein, from recipes '
+          'that match your saved preferences.';
     } else {
       description =
-          'Saved idea for your next meal (${chosen.calories} kcal · ${chosen.protein} protein).';
+          'Saved idea for your next meal (${chosen.calories} kcal · '
+          '${chosen.protein} protein).';
     }
 
     return MealSuggestion(

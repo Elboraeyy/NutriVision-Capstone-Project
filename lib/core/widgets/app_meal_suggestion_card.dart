@@ -25,6 +25,7 @@ class AppMealSuggestionCard extends StatelessWidget {
     required this.onAddToDiary,
     this.onRefresh,
     this.refreshLabel = 'Suggest another meal',
+    this.label = 'AI suggestion',
   });
 
   final String title;
@@ -44,6 +45,10 @@ class AppMealSuggestionCard extends StatelessWidget {
   /// Conversation); hidden when null.
   final VoidCallback? onRefresh;
   final String refreshLabel;
+
+  /// The small heading, "AI suggestion" unless the suggestion is not from
+  /// an AI model.
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +93,7 @@ class AppMealSuggestionCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'AI suggestion',
+                          label,
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: AppResponsive.font(context, 12),

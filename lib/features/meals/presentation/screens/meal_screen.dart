@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/utils/allergens.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
@@ -297,12 +298,11 @@ class _MealReviewBody extends StatelessWidget {
     final warningItems = draft.warningItems;
     final allergenMatches = <String>{};
     for (final food in draft.foods) {
-      for (final allergen in food.allergens) {
-        if (userAllergies.any(
-          (u) => u.toLowerCase() == allergen.toLowerCase(),
-        )) {
-          allergenMatches.add('${food.name} ($allergen)');
-        }
+      for (final allergen in Allergens.matching(
+        food.allergens,
+        userAllergies,
+      )) {
+        allergenMatches.add('${food.name} ($allergen)');
       }
     }
 

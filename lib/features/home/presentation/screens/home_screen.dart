@@ -82,7 +82,7 @@ class HomeScreen extends StatelessWidget {
               ),
               body: _HomeBody(
                 dashboard: dashboard,
-                onScanMeal: () => context.pushNamed('meal-scan'),
+                onLogMeal: () => context.pushNamed('food-entry'),
                 selectedTab: state.selectedTab,
                 onTabSelected: (index) {
                   switch (index) {

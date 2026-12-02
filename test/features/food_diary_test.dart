@@ -267,7 +267,7 @@ void main() {
     'date switching shows the selected day and hides the suggestion',
     (tester) async {
       await _openDiary(tester);
-      expect(find.text('AI suggestion'), findsOneWidget);
+      expect(find.text('Suggested for you'), findsOneWidget);
 
       await _tapLabel(tester, 'Previous day');
       final yesterday = DateUtils.addDaysToDate(
@@ -284,7 +284,7 @@ void main() {
         find.text('No ${_sectionTitle(_seededSlot).toLowerCase()} logged yet'),
         findsOneWidget,
       );
-      expect(find.text('AI suggestion'), findsNothing);
+      expect(find.text('Suggested for you'), findsNothing);
 
       await _tapLabel(tester, 'Next day');
       expect(find.text('Today'), findsOneWidget);
@@ -363,12 +363,12 @@ void main() {
     tester,
   ) async {
     await _openDiary(tester);
-    expect(find.text('AI suggestion'), findsOneWidget);
+    expect(find.text('Suggested for you'), findsOneWidget);
 
     // It sits in the suggestion slot: after that header, before the next one.
     final slots = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
     final index = slots.indexOf(_suggestionSlot);
-    final cardTop = tester.getTopLeft(find.text('AI suggestion')).dy;
+    final cardTop = tester.getTopLeft(find.text('Suggested for you')).dy;
     expect(
       cardTop,
       greaterThan(
@@ -389,7 +389,7 @@ void main() {
     'adding the AI suggestion logs one entry to today and its slot, even when tapped twice',
     (tester) async {
       await _openDiary(tester, seed: false);
-      expect(find.text('AI suggestion'), findsOneWidget);
+      expect(find.text('Suggested for you'), findsOneWidget);
       final before = _mealsState(tester).meals.length;
 
       final add = _labelled('Add to diary');
@@ -425,7 +425,7 @@ void main() {
       // The slot is no longer empty, so the suggestion is gone.
       Navigator.of(tester.element(find.text('Meal saved to diary'))).pop();
       await _flushUi(tester);
-      expect(find.text('AI suggestion'), findsNothing);
+      expect(find.text('Suggested for you'), findsNothing);
     },
   );
 
@@ -437,7 +437,7 @@ void main() {
       const error = 'Couldn’t add the suggestion to your diary. Try again.';
       final todayIso = _isoDate(DateTime.now());
 
-      expect(find.text('AI suggestion'), findsOneWidget);
+      expect(find.text('Suggested for you'), findsOneWidget);
       expect(_suggestionCard(tester).onAddToDiary, isNotNull);
 
       for (var attempt = 1; attempt <= 2; attempt++) {
@@ -449,7 +449,7 @@ void main() {
         // Still on today's diary, with the action enabled for a retry.
         expect(find.byType(FoodDiaryScreen), findsOneWidget);
         expect(find.text('Today'), findsOneWidget);
-        expect(find.text('AI suggestion'), findsOneWidget);
+        expect(find.text('Suggested for you'), findsOneWidget);
         expect(_suggestionCard(tester).onAddToDiary, isNotNull);
         expect(mealsBloc.state.meals, isEmpty);
 
@@ -469,7 +469,7 @@ void main() {
 
       Navigator.of(tester.element(find.text('Meal saved to diary'))).pop();
       await _flushUi(tester);
-      expect(find.text('AI suggestion'), findsNothing);
+      expect(find.text('Suggested for you'), findsNothing);
       expect(find.text('Lemon salmon & couscous'), findsOneWidget);
     },
   );

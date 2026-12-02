@@ -317,7 +317,7 @@ class InsightsScreen extends StatelessWidget {
         SizedBox(height: v(24)),
         InsightsNoteSection(
           body:
-              'Food nutrition may include estimates. AI meal suggestions '
+              'Food nutrition may include estimates. Suggested meals '
               'aren’t logged food and don’t count toward these totals. '
               'Targets are your current settings.'
               '${isToday ? '' : ' ${snapshot.transparencyDescription}'}',

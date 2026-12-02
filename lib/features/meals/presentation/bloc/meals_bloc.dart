@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/utils/allergens.dart';
 import '../../../nutrition/domain/entities/food_nutrition_item.dart';
 import '../../../nutrition/domain/usecases/find_best_food_match.dart';
 import '../../../onboarding/domain/repositories/onboarding_repository.dart';
@@ -293,9 +294,7 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     for (final foodName in candidateNames) {
       final ref = await _findBestFoodMatch?.call(foodName);
       if (ref == null) continue;
-      final hasAllergyConflict = ref.allergens.any(
-        (a) => allergies.any((u) => u.toLowerCase() == a.toLowerCase()),
-      );
+      final hasAllergyConflict = Allergens.conflicts(ref.allergens, allergies);
       if (hasAllergyConflict) continue;
       foods.add(
         _itemFromReference(
