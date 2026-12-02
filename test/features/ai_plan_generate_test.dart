@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/data/repositories/in_memory_meal_plan_repository.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/data/repositories/in_memory_recommendations_repository.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/entities/daily_meal_plan.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/usecases/add_meal_to_plan.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/usecases/approve_meal_plan.dart';
@@ -22,6 +23,9 @@ import 'package:nutrivision_capstone_project/features/meals/domain/entities/logg
 
 /// Meal plan repository whose generation or approval can fail on demand.
 class _PlanRepository extends InMemoryMealPlanRepository {
+  _PlanRepository()
+    : super(recommendationsRepository: InMemoryRecommendationsRepository());
+
   bool failGenerate = false;
   bool failApprove = false;
   String? lastMealPattern;
@@ -515,7 +519,9 @@ void main() {
     // completed swap and the rendered result rather than a new id.
     expect(harness.bloc.state.isCyclingMeal, isFalse);
     final after = harness.bloc.state.draftPlan!.meals.first;
-    expect(find.text(after.title), findsOneWidget);
+    // A swap can land on a recipe the day already has (the sample catalog
+    // is tiny), so only require that the result is shown.
+    expect(find.text(after.title), findsWidgets);
     expect(find.text('Generating…'), findsNothing);
     expect(find.textContaining('Swapped'), findsNothing);
     await _settleToasts(tester);
@@ -575,9 +581,9 @@ void main() {
       expect(harness.bloc.state.draftDays, draftBefore);
       expect(harness.bloc.state.selectedDraftDayIndex, 1);
     }
-    // Both kinds of draft meal were opened.
+    // Every draft meal is a catalog recipe: none is made up.
     expect(recipeMeals, greaterThan(0));
-    expect(plannedMeals, greaterThan(0));
+    expect(plannedMeals, 0);
   });
 
   testWidgets('approving saves, confirms and returns', (tester) async {

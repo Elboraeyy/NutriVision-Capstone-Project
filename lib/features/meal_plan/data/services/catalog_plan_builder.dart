@@ -37,11 +37,21 @@ abstract final class CatalogPlanBuilder {
 
   static String timeFor(String slot) => _time[slot] ?? '12:00 PM';
 
-  /// The best recipe for [slot] among [recipes], or `null` when the catalog
-  /// has none for that slot. [slots] is the whole day (to split the targets);
-  /// [usedIds] are recipes already in this plan (they are chosen again only
-  /// when nothing else fits the slot).
-  static Recipe? pick(
+  /// Slots of a day for a meal pattern ("3 meals + 1 snack", "3 meals", or
+  /// "2 meals + 2 snacks").
+  static List<String> slotsFor(String mealPattern) {
+    if (mealPattern.contains('2 meals')) {
+      return const ['Breakfast', 'Dinner', 'Snack', 'Snack'];
+    }
+    if (mealPattern == '3 meals') return const ['Breakfast', 'Lunch', 'Dinner'];
+    return const ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+  }
+
+  /// The recipes for [slot], best first: closest to the slot's share of the
+  /// calories, enough protein, foods the user listed, and recipes not in
+  /// [usedIds] before those already in the plan. [slots] is the whole day (to
+  /// split the targets). Empty when the catalog has none for that slot.
+  static List<Recipe> rank(
     List<Recipe> recipes, {
     required String slot,
     required List<String> slots,
@@ -49,13 +59,12 @@ abstract final class CatalogPlanBuilder {
     required int targetProtein,
     Set<String> usedIds = const {},
     Set<String> preferredFoods = const {},
-    int variant = 0,
   }) {
     final pool = [
       for (final r in recipes)
         if (r.mealTypes.any((t) => t.toLowerCase() == slot.toLowerCase())) r,
     ];
-    if (pool.isEmpty) return null;
+    if (pool.isEmpty) return const [];
 
     var totalShare = 0.0;
     for (final s in slots) {
@@ -92,14 +101,41 @@ abstract final class CatalogPlanBuilder {
             (a, b) =>
                 b.$2 != a.$2 ? b.$2.compareTo(a.$2) : a.$3.compareTo(b.$3),
           );
-    // Near-equal best options rotate between days so a 7-day plan varies.
-    final best = scored.first.$2;
-    final close = [
-      for (final s in scored)
-        if (best - s.$2 <= 10 && !usedIds.contains(s.$1.id)) s.$1,
+    return [for (final item in scored) item.$1];
+  }
+
+  /// The best recipe for [slot] among [recipes], or `null` when the catalog
+  /// has none for that slot. Near-equal best options rotate with [variant], so
+  /// neighbouring days differ.
+  static Recipe? pick(
+    List<Recipe> recipes, {
+    required String slot,
+    required List<String> slots,
+    required int targetCalories,
+    required int targetProtein,
+    Set<String> usedIds = const {},
+    Set<String> preferredFoods = const {},
+    int variant = 0,
+  }) {
+    final ranked = rank(
+      recipes,
+      slot: slot,
+      slots: slots,
+      targetCalories: targetCalories,
+      targetProtein: targetProtein,
+      usedIds: usedIds,
+      preferredFoods: preferredFoods,
+    );
+    if (ranked.isEmpty) return null;
+    final fresh = [
+      for (final r in ranked)
+        if (!usedIds.contains(r.id)) r,
     ];
-    if (close.isEmpty) return scored.first.$1;
-    return close[variant % close.length];
+    if (fresh.isEmpty) return ranked.first;
+    // Rotate among the leading unused options (at most three), so a week of
+    // plans does not repeat the same meal every day.
+    final window = fresh.take(3).toList();
+    return window[variant.abs() % window.length];
   }
 
   /// A planned meal for [slot] backed by [recipe].

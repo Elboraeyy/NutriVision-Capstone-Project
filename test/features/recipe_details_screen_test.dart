@@ -76,7 +76,9 @@ Future<_Harness> _open(
     toggleSaveRecipe: ToggleSaveRecipe(recipeRepository),
     getSavedRecipes: GetSavedRecipes(recipeRepository),
   );
-  final planRepository = InMemoryMealPlanRepository();
+  final planRepository = InMemoryMealPlanRepository(
+    recommendationsRepository: InMemoryRecommendationsRepository(),
+  );
   final plan = MealPlanBloc(
     getMealPlan: GetMealPlan(planRepository),
     generateAiMealPlan: GenerateAiMealPlan(planRepository),

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/data/repositories/in_memory_meal_plan_repository.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/data/repositories/in_memory_recommendations_repository.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/entities/planned_meal.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/usecases/add_meal_to_plan.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/usecases/approve_meal_plan.dart';
@@ -33,6 +34,9 @@ Future<void> _settleToasts(WidgetTester tester) async {
 }
 
 class _PlanRepository extends InMemoryMealPlanRepository {
+  _PlanRepository()
+    : super(recommendationsRepository: InMemoryRecommendationsRepository());
+
   bool fail = false;
 
   @override
@@ -227,7 +231,9 @@ void main() {
 
   testWidgets('warns when the recipe contains a saved allergy', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final repository = InMemoryMealPlanRepository();
+    final repository = InMemoryMealPlanRepository(
+      recommendationsRepository: InMemoryRecommendationsRepository(),
+    );
     final bloc = MealPlanBloc(
       getMealPlan: GetMealPlan(repository),
       generateAiMealPlan: GenerateAiMealPlan(repository),

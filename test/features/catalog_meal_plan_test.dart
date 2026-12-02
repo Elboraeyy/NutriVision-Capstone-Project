@@ -184,21 +184,22 @@ void main() {
       expect(ids, isNot(contains('eggy')));
     });
 
-    test('without a catalog the draft says it is built in', () async {
+    test('without a catalog no draft is made up', () async {
       final plans = InMemoryMealPlanRepository(
         onboardingRepository: onboarding,
       );
       addTearDown(plans.dispose);
 
-      final days = await plans.generateAiPlan(
-        goal: 'Maintain',
-        startDate: DateTime(2026, 12, 3),
-        durationDays: 1,
-        availableFoods: const [],
-        mealPattern: '3 meals + 1 snack',
+      expect(
+        () => plans.generateAiPlan(
+          goal: 'Maintain',
+          startDate: DateTime(2026, 12, 3),
+          durationDays: 1,
+          availableFoods: const [],
+          mealPattern: '3 meals + 1 snack',
+        ),
+        throwsStateError,
       );
-
-      expect(days.single.statusNote, startsWith('Built-in 1-day draft'));
     });
   });
 }

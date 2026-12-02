@@ -603,12 +603,10 @@ Phase 7 part A as implemented:
   synced, still needs the technical spike named in D5.
 - Onboarding overwrite from an offline new device (D4).
 - Rules cannot cap document counts; monitor usage.
-- Meal plan templates reference sample recipe ids that exist only in the
-  in-memory sample catalog. Fixed on 2026-12-01: generated plans, AI drafts,
-  and template alternatives keep a template's recipe link only when the
-  active catalog has that recipe (`getRecipeById`, 3 s limit, answers
-  remembered); otherwise, or when the catalog is unreachable, the meal is
-  shown without a link. Since 2026-12-02 drafts are built from catalog
-  recipes (`CatalogPlanBuilder`), so only unfilled slots use templates. Alternatives fall back to the templates when the
-  catalog is unreachable. Plans saved before the fix keep their stored
-  links until the day is regenerated or edited.
+- Meal plans used built-in template meals that were not in the recipe
+  catalog. Fixed on 2026-12-02: the templates are removed. Every planned meal,
+  default day, AI draft, or alternative, is a catalog recipe chosen by
+  `CatalogPlanBuilder` (allergy-safe, closest to the slot's calorie share).
+  Without a reachable catalog a day is empty, a draft fails with the usual
+  error, and no alternative is offered; nothing is made up. Plans saved
+  earlier keep their stored meals until the day is regenerated or edited.
