@@ -48,7 +48,7 @@ void main() {
       'Find your balance.',
       'Log your meals, understand your nutrition, and discover food that '
           'fits your life.',
-      'Log meals',
+      'Scan meals',
       'Find recipes',
       'Your goals',
       'Sign Up',
@@ -89,7 +89,7 @@ void main() {
   testWidgets('labels are not clipped at a large text size', (tester) async {
     await _pump(tester, textScale: 1.3);
 
-    for (final label in ['Log meals', 'Find recipes', 'Your goals']) {
+    for (final label in ['Scan meals', 'Find recipes', 'Your goals']) {
       final text = tester.widget<Text>(find.text(label));
       expect(text.maxLines, isNull, reason: label);
     }

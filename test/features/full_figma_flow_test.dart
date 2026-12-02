@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:nutrivision_capstone_project/features/meals/presentation/bloc/meals_bloc.dart';
+import 'package:nutrivision_capstone_project/features/meals/data/models/scanned_meal_mapper.dart';
 import 'package:nutrivision_capstone_project/app/router/app_router.dart';
 import 'package:nutrivision_capstone_project/features/ai_assistant/presentation/screens/ai_conversation_screen.dart';
 import 'package:nutrivision_capstone_project/features/home/presentation/screens/home_screen.dart';
@@ -9,7 +12,6 @@ import 'package:nutrivision_capstone_project/features/meal_plan/presentation/scr
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/meal_plan_screen.dart';
 import 'package:nutrivision_capstone_project/core/widgets/app_meal_suggestion_card.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/add_food_entry_screen.dart';
-import 'package:nutrivision_capstone_project/features/meals/presentation/screens/analyzing_meal_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/food_diary_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_details_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_screen.dart';
@@ -25,6 +27,8 @@ import 'package:nutrivision_capstone_project/features/profile/presentation/scree
 import 'package:nutrivision_capstone_project/features/recommendations/presentation/screens/discover_screen.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/presentation/screens/recipe_details_screen.dart';
 import 'package:nutrivision_capstone_project/main.dart';
+
+import 'fakes/meal_scan_fakes.dart';
 
 void _setPhoneViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(390, 900);
@@ -284,19 +288,29 @@ void main() {
   );
 
   testWidgets(
-    'Analyzing meal routes to Make it your meal, then Meal details saves',
+    'a scanned meal estimate reaches Make it your meal, then Meal details saves',
     (tester) async {
       _setPhoneViewport(tester);
       SharedPreferences.setMockInitialValues({});
-      AppRouter.router.go('/meals/analyzing');
+      AppRouter.router.go('/home');
 
       await tester.pumpWidget(const NutriVisionApp());
       await _flushUi(tester);
 
-      expect(find.byType(AnalyzingMealScreen), findsOneWidget);
-
-      await tester.ensureVisible(find.text('Continue to review'));
-      await tester.tap(find.text('Continue to review'));
+      // The estimate a photo scan would have produced, then the review step
+      // the Analyzing screen leads to (the scan itself is covered by
+      // home_scan_flow_test.dart).
+      tester
+          .element(find.byType(Scaffold).first)
+          .read<MealsBloc>()
+          .add(
+            MealScanResultReady(ScannedMealMapper.fromJson(chickenBowlScan())!),
+          );
+      await _flushUi(tester);
+      AppRouter.router.pushNamed(
+        'meal-review',
+        queryParameters: {'mode': 'scan'},
+      );
       await _flushUi(tester);
 
       expect(find.byType(MealScreen), findsOneWidget);

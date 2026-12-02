@@ -13,7 +13,7 @@ The one active server-side entry point is the Supabase Edge Function
 `supabase/functions/ai-chat/` (Gemini proxy, approved by the owner on
 2026-12-01); see
 [`docs/ai-assistant-architecture.md`](../docs/ai-assistant-architecture.md).
-It is a stateless proxy: it stores nothing and keeps the model key as a
+It answers chat questions and, in `scan` mode, meal photos. It is a stateless proxy: it stores nothing and keeps the model key as a
 secret. The other folders below remain a documented scaffold. Select a
 provider with the owner before adding other runtime code.
 

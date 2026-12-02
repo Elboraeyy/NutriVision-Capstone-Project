@@ -13,6 +13,7 @@ Supabase Edge Function, minimal context). Read with
 | Where the key lives | Only as a secret of the Supabase Edge Function `ai-chat`. It is never in the app, the repository, tests, or logs. |
 | Proxy | `backend/supabase/functions/ai-chat/`. It forwards the request and stores nothing. This is the only added backend use: Supabase Edge Functions as a stateless proxy; Supabase still holds no user data. |
 | Who may call it | Only signed-in users: the app sends the Firebase ID token in `x-firebase-token`; the function verifies it against Google's public keys and the Firebase project id. |
+| Photos | Only for the meal photo scan, section 2b. |
 | Data sent (minimal context) | The question, the last 6 messages, and, only when Privacy & data → "Use goals & intake in AI assistant" is on: goal, diet, allergies, daily targets, today's totals and water, and up to 8 candidate recipes (id, title, calories, protein) that are already safe for the allergies. Never the name, email, account id, or photos. |
 | "AI context" setting | Off by default. Until the user turns it on (Privacy & data, or the "Turn on personalized answers" button in the chat), only the question and the chat are sent: no context, no candidate recipes, no recipe suggestion cards. Stored values are kept. |
 | Chat history | Stays on the device (`ai_chat_v1_{uid}`), as before. Each question is sent to the proxy to be answered and is not stored there. |
@@ -33,6 +34,39 @@ AiMessageSubmitted → AiAssistantBloc → SendAiMessage → AiAssistantReposito
 
 The account-switch rules of the sync phases still apply: a reply prepared for
 one account is never shown or stored for another (`UserScopeGate`).
+
+## 2b. Meal photo scan
+
+The same Edge Function has a second mode, `scan`, for the meal photo scan
+(approved by the owner on 2026-12-02, with the `image_picker` package).
+
+```text
+Home "Scan a meal" → camera or photo library (image_picker; the photo is
+reduced to at most 1280 px, JPEG quality 80, and kept in memory only)
+  → one-time notice: "the photo is sent to Google Gemini" (Allow / Not now;
+    the answer is stored on this device only, `device.ai_photo_consent_v1`)
+  → Edge Function (mode "scan": photo + prompt, JSON schema reply)
+  → checks on the proxy and on the device
+  → the review screen (Make it your meal): edit foods and amounts, then save
+```
+
+- Sent: the photo and a fixed prompt. Not sent: name, email, account id,
+  profile data, or any other text. The app never saves the photo (a saved
+  meal has no photo) and the function stores nothing.
+- Reply: meal name, confidence (low, medium, high), one short note, and up to
+  12 foods, each with an estimated weight in grams and its calories, protein,
+  carbs, and fat. It is always an estimate and is shown as one ("Estimated
+  from your photo (confidence: ...)"); the user reviews it before saving.
+- Checks: the proxy drops items with missing or out-of-range values, strips
+  links, and answers `not_food` (HTTP 422) for a photo without food. The app
+  checks every value again, recomputes calories that differ from the macros
+  by more than a third (4/4/9 kcal per gram), and limits the photo to
+  2.8 MB. Allergens are detected from the food names with the shared
+  vocabulary; the review screen alerts for the user's allergies.
+- Failures: not food, service unavailable (offline, signed out, timeout),
+  free quota used up, photo unreadable, camera or library not allowed. Each
+  has its own message and the user can log food manually.
+- The Edge Function's model (`GEMINI_MODEL`) must accept images.
 
 ## 3. Checks on the answer
 

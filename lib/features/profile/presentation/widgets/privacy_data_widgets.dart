@@ -279,8 +279,9 @@ class PrivacyAndAiDataCard extends StatelessWidget {
             body:
                 'The AI assistant answers with Gemini. Only your questions '
                 'and, if you allow it above, your targets, daily totals, diet '
-                'and allergies are sent. NutriVision does not analyze or '
-                'upload your meal photos.',
+                'and allergies are sent. A meal photo you scan is sent to '
+                'Gemini only after you allow it, and NutriVision does not '
+                'save it.',
           ),
           _divider(context),
           const _InfoBlock(

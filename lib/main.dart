@@ -12,6 +12,8 @@ import 'core/storage/firestore_fresh_start_cleanup.dart';
 import 'core/storage/legacy_account_data_cleanup.dart';
 import 'core/storage/local_key_value_store.dart';
 import 'features/ai_assistant/data/datasources/ai_chat_remote_data_source.dart';
+import 'features/meals/data/datasources/meal_scan_remote_data_source.dart';
+import 'features/meals/data/repositories/image_picker_meal_photo_picker.dart';
 import 'features/auth/data/datasources/firebase_auth_remote_data_source.dart';
 import 'features/auth/data/datasources/user_profile_remote_data_source.dart';
 import 'features/auth/data/repositories/firebase_auth_repository.dart';
@@ -117,6 +119,13 @@ Future<void> main() async {
         Supabase.instance.client.functions,
         authRepository.getIdToken,
       ),
+      // Meal photo scan: the photo is reduced on the device, sent once to
+      // Gemini through the same Edge Function, and never saved.
+      mealScanRemoteDataSource: SupabaseMealScanRemoteDataSource(
+        Supabase.instance.client.functions,
+        authRepository.getIdToken,
+      ),
+      mealPhotoPicker: ImagePickerMealPhotoPicker(),
     ),
   );
 }

@@ -1,23 +1,37 @@
 // Supabase Edge Function `ai-chat`: the protected entry point between the
 // NutriVision app and Gemini. The Gemini key lives only here, as a secret.
 //
+// Two modes, chosen by `mode` in the JSON body:
+//   (default)  chat: a question, recent messages, optional nutrition context
+//   "scan"     meal photo: one reduced photo, answered with the meal's name
+//              and foods with estimated nutrition
+//
 // Secrets (set by the owner, never committed):
 //   GEMINI_API_KEY      key from Google AI Studio
-//   GEMINI_MODEL        Gemini model id to call (checked in AI Studio)
+//   GEMINI_MODEL        Gemini model id to call (checked in AI Studio; a
+//                       scan needs a model that accepts images)
 //   FIREBASE_PROJECT_ID the Firebase project id, to verify the user's token
 //
 // The app sends the user's Firebase ID token in `x-firebase-token`. The
-// function stores nothing and never logs prompts or replies.
+// function stores nothing and never logs prompts, photos, or replies.
 
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
-import { buildGeminiBody, parseGeminiReply, parseRequest } from "./logic.ts";
+import {
+  buildGeminiBody,
+  buildScanBody,
+  parseGeminiReply,
+  parseRequest,
+  parseScanReply,
+  parseScanRequest,
+} from "./logic.ts";
 
 const FIREBASE_JWKS = createRemoteJWKSet(
   new URL(
     "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
   ),
 );
-const GEMINI_TIMEOUT_MS = 20_000;
+const CHAT_TIMEOUT_MS = 20_000;
+const SCAN_TIMEOUT_MS = 30_000;
 
 function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), {
@@ -40,6 +54,96 @@ async function verifiedUser(req: Request, projectId: string): Promise<boolean> {
   }
 }
 
+type GeminiResult = { data: unknown } | { failure: Response };
+
+/** Calls Gemini; on failure returns the response to send back to the app. */
+async function callGemini(
+  apiKey: string,
+  model: string,
+  body: Record<string, unknown>,
+  timeoutMs: number,
+): Promise<GeminiResult> {
+  let response: Response;
+  try {
+    response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+  } catch (error) {
+    // Only the error type is logged (for example TimeoutError), never the
+    // prompt, the photo, or the key.
+    console.error("gemini_request_failed", error instanceof Error ? error.name : "unknown");
+    return { failure: json(504, { error: "upstream_timeout" }) };
+  }
+  if (response.status === 429) {
+    console.error("gemini_quota");
+    return { failure: json(429, { error: "quota" }) };
+  }
+  if (!response.ok) {
+    // Gemini's error status and short message (for example an unknown model
+    // or an invalid key) help the owner fix the configuration. They do not
+    // contain the user's prompt or the key.
+    const detail = await response.json().catch(() => null) as
+      | { error?: { status?: unknown; message?: unknown } }
+      | null;
+    console.error(
+      "gemini_error",
+      response.status,
+      String(detail?.error?.status ?? ""),
+      String(detail?.error?.message ?? "").slice(0, 200),
+    );
+    return { failure: json(502, { error: "upstream_error" }) };
+  }
+  return { data: await response.json().catch(() => null) };
+}
+
+function logBadReply(data: unknown): void {
+  const root = data as
+    | { candidates?: { finishReason?: unknown }[]; promptFeedback?: { blockReason?: unknown } }
+    | null;
+  console.error(
+    "gemini_bad_reply",
+    String(root?.candidates?.[0]?.finishReason ?? "no_candidate"),
+    String(root?.promptFeedback?.blockReason ?? ""),
+  );
+}
+
+async function handleChat(raw: unknown, apiKey: string, model: string): Promise<Response> {
+  const request = parseRequest(raw);
+  if (typeof request === "string") return json(400, { error: request });
+
+  const result = await callGemini(apiKey, model, buildGeminiBody(request, model), CHAT_TIMEOUT_MS);
+  if ("failure" in result) return result.failure;
+
+  const reply = parseGeminiReply(result.data, new Set(request.candidates.map((c) => c.id)));
+  if (reply === null) {
+    logBadReply(result.data);
+    return json(502, { error: "bad_reply" });
+  }
+  return json(200, { reply: reply.reply, recipeId: reply.recipeId });
+}
+
+async function handleScan(raw: unknown, apiKey: string, model: string): Promise<Response> {
+  const request = parseScanRequest(raw);
+  if (typeof request === "string") return json(400, { error: request });
+
+  const result = await callGemini(apiKey, model, buildScanBody(request), SCAN_TIMEOUT_MS);
+  if ("failure" in result) return result.failure;
+
+  const scan = parseScanReply(result.data);
+  if (scan === "not_food") return json(422, { error: "not_food" });
+  if (scan === null) {
+    logBadReply(result.data);
+    return json(502, { error: "bad_reply" });
+  }
+  return json(200, { scan });
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
 
@@ -56,58 +160,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
   } catch {
     return json(400, { error: "invalid_json" });
   }
-  const request = parseRequest(raw);
-  if (typeof request === "string") return json(400, { error: request });
-
-  let response: Response;
-  try {
-    response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify(buildGeminiBody(request, model)),
-        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-      },
-    );
-  } catch (error) {
-    // Only the error type is logged (for example TimeoutError), never the
-    // prompt or the key.
-    console.error("gemini_request_failed", error instanceof Error ? error.name : "unknown");
-    return json(504, { error: "upstream_timeout" });
-  }
-  if (response.status === 429) {
-    console.error("gemini_quota");
-    return json(429, { error: "quota" });
-  }
-  if (!response.ok) {
-    // Gemini's error status and short message (for example an unknown model
-    // or an invalid key) help the owner fix the configuration. They do not
-    // contain the user's prompt or the key.
-    const detail = await response.json().catch(() => null) as
-      | { error?: { status?: unknown; message?: unknown } }
-      | null;
-    console.error(
-      "gemini_error",
-      response.status,
-      String(detail?.error?.status ?? ""),
-      String(detail?.error?.message ?? "").slice(0, 200),
-    );
-    return json(502, { error: "upstream_error" });
-  }
-
-  const data = await response.json().catch(() => null);
-  const reply = parseGeminiReply(data, new Set(request.candidates.map((c) => c.id)));
-  if (reply === null) {
-    const root = data as
-      | { candidates?: { finishReason?: unknown }[]; promptFeedback?: { blockReason?: unknown } }
-      | null;
-    console.error(
-      "gemini_bad_reply",
-      String(root?.candidates?.[0]?.finishReason ?? "no_candidate"),
-      String(root?.promptFeedback?.blockReason ?? ""),
-    );
-    return json(502, { error: "bad_reply" });
-  }
-  return json(200, { reply: reply.reply, recipeId: reply.recipeId });
+  const mode = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>).mode : undefined;
+  return mode === "scan" ? await handleScan(raw, apiKey, model) : await handleChat(raw, apiKey, model);
 });

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nutrivision_capstone_project/features/nutrition/data/repositories/in_memory_nutrition_repository.dart';
 import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/find_best_food_match.dart';
 import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
+import 'package:nutrivision_capstone_project/features/meals/data/models/scanned_meal_mapper.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/repositories/in_memory_meals_repository.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/logged_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_food_item.dart';
@@ -17,6 +18,8 @@ import 'package:nutrivision_capstone_project/features/meals/domain/usecases/get_
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/save_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/bloc/meals_bloc.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_screen.dart';
+
+import 'fakes/meal_scan_fakes.dart';
 
 // Edit Entry ("Make it your meal", route `meal-review`). Plan:
 // agents/tests/features/meal_review.md.
@@ -168,7 +171,9 @@ Future<MealsBloc> _pumpScanReview(
     tester,
     repository,
     mode: 'scan',
-    prepare: (bloc) => bloc.add(const MealScanDraftPrepared(imageUrl: '')),
+    prepare: (bloc) => bloc.add(
+      MealScanResultReady(ScannedMealMapper.fromJson(chickenBowlScan())!),
+    ),
   );
 }
 
@@ -184,17 +189,20 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Meal name'), findsOneWidget);
-    expect(find.text('Chicken & quinoa bowl'), findsOneWidget);
+    expect(find.text('Chicken and rice bowl'), findsOneWidget);
     expect(find.text('Foods & portions'), findsOneWidget);
     expect(
       find.text('Correct detected foods and portions before saving.'),
       findsOneWidget,
     );
     expect(find.text('Grilled chicken'), findsOneWidget);
-    expect(find.text('Avocado'), findsOneWidget);
-    expect(find.text('Est. portion · check'), findsOneWidget);
+    expect(find.text('White rice'), findsOneWidget);
+    expect(
+      find.textContaining('Estimated from your photo (confidence: medium)'),
+      findsOneWidget,
+    );
+    expect(find.text('Est. portion · check'), findsNothing);
     expect(find.text('Add a missed food'), findsOneWidget);
-    expect(find.text('Avocado portion may need checking'), findsOneWidget);
     expect(find.text('Estimated nutrition'), findsOneWidget);
     expect(
       find.text('Nutrition values are estimates, not medical advice.'),
@@ -286,7 +294,7 @@ void main() {
   });
 
   for (final (label, field) in const [
-    ('meal name', 'Meal name, Chicken & quinoa bowl. Edit'),
+    ('meal name', 'Meal name, Chicken and rice bowl. Edit'),
     ('food name', 'Edit Grilled chicken'),
   ]) {
     testWidgets('editing the $label then Cancel throws no error and keeps '

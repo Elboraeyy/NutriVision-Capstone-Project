@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'logged_meal.dart';
 import 'meal_food_item.dart';
 import 'meal_nutrition.dart';
@@ -15,6 +17,8 @@ class MealDraft {
     this.source = 'manual',
     this.recipeId,
     this.plannedMealId,
+    this.photoBytes,
+    this.scanNote,
   });
 
   final String? editingMealId;
@@ -26,6 +30,12 @@ class MealDraft {
   final String source;
   final String? recipeId;
   final String? plannedMealId;
+
+  /// The scanned photo, shown while reviewing; never saved with the meal.
+  final Uint8List? photoBytes;
+
+  /// How sure the AI estimate is and what is uncertain (scan drafts only).
+  final String? scanNote;
 
   bool get isEditing => editingMealId != null;
 
@@ -91,6 +101,8 @@ class MealDraft {
     String? source,
     String? recipeId,
     String? plannedMealId,
+    Uint8List? photoBytes,
+    String? scanNote,
   }) {
     return MealDraft(
       editingMealId: editingMealId ?? this.editingMealId,
@@ -102,6 +114,8 @@ class MealDraft {
       source: source ?? this.source,
       recipeId: recipeId ?? this.recipeId,
       plannedMealId: plannedMealId ?? this.plannedMealId,
+      photoBytes: photoBytes ?? this.photoBytes,
+      scanNote: scanNote ?? this.scanNote,
     );
   }
 }

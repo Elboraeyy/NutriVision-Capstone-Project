@@ -123,7 +123,9 @@ Supabase Edge Function (see
 [`docs/ai-assistant-architecture.md`](docs/ai-assistant-architecture.md)),
 with its local reply as the fallback. `nutrition`'s `FoodCatalogBloc` (food search and favorite
 foods) serves the `meals` food finder and food picker, and `MealsBloc`
-matches food names through the `FindBestFoodMatch` use case. `splash` and `welcome` remain
+matches food names through the `FindBestFoodMatch` use case. `MealScanBloc` runs
+the meal photo scan (photo to Gemini through the same Edge Function; see
+[`docs/ai-assistant-architecture.md`](docs/ai-assistant-architecture.md)). `splash` and `welcome` remain
 presentation-only until they gain business behavior; adding empty domain
 layers to static screens would create noise rather than improve the
 architecture.

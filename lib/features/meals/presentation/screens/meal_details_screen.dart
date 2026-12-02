@@ -69,7 +69,7 @@ class _MealDetailsScreenState extends State<MealDetailsScreen> {
       _handledSaveCounter = bloc.state.saveCounter;
       if (_isScanReview) {
         if (widget.mode == 'scan' && bloc.state.draft == null) {
-          bloc.add(const MealScanDraftPrepared());
+          bloc.add(const MealManualDraftStarted());
         }
       } else if (widget.mealId != null && widget.mealId!.isNotEmpty) {
         bloc.add(MealSelected(widget.mealId!));

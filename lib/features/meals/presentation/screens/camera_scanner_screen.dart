@@ -7,11 +7,18 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
-import '../bloc/meals_bloc.dart';
+import '../../../../core/widgets/app_toast.dart';
+import '../../domain/entities/meal_photo.dart';
+import '../../domain/entities/meal_scan_exception.dart';
+import '../bloc/meal_scan_bloc.dart';
+import '../widgets/meal_scan_texts.dart';
 import '../widgets/camera_scanner_widgets.dart';
 import '../../../../core/widgets/app_flow_header.dart';
 
 /// Thin route screen for scanning a meal using the camera or gallery.
+///
+/// A chosen photo is analyzed by the AI service (after the user allowed it
+/// once); the Analyzing screen opens while that runs.
 class CameraScannerScreen extends StatelessWidget {
   const CameraScannerScreen({
     super.key,
@@ -26,20 +33,45 @@ class CameraScannerScreen extends StatelessWidget {
 
   static const double _headerHeight = AppFlowHeader.height;
 
-  void _openAnalyzing(BuildContext context, String sourceLabel) {
+  void _request(BuildContext context, MealPhotoSource source) {
     try {
-      context.read<MealsBloc>().add(
-        MealScanDraftPrepared(sourceLabel: sourceLabel),
-      );
+      context.read<MealScanBloc>().add(MealScanRequested(source));
     } catch (_) {
-      // Allows isolated widget tests without a MealsBloc provider.
+      // Allows isolated widget tests without a MealScanBloc provider.
     }
-    GoRouter.maybeOf(context)?.pushNamed('meal-analyzing');
+  }
+
+  Future<void> _onScanChanged(BuildContext context, MealScanState state) async {
+    final bloc = context.read<MealScanBloc>();
+    switch (state.status) {
+      case MealScanStatus.needsConsent:
+        final allowed = await showMealPhotoConsentDialog(context);
+        if (!context.mounted) return;
+        bloc.add(MealScanConsentAnswered(allowed: allowed ?? false));
+      case MealScanStatus.analyzing:
+        GoRouter.maybeOf(context)?.pushNamed('meal-analyzing');
+      case MealScanStatus.failure:
+        // Failures after the Analyzing screen opened are shown there.
+        if (ModalRoute.of(context)?.isCurrent ?? false) {
+          AppToast.show(
+            context,
+            message: mealScanFailureMessage(
+              state.failure ?? MealScanFailure.unavailable,
+            ),
+            type: AppToastType.error,
+          );
+          bloc.add(const MealScanReset());
+        }
+      case MealScanStatus.idle:
+      case MealScanStatus.picking:
+      case MealScanStatus.done:
+        break;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    Widget screen = AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
         header: AppFlowHeader(
@@ -50,11 +82,23 @@ class CameraScannerScreen extends StatelessWidget {
         body: _CameraScannerBody(
           headerHeight: _headerHeight,
           onChoosePhoto:
-              onChoosePhoto ?? () => _openAnalyzing(context, 'gallery'),
-          onTakePhoto: onTakePhoto ?? () => _openAnalyzing(context, 'camera'),
+              onChoosePhoto ?? () => _request(context, MealPhotoSource.gallery),
+          onTakePhoto:
+              onTakePhoto ?? () => _request(context, MealPhotoSource.camera),
         ),
       ),
     );
+    try {
+      context.read<MealScanBloc>();
+      screen = BlocListener<MealScanBloc, MealScanState>(
+        listenWhen: (previous, current) => previous.status != current.status,
+        listener: _onScanChanged,
+        child: screen,
+      );
+    } catch (_) {
+      // Isolated widget tests without a MealScanBloc provider.
+    }
+    return screen;
   }
 }
 

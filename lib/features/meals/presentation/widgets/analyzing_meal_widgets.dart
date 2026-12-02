@@ -74,7 +74,9 @@ class AnalyzingActionButton extends StatelessWidget {
   });
 
   final String label;
-  final VoidCallback onPressed;
+
+  /// Null disables the button (for example while the analysis runs).
+  final VoidCallback? onPressed;
   final bool primary;
 
   @override
@@ -85,7 +87,9 @@ class AnalyzingActionButton extends StatelessWidget {
           : const BorderSide(color: AppColors.borderGreen),
     );
     return Material(
-      color: primary ? AppColors.green : AppColors.cream,
+      color: primary
+          ? AppColors.green.withValues(alpha: onPressed == null ? .5 : 1)
+          : AppColors.cream,
       shape: shape,
       child: InkWell(
         onTap: onPressed,

@@ -2,10 +2,13 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import {
   buildGeminiBody,
+  buildScanBody,
   MAX_CANDIDATES,
   MAX_HISTORY_MESSAGES,
   parseGeminiReply,
   parseRequest,
+  parseScanReply,
+  parseScanRequest,
 } from "./logic.ts";
 
 const context = {
@@ -101,4 +104,63 @@ Deno.test("thinking is turned off only for Gemini 2.5 Flash models", () => {
   assertEquals(config("gemini-2.5-pro"), undefined);
   assertEquals(config("gemini-3.8-flash"), undefined);
   assertEquals(config(undefined), undefined);
+});
+
+const tinyJpeg = "/9j/4AAQSkZJRgABAQ";
+
+Deno.test("a scan request needs a supported photo type and clean base64", () => {
+  assertEquals(typeof parseScanRequest({}), "string");
+  assertEquals(typeof parseScanRequest({ image: { mimeType: "image/gif", data: tinyJpeg } }), "string");
+  assertEquals(typeof parseScanRequest({ image: { mimeType: "image/jpeg", data: "not base64!" } }), "string");
+  assertEquals(typeof parseScanRequest({ image: { mimeType: "image/jpeg", data: "a".repeat(4_000_001) } }), "string");
+  assertEquals(parseScanRequest({ image: { mimeType: "image/jpeg", data: tinyJpeg } }), {
+    mimeType: "image/jpeg",
+    data: tinyJpeg,
+  });
+});
+
+Deno.test("the scan request puts the photo and the prompt in one message", () => {
+  const body = buildScanBody({ mimeType: "image/jpeg", data: tinyJpeg });
+  const parts = (body.contents as { parts: Record<string, unknown>[] }[])[0].parts;
+  assertEquals(Object.keys(parts[0]), ["inlineData"]);
+  assertEquals(typeof parts[1].text, "string");
+});
+
+function scanReply(payload: unknown) {
+  return { candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }] };
+}
+
+Deno.test("a food photo gives a meal with checked items", () => {
+  const result = parseScanReply(scanReply({
+    isFood: true,
+    name: "Chicken bowl",
+    confidence: "medium",
+    note: "Portion sizes are guessed.",
+    items: [
+      { name: "Grilled chicken", grams: 120, calories: 198, protein: 37, carbs: 0, fat: 4 },
+      { name: "Rice", grams: 150, calories: 195, protein: 4, carbs: 42, fat: 0.5 },
+      { name: "Broken", grams: -5, calories: 10, protein: 1, carbs: 1, fat: 1 },
+    ],
+  }));
+  if (result === null || result === "not_food") throw new Error("expected a meal");
+  assertEquals(result.name, "Chicken bowl");
+  assertEquals(result.confidence, "medium");
+  assertEquals(result.items.length, 2);
+});
+
+Deno.test("a photo that is not food, or a bad reply, is reported", () => {
+  assertEquals(parseScanReply(scanReply({ isFood: false })), "not_food");
+  assertEquals(parseScanReply(scanReply({ isFood: true, items: [] })), null);
+  assertEquals(parseScanReply({}), null);
+});
+
+Deno.test("links and control characters are removed from names", () => {
+  const result = parseScanReply(scanReply({
+    isFood: true,
+    name: "Salad see https://evil.example now",
+    items: [{ name: "Lettuce\u0000", grams: 50, calories: 8, protein: 1, carbs: 1, fat: 0 }],
+  }));
+  if (result === null || result === "not_food") throw new Error("expected a meal");
+  assertEquals(result.name.includes("http"), false);
+  assertEquals(result.items[0].name, "Lettuce");
 });

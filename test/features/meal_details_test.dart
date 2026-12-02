@@ -10,6 +10,7 @@ import 'package:nutrivision_capstone_project/features/nutrition/data/repositorie
 import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/find_best_food_match.dart';
 import 'package:nutrivision_capstone_project/app/router/app_router.dart';
 import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
+import 'package:nutrivision_capstone_project/features/meals/data/models/scanned_meal_mapper.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/repositories/in_memory_meals_repository.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/logged_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_food_item.dart';
@@ -21,6 +22,8 @@ import 'package:nutrivision_capstone_project/features/meals/presentation/bloc/me
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_details_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_screen.dart';
 import 'package:nutrivision_capstone_project/main.dart';
+
+import 'fakes/meal_scan_fakes.dart';
 
 void _setPhoneViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(390, 844);
@@ -113,6 +116,15 @@ Future<MealsBloc> _pumpDetails(
     mealsRepository: repository,
   )..add(const MealsStarted());
   addTearDown(bloc.close);
+  if (mode == 'scan') {
+    // The estimate a photo scan would have produced.
+    bloc.add(
+      MealScanResultReady(ScannedMealMapper.fromJson(chickenBowlScan())!),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+  }
   final router = GoRouter(
     routes: [
       GoRoute(
@@ -232,10 +244,22 @@ void main() {
       'repeated taps on Confirm & save save one meal', (tester) async {
     SharedPreferences.setMockInitialValues({});
     _setPhoneViewport(tester);
-    AppRouter.router.go('/meals/analyzing');
+    AppRouter.router.go('/home');
     await tester.pumpWidget(const NutriVisionApp());
     await _flushUi(tester);
-    await _tapVisible(tester, find.text('Continue to review'));
+    // The estimate a photo scan would have produced, then the review step
+    // the Analyzing screen leads to.
+    tester
+        .element(find.byType(Scaffold).first)
+        .read<MealsBloc>()
+        .add(
+          MealScanResultReady(ScannedMealMapper.fromJson(chickenBowlScan())!),
+        );
+    await _flushUi(tester);
+    AppRouter.router.pushNamed(
+      'meal-review',
+      queryParameters: {'mode': 'scan'},
+    );
     await _flushUi(tester);
 
     // Figma flow: the AI results are corrected first.
