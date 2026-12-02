@@ -289,6 +289,17 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
             icon: Icons.arrow_outward_rounded,
             onPressed: () => _push('ai-plan-generate'),
           ),
+          SizedBox(height: v(10)),
+          Text(
+            'This is what you plan to eat. Tick a meal when you eat it, and '
+            'it is added to your Food Diary.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.mutedGreen,
+              fontSize: AppResponsive.font(context, 12.5),
+              height: 1.35,
+            ),
+          ),
           SizedBox(height: v(21)),
           if (plan == null)
             Padding(

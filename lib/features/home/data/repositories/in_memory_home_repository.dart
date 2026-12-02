@@ -168,6 +168,7 @@ class InMemoryHomeRepository implements HomeRepository {
       ),
       water: waterSummary,
       recentMeal: recentMeal,
+      hasLoggedMeals: allMeals.any((meal) => meal.isEaten),
       suggestion: suggestion,
     );
   }

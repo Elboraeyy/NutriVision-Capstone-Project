@@ -272,6 +272,10 @@ class _HomeContent extends StatelessWidget {
                   ),
                 ),
               ],
+              if (!dashboard.hasLoggedMeals) ...[
+                sectionGap,
+                _GetStartedCard(onLogMeal: onScanMeal),
+              ],
             ]),
           ),
         ),
@@ -1150,6 +1154,136 @@ class _EmptyRecentMealCard extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Shown to a user who has never logged a meal: three first steps, each one
+/// tap away. It disappears by itself after the first logged meal.
+class _GetStartedCard extends StatelessWidget {
+  const _GetStartedCard({required this.onLogMeal});
+
+  final VoidCallback onLogMeal;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    return Container(
+      padding: EdgeInsets.fromLTRB(v(16), v(14), v(16), v(8)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(v(24)),
+        border: Border.all(color: AppColors.borderGreen),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'New here? Start with these',
+            style: TextStyle(
+              color: AppColors.darkGreen,
+              fontSize: AppResponsive.font(context, 16),
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          SizedBox(height: v(4)),
+          _GetStartedStep(
+            number: 1,
+            icon: Icons.restaurant_outlined,
+            title: 'Log your first meal',
+            subtitle: 'Take a photo, and we estimate the calories.',
+            onTap: onLogMeal,
+          ),
+          _GetStartedStep(
+            number: 2,
+            icon: Icons.calendar_month_outlined,
+            title: 'Plan your meals',
+            subtitle: 'Get a day or week of meals that fit your goal.',
+            onTap: () => context.go('/meal-plan'),
+          ),
+          _GetStartedStep(
+            number: 3,
+            icon: Icons.chat_bubble_outline,
+            title: 'Ask the AI assistant',
+            subtitle: 'Meal ideas and quick nutrition answers.',
+            onTap: () => context.pushNamed('ai-chat'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GetStartedStep extends StatelessWidget {
+  const _GetStartedStep({
+    required this.number,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final int number;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    return Semantics(
+      button: true,
+      label: 'Step $number: $title. $subtitle',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(v(16)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: v(52)),
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: v(8)),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: v(16),
+                  backgroundColor: AppColors.lime.withValues(alpha: .55),
+                  child: Icon(icon, size: v(18), color: AppColors.darkGreen),
+                ),
+                SizedBox(width: v(12)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          color: AppColors.darkGreen,
+                          fontSize: AppResponsive.font(context, 14),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          color: AppColors.mutedGreen,
+                          fontSize: AppResponsive.font(context, 12),
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.mutedGreen,
+                  size: v(22),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

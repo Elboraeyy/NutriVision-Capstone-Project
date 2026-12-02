@@ -102,3 +102,9 @@ multi-day generation and approval, draft day selection).
   reuse it.
 - Tests (`test/features/meal_plan_screen_test.dart`): log → unlog → log
   again; checks disabled while an unlog is in flight.
+
+## Plan vs Diary hint (2026-12-02)
+
+Under "Generate plan" one line explains that the plan is what the user intends
+to eat and that ticking a meal adds it to the Food Diary. Test:
+`meal_plan_screen_test.dart` ("shows the Figma sections for today's plan").

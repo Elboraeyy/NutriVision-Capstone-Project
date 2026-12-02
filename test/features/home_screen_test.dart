@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nutrivision_capstone_project/app/router/app_router.dart';
+import 'package:nutrivision_capstone_project/features/ai_assistant/presentation/screens/ai_conversation_screen.dart';
 import 'package:nutrivision_capstone_project/features/home/presentation/screens/home_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/logged_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_food_item.dart';
@@ -19,9 +20,13 @@ Future<void> _flushUi(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-Future<void> _launchHome(WidgetTester tester, {double textScale = 1}) async {
+Future<void> _launchHome(
+  WidgetTester tester, {
+  double textScale = 1,
+  double height = 844,
+}) async {
   SharedPreferences.setMockInitialValues({});
-  tester.view.physicalSize = const Size(390, 844);
+  tester.view.physicalSize = Size(390, height);
   tester.view.devicePixelRatio = 1.0;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
@@ -129,5 +134,58 @@ void main() {
     await _flushUi(tester);
 
     expect(find.textContaining('250 / '), findsOneWidget);
+  });
+
+  group('Get started card', () {
+    testWidgets('a new user sees three first steps', (tester) async {
+      await _launchHome(tester, height: 1800);
+
+      expect(find.text('New here? Start with these'), findsOneWidget);
+      expect(find.text('Log your first meal'), findsOneWidget);
+      expect(find.text('Plan your meals'), findsOneWidget);
+      expect(find.text('Ask the AI assistant'), findsOneWidget);
+    });
+
+    testWidgets('it disappears once a meal is logged', (tester) async {
+      await _launchHome(tester, height: 1800);
+      final context = tester.element(find.byType(HomeScreen));
+      context.read<MealsBloc>().add(
+        MealSaveRequested(
+          LoggedMeal(
+            id: 'first-meal',
+            name: 'Herbed lentil test bowl',
+            category: 'Lunch',
+            timeLabel: 'Today',
+            servingLabel: '1 bowl',
+            imageUrl: '',
+            nutrition: MealNutrition.fromTotals(
+              calories: 500,
+              proteinGrams: 30,
+              carbsGrams: 50,
+              fatGrams: 15,
+            ),
+            foods: const [MealFoodItem(name: 'Bowl', amount: '1')],
+            loggedAt: DateTime.now(),
+          ),
+        ),
+      );
+      await _flushUi(tester);
+
+      expect(find.text('New here? Start with these'), findsNothing);
+    });
+
+    testWidgets('the AI step opens the assistant', (tester) async {
+      await _launchHome(tester, height: 1800);
+
+      final step = find.text('Ask the AI assistant');
+      await tester.runAsync(
+        () => Scrollable.ensureVisible(tester.element(step), alignment: .5),
+      );
+      await tester.pump();
+      await tester.tap(step);
+      await _flushUi(tester);
+
+      expect(find.byType(AiConversationScreen), findsOneWidget);
+    });
   });
 }

@@ -39,3 +39,12 @@ Reference: `docs/figma/home/home/` (design notes and `reference.png`).
 - [ ] Bloc event tests for loading and tab selection.
 - [ ] Widget tests for loading and error states.
 - [ ] Integration test for authenticated navigation into home.
+
+## Get started card (2026-12-02)
+
+A user who has never logged a meal sees "New here? Start with these" below the
+empty "Recently logged" card: log a first meal (opens the scanner), plan the
+meals (Meal Plan tab), ask the AI assistant (opens the chat). It disappears by
+itself after the first logged meal; nothing is stored. `HomeDashboard.hasLoggedMeals`
+(true by default) carries the state. Tests: `test/features/home_screen_test.dart`
+("Get started card").
