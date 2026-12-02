@@ -74,3 +74,28 @@ Decisions (2026-11-29):
   covers Discover → Chat with AI → suggestion → Recipe Details.
 - Visual comparison: local renders in
   `build/visual_review/ai_assistant/ai-conversation/after/`.
+
+## Chat messages in any language (2026-12-02, owner request)
+
+Messages are no longer assumed to be English (the owner writes Arabic) or
+plain text (Gemini replies use light markdown). Layout, colors, and texts of
+the Figma frame are unchanged.
+
+- `AiMessageText` (in `ai_conversation_widgets.dart`) shows each bubble's text
+  with the direction of its first strong character (Arabic right to left,
+  aligned to the start); the composer follows what is being typed. Labels
+  ("YOU", "NUTRIVISION AI") stay left to right.
+- Assistant replies are formatted: `**bold**` becomes bold, `*`, `-`, and `•`
+  lines become bullets, and `#` headings become bold lines; the raw marks are
+  not shown. The user's own message is shown exactly as typed.
+- The local reply says "I can't answer that right now…" (with the day's kcal)
+  for a message it cannot read, such as Arabic while the AI service is
+  unavailable. Messages about calories, targets, progress, and the like still
+  get the day summary; water and recipe questions are unchanged.
+
+Executable tests: `test/features/ai_chat_bubbles_test.dart` (8 cases; against
+the previous widgets and local reply, 5 fail and 3 guard the unchanged
+behavior).
+
+Manual check: send an Arabic and an English message; each bubble reads in its
+own direction; a Gemini reply with bullets shows bullets with no `*` or `**`.
