@@ -271,4 +271,5 @@ Deno.test("the prompt allows own recipes only as a fallback and asks for the sch
   const body = JSON.stringify(buildGeminiBody(parsed));
   assertEquals(body.includes("generatedRecipes"), true);
   assertEquals(body.includes("Prefer the candidate list"), true);
+  assertEquals(body.includes("Never answer that the dish is not"), true);
 });
