@@ -354,7 +354,7 @@ class _MealDetailsBody extends StatelessWidget {
   ({String label, IconData icon}) get _status {
     if (isScanReview && !scanSaved) {
       return (
-        label: 'AI scan review · Not yet in diary',
+        label: 'AI scan review · Not saved yet',
         icon: Icons.auto_awesome_outlined,
       );
     }

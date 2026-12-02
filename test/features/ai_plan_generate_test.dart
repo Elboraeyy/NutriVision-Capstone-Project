@@ -206,7 +206,7 @@ void main() {
     await _open(tester);
 
     expect(find.text('Make room for good food.'), findsOneWidget);
-    expect(find.text('AI Meal Plan Generator, Preview & Edit'), findsOneWidget);
+    expect(find.text('Build a plan, preview it, then edit'), findsOneWidget);
     expect(find.text('Start with you'), findsOneWidget);
     expect(find.text('Draft inputs'), findsOneWidget);
     for (final label in [

@@ -199,10 +199,7 @@ void main() {
     for (final item in ['Oats', 'Berries', 'Salmon']) {
       expect(find.text(item), findsOneWidget, reason: item);
     }
-    expect(
-      find.text('Example pantry selections · Edit anytime'),
-      findsOneWidget,
-    );
+    expect(find.text('Example ingredients · Edit anytime'), findsOneWidget);
     expect(find.text('Calories'), findsOneWidget);
     expect(find.text('Up to 800 kcal'), findsOneWidget);
     expect(find.text('100 kcal'), findsOneWidget);
@@ -243,7 +240,7 @@ void main() {
     // Suggestions hide once something is selected.
     expect(find.text('Oats'), findsNothing);
     expect(
-      find.text('Your pantry selections · Tap one to remove it'),
+      find.text('Your ingredients · Tap one to remove it'),
       findsOneWidget,
     );
 

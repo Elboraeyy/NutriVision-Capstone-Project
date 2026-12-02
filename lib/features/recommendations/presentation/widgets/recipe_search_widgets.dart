@@ -117,8 +117,8 @@ class RecipeRefinePanel extends StatelessWidget {
           SizedBox(height: v(12)),
           Text(
             showSuggestions
-                ? 'Example pantry selections · Edit anytime'
-                : 'Your pantry selections · Tap one to remove it',
+                ? 'Example ingredients · Edit anytime'
+                : 'Your ingredients · Tap one to remove it',
             style: TextStyle(
               color: AppColors.mutedGreen,
               fontSize: AppResponsive.font(context, 13),

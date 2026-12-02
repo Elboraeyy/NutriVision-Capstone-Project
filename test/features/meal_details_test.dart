@@ -269,7 +269,7 @@ void main() {
     await _flushUi(tester);
 
     expect(find.byType(MealDetailsScreen), findsOneWidget);
-    expect(find.text('AI scan review · Not yet in diary'), findsNothing);
+    expect(find.text('AI scan review · Not saved yet'), findsNothing);
     expect(find.text('Delete meal'), findsOneWidget);
     expect(find.text('Edit meal'), findsNothing);
     final bloc = tester

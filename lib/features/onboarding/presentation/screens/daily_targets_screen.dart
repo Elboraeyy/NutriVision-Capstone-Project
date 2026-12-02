@@ -23,7 +23,9 @@ class DailyTargetsScreen extends StatelessWidget {
         '${profile.weightKg!.toStringAsFixed(profile.weightKg!.truncateToDouble() == profile.weightKg ? 0 : 1)} kg',
       if (profile.activityLevel != null) profile.activityLevel!,
     ];
-    return parts.isEmpty ? 'Skipped · Reference baseline' : parts.join(' · ');
+    return parts.isEmpty
+        ? 'Skipped · We’ll use typical values'
+        : parts.join(' · ');
   }
 
   String _preferencesSummary(OnboardingProfile profile) {
@@ -31,7 +33,9 @@ class DailyTargetsScreen extends StatelessWidget {
         .where((e) => e != 'No preference')
         .toList();
     final foods = profile.favoriteFoods.toList();
-    if (diets.isEmpty && foods.isEmpty) return 'No restrictions · Open palette';
+    if (diets.isEmpty && foods.isEmpty) {
+      return 'No diet or favorite foods chosen';
+    }
     return [
       if (diets.isNotEmpty) diets.join(', '),
       if (foods.isNotEmpty) foods.join(', '),
@@ -286,7 +290,7 @@ class DailyTargetsScreen extends StatelessWidget {
                       ),
                       SizedBox(height: AppResponsive.value(context, 8)),
                       _ReviewRow(
-                        label: 'Excluded ingredients',
+                        label: 'Allergies & foods to avoid',
                         value: allergenLabel,
                         onEdit: () => context.pushNamed('allergies'),
                       ),
@@ -348,10 +352,10 @@ class DailyTargetsScreen extends StatelessWidget {
                         ),
                         child: Text(
                           targets.isCustomOverride
-                              ? 'Custom target override'
+                              ? 'Your own targets'
                               : targets.isPersonalizedFromMetrics
                               ? 'Calculated from your profile'
-                              : 'Calculated reference baseline',
+                              : 'Based on typical values',
                           style: TextStyle(
                             color: AppColors.green,
                             fontSize: AppResponsive.font(context, 10.5),

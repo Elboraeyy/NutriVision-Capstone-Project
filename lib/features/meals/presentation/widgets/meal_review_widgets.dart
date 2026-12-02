@@ -23,14 +23,14 @@ const double _kSmallFieldRadius = 12;
   if (isEditing) {
     return (
       title: 'Update your meal',
-      subtitle: 'Changes update Diary, Home & Progress',
+      subtitle: 'Saved meals count toward your daily totals',
     );
   }
   return (
     title: 'Make it your meal',
     subtitle: isScan
-        ? 'AI results & review · Not yet in your diary'
-        : 'Add foods and portions · Not yet in your diary',
+        ? 'Review the AI results · Not saved yet'
+        : 'Add foods and portions · Not saved yet',
   );
 }
 

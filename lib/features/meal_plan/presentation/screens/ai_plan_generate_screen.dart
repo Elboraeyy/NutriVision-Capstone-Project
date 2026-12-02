@@ -248,7 +248,7 @@ class _AiPlanGenerateScreenState extends State<AiPlanGenerateScreen> {
       builder: (context, state) => AppOverlayScaffold(
         header: AppFlowHeader(
           title: 'Make room for good food.',
-          subtitle: 'AI Meal Plan Generator, Preview & Edit',
+          subtitle: 'Build a plan, preview it, then edit',
           bodyHeight: AiPlanGenerateScreen.headerHeight,
           titleMaxLines: 2,
           onBack: _goBack,
@@ -473,7 +473,7 @@ class _AiPlanGenerateScreenState extends State<AiPlanGenerateScreen> {
         AiPlanHelperText(
           _foods.isEmpty
               ? 'No foods added. The draft uses your saved preferences.'
-              : 'Draft pantry picks · Edit or add foods. Other ingredients '
+              : 'Foods you have · Edit or add. Other ingredients '
                     'may need shopping.',
           topGap: 12,
         ),

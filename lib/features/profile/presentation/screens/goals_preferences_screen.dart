@@ -362,7 +362,7 @@ class _GoalsPreferencesScreenState extends State<GoalsPreferencesScreen> {
   Future<void> _editExcludedIngredients() async {
     final updated = await showMultiSelectChipDialog(
       context,
-      title: 'Excluded ingredients',
+      title: 'Allergies & foods to avoid',
       subtitle:
           'Choose ingredients to filter out from recommendations. Separate from allergies.',
       suggestions: _excludedSuggestions,

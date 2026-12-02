@@ -144,7 +144,7 @@ void main() {
     expect(find.text('189C'), findsOneWidget);
     expect(find.text('56F'), findsOneWidget);
     expect(
-      find.text('Diary, Home nutrition & Progress updated — no retry needed'),
+      find.text('Saved. Your Diary and Progress are updated.'),
       findsOneWidget,
     );
     expect(find.text('View in diary'), findsOneWidget);

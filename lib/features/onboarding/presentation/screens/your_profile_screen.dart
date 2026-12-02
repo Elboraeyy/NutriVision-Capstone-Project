@@ -161,7 +161,7 @@ class _YourProfileScreenState extends State<YourProfileScreen> {
                 ),
                 SizedBox(height: AppResponsive.value(context, 6)),
                 Text(
-                  'Share what you’re comfortable with. Skipping falls back cleanly to balanced adult reference baselines.',
+                  'Share what you’re comfortable with. If you skip, we’ll use typical values for an adult.',
                   style: onboardingBodyStyle(context),
                 ),
               ],
