@@ -709,23 +709,42 @@ export function parseScanReply(
     }
 
     const items: ScanItem[] = [];
-    if (Array.isArray(parsed.items)) {
-      for (const entry of parsed.items.slice(0, MAX_SCAN_ITEMS)) {
-        if (typeof entry !== "object" || entry === null) continue;
-        const e = entry as Record<string, unknown>;
-        const name = plainText(e.name, 80);
-        const grams = inRange(e.grams, 1, 2000);
-        const calories = inRange(e.calories, 0, 3000);
-        const protein = inRange(e.protein, 0, 400);
-        const carbs = inRange(e.carbs, 0, 400);
-        const fat = inRange(e.fat, 0, 400);
-        if (name === null || grams === null || calories === null) continue;
-        if (protein === null || carbs === null || fat === null) continue;
-        items.push({ name, grams, calories, protein, carbs, fat });
+    // The first bad field of each dropped item, by name only.
+    const drops: string[] = [];
+    const entries = Array.isArray(parsed.items) ? parsed.items.slice(0, MAX_SCAN_ITEMS) : [];
+    for (const entry of entries) {
+      if (typeof entry !== "object" || entry === null) {
+        drops.push("shape");
+        continue;
       }
+      const e = entry as Record<string, unknown>;
+      const name = plainText(e.name, 80);
+      const grams = inRange(e.grams, 1, 2000);
+      const calories = inRange(e.calories, 0, 3000);
+      const protein = inRange(e.protein, 0, 400);
+      const carbs = inRange(e.carbs, 0, 400);
+      const fat = inRange(e.fat, 0, 400);
+      const bad = name === null
+        ? "name"
+        : grams === null
+        ? "grams"
+        : calories === null
+        ? "calories"
+        : protein === null
+        ? "protein"
+        : carbs === null
+        ? "carbs"
+        : fat === null
+        ? "fat"
+        : null;
+      if (bad !== null) {
+        drops.push(bad);
+        continue;
+      }
+      items.push({ name: name!, grams: grams!, calories: calories!, protein: protein!, carbs: carbs!, fat: fat! });
     }
     if (items.length === 0) {
-      reasons.push("no_items");
+      reasons.push("no_items", `items=${entries.length}`, ...drops.map((d) => `drop=${d}`));
       return null;
     }
 

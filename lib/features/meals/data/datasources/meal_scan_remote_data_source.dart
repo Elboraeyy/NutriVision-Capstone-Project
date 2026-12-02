@@ -57,7 +57,12 @@ class SupabaseMealScanRemoteDataSource implements MealScanRemoteDataSource {
     } on TimeoutException {
       throw const MealScanException(MealScanFailure.unavailable);
     } on FunctionException catch (error) {
+      final details = error.details;
+      final code = details is Map ? details['error'] : null;
       throw MealScanException(switch (error.status) {
+        // The AI answered but named no food it could measure: ask for
+        // another photo rather than reporting the service as down.
+        422 when code == 'no_items' => MealScanFailure.unreadable,
         422 => MealScanFailure.notFood,
         429 => MealScanFailure.quota,
         400 || 413 => MealScanFailure.unreadable,

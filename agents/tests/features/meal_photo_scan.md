@@ -53,7 +53,9 @@ and a one-time consent kept on the device.
    the Analyzing screen is built still reaches review.
 7. On the proxy: bad photo types, bad base64, and oversized photos are
    rejected; a reply is checked; links are stripped; a photo without food is
-   `not_food`.
+   `not_food`; a food reply with no usable item is `no_items` (422), which
+   the app shows as an unreadable photo, not as an unavailable service; a
+   reply cut off at the output limit keeps its complete values.
 
 Executable tests: `test/features/meal_scan_test.dart` (mapper, repository,
 `MealScanBloc`, and the review draft), `test/features/home_scan_flow_test.dart`

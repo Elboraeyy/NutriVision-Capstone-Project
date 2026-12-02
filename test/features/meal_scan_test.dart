@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:nutrivision_capstone_project/core/storage/local_key_value_store.dart';
+import 'package:nutrivision_capstone_project/features/meals/data/datasources/meal_scan_remote_data_source.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/models/scanned_meal_mapper.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/repositories/ai_meal_scan_repository.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_photo.dart';
@@ -261,6 +263,46 @@ void main() {
         );
       },
     );
+  });
+
+  group('SupabaseMealScanRemoteDataSource', () {
+    Future<void> expectFailure(
+      FunctionException error,
+      MealScanFailure failure,
+    ) {
+      final source = SupabaseMealScanRemoteDataSource(
+        _ThrowingFunctions(error),
+        () async => 'token',
+      );
+      return expectLater(
+        source.scan(mimeType: 'image/jpeg', base64Data: 'abc'),
+        throwsA(_failure(failure)),
+      );
+    }
+
+    // The proxy answered 422 no_items when Gemini named no usable food; the
+    // app used to call that an outage ("unavailable").
+    test('a photo with no usable food asks for another photo', () async {
+      await expectFailure(
+        const FunctionException(status: 422, details: {'error': 'no_items'}),
+        MealScanFailure.unreadable,
+      );
+    });
+
+    test('other statuses keep their meaning', () async {
+      await expectFailure(
+        const FunctionException(status: 422, details: {'error': 'not_food'}),
+        MealScanFailure.notFood,
+      );
+      await expectFailure(
+        const FunctionException(status: 429, details: {'error': 'quota'}),
+        MealScanFailure.quota,
+      );
+      await expectFailure(
+        const FunctionException(status: 502, details: {'error': 'bad_reply'}),
+        MealScanFailure.unavailable,
+      );
+    });
   });
 
   group('MealScanBloc', () {
@@ -542,3 +584,18 @@ abstract final class ScannedMealFixture {
 
 Matcher _failure(MealScanFailure failure) =>
     isA<MealScanException>().having((e) => e.failure, 'failure', failure);
+
+/// A [FunctionsClient] whose every call fails with [error].
+class _ThrowingFunctions implements FunctionsClient {
+  _ThrowingFunctions(this.error);
+
+  final FunctionException error;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #invoke) {
+      return Future<FunctionResponse>.error(error);
+    }
+    return super.noSuchMethod(invocation);
+  }
+}
