@@ -105,7 +105,7 @@ lib/features/
   profile/          # settings, goals & preferences, privacy, export, deletion
   nutrition/        # food catalog lookup and favorite foods
   meals/            # meal logging, food diary, and meal history
-  meal_plan/        # daily meal plans, AI plan drafts, edits, approval
+  meal_plan/        # daily meal plans, catalog-based plan drafts, edits, approval
   water_tracker/    # daily water intake and goal
   progress/         # progress and insights from logged data
   ai_assistant/     # on-device nutrition assistant chat (local history)
