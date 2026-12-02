@@ -613,8 +613,10 @@ export function parseScanRequest(raw: unknown): ScanRequest | string {
 export const SCAN_PROMPT = [
   "You analyze one photo of a meal for a nutrition app.",
   "If the photo does not clearly show food or drink, set isFood to false.",
-  "Otherwise name the whole meal and list every visible food or ingredient as a separate item",
-  "with an estimated weight in grams and its calories, protein, carbs, and fat for THAT weight.",
+  "Otherwise name the whole meal and put every visible food or ingredient in the foods list as a",
+  "separate entry, with an estimated weight in grams and its calories, protein, carbs, and fat for",
+  "THAT weight. A mixed dish (for example koshari) is listed by its parts. Never describe the foods",
+  "only in the note; the foods list is required (empty only when isFood is false).",
   "Use short, common English food names. Do not add hidden ingredients (such as oil or sauce)",
   "unless they are clearly visible. Estimates are fine; say how sure you are with confidence",
   "(low, medium, or high) and add one short note (one sentence, under 20 words) about what is",
@@ -649,7 +651,10 @@ export function buildScanBody(request: ScanRequest, model?: string): Record<stri
           name: { type: "STRING" },
           confidence: { type: "STRING", enum: ["low", "medium", "high"] },
           note: { type: "STRING" },
-          items: {
+          // Named `foods`, not `items`: an optional list named like the
+          // schema keyword was never written (koshari photos logged
+          // items:missing). The app still receives `items` from this proxy.
+          foods: {
             type: "ARRAY",
             // Without a limit the list can repeat until the output limit.
             maxItems: MAX_SCAN_ITEMS,
@@ -668,13 +673,39 @@ export function buildScanBody(request: ScanRequest, model?: string): Record<stri
             },
           },
         },
-        required: ["isFood"],
-        // The items come before the free text, so a reply cut off in the
+        required: ["isFood", "foods"],
+        // The foods come before the free text, so a reply cut off in the
         // note still holds every food.
-        propertyOrdering: ["isFood", "items", "name", "confidence", "note"],
+        propertyOrdering: ["isFood", "foods", "name", "confidence", "note"],
       },
     },
   };
+}
+
+const SCAN_KEYS = ["isFood", "foods", "items", "name", "confidence", "note"];
+
+/** The reply's food list: `foods`, or `items` from the earlier schema. */
+function foodList(parsed: Record<string, unknown>): unknown {
+  return parsed.foods !== undefined ? parsed.foods : parsed.items;
+}
+
+/**
+ * Where a scan reply put its foods, for the log: the type of `items`, the
+ * schema fields present, and how many other keys there are. Other keys are
+ * only counted, never named, because a key the model invents can be a food.
+ */
+function replyShape(parsed: Record<string, unknown>): string[] {
+  const items = foodList(parsed);
+  const type = items === undefined
+    ? "missing"
+    : Array.isArray(items)
+    ? "array"
+    : items === null
+    ? "null"
+    : typeof items;
+  const keys = Object.keys(parsed);
+  const known = SCAN_KEYS.filter((k) => keys.includes(k));
+  return [`items:${type}`, `keys=${known.join("+")}`, `extra=${keys.length - known.length}`];
 }
 
 function plainText(value: unknown, max: number): string | null {
@@ -711,7 +742,8 @@ export function parseScanReply(
     const items: ScanItem[] = [];
     // The first bad field of each dropped item, by name only.
     const drops: string[] = [];
-    const entries = Array.isArray(parsed.items) ? parsed.items.slice(0, MAX_SCAN_ITEMS) : [];
+    const list = foodList(parsed);
+    const entries = Array.isArray(list) ? list.slice(0, MAX_SCAN_ITEMS) : [];
     for (const entry of entries) {
       if (typeof entry !== "object" || entry === null) {
         drops.push("shape");
@@ -744,7 +776,12 @@ export function parseScanReply(
       items.push({ name: name!, grams: grams!, calories: calories!, protein: protein!, carbs: carbs!, fat: fat! });
     }
     if (items.length === 0) {
-      reasons.push("no_items", `items=${entries.length}`, ...drops.map((d) => `drop=${d}`));
+      reasons.push(
+        "no_items",
+        `items=${entries.length}`,
+        ...replyShape(parsed),
+        ...drops.map((d) => `drop=${d}`),
+      );
       return null;
     }
 

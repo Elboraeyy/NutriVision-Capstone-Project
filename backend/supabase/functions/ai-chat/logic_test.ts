@@ -12,6 +12,7 @@ import {
   parseScanReply,
   parseScanRequest,
   replyStats,
+  SCAN_PROMPT,
 } from "./logic.ts";
 
 const context = {
@@ -196,8 +197,8 @@ Deno.test("the scan request limits thinking and the number of items", () => {
   assertEquals(generation("gemini-3.1-flash-lite").thinkingConfig, { thinkingLevel: "low" });
   assertEquals(generation("gemini-2.5-flash").thinkingConfig, { thinkingBudget: 0 });
   assertEquals(generation("gemini-2.5-pro").thinkingConfig, undefined);
-  const schema = generation().responseSchema as { properties: { items: { maxItems?: number } } };
-  assertEquals(schema.properties.items.maxItems, MAX_SCAN_ITEMS);
+  const schema = generation().responseSchema as { properties: { foods: { maxItems?: number } } };
+  assertEquals(schema.properties.foods.maxItems, MAX_SCAN_ITEMS);
 });
 
 function scanReply(payload: unknown) {
@@ -268,7 +269,13 @@ Deno.test("a rejected reply records a short reason", () => {
   assertEquals(reason({}), ["no_text"]);
   assertEquals(reason({ candidates: [{ content: { parts: [{ text: "not json" }] } }] }), ["json"]);
   assertEquals(reason(scanReply({ name: "x" })), ["no_is_food"]);
-  assertEquals(reason(scanReply({ isFood: true, items: [] })), ["no_items", "items=0"]);
+  assertEquals(reason(scanReply({ isFood: true, items: [] })), [
+    "no_items",
+    "items=0",
+    "items:array",
+    "keys=isFood+items",
+    "extra=0",
+  ]);
   const chatReasons: string[] = [];
   parseGeminiReply(scanReply({ reply: " " }), new Set(), chatReasons);
   assertEquals(chatReasons, ["no_reply"]);
@@ -319,7 +326,7 @@ Deno.test("a reply cut off inside a long text keeps the values written before it
   const inFirstName = '{"isFood":true,"items":[{"name":"Rice ' + "rice ".repeat(1500);
   const reasons: string[] = [];
   assertEquals(parseScanReply(cutReply(inFirstName, "MAX_TOKENS"), reasons), null);
-  assertEquals(reasons, ["salvaged", "no_items", "items=0"]);
+  assertEquals(reasons, ["salvaged", "no_items", "items=0", "items:missing", "keys=isFood", "extra=0"]);
 });
 
 // A scan finished normally (STOP, 186 characters) with isFood true but no
@@ -337,7 +344,35 @@ Deno.test("a food reply without usable items says why each item was dropped", ()
     ],
   }), reasons);
   assertEquals(result, null);
-  assertEquals(reasons, ["no_items", "items=4", "drop=grams", "drop=name", "drop=shape", "drop=fat"]);
+  assertEquals(reasons, [
+    "no_items",
+    "items=4",
+    "items:array",
+    "keys=isFood+items",
+    "extra=0",
+    "drop=grams",
+    "drop=name",
+    "drop=shape",
+    "drop=fat",
+  ]);
+});
+
+// A real photo of koshari gave isFood true, 1,003 characters, and items=0:
+// the foods were not in an `items` list. The log now shows where they were,
+// by type and schema field names only; other keys are only counted, since a
+// key the model invents can be a food name.
+Deno.test("a food reply without an items list logs its shape, never its text", () => {
+  const shape = (payload: unknown) => {
+    const reasons: string[] = [];
+    parseScanReply(scanReply(payload), reasons);
+    return reasons;
+  };
+  const elsewhere = shape({ isFood: true, name: "Koshari", note: "Lentils", dishes: [{ name: "Rice" }] });
+  assertEquals(elsewhere, ["no_items", "items=0", "items:missing", "keys=isFood+name+note", "extra=1"]);
+  assertEquals(elsewhere.join(",").includes("Koshari") || elsewhere.join(",").includes("dishes"), false);
+
+  assertEquals(shape({ isFood: true, items: '[{"name":"Rice"}]' }).slice(2, 3), ["items:string"]);
+  assertEquals(shape({ isFood: true, items: { name: "Rice" } }).slice(2, 3), ["items:object"]);
 });
 
 Deno.test("the scan reply has a smaller output limit than chat", () => {
@@ -345,12 +380,36 @@ Deno.test("the scan reply has a smaller output limit than chat", () => {
   assertEquals((body.generationConfig as Record<string, unknown>).maxOutputTokens, 3072);
 });
 
-Deno.test("the scan schema writes isFood and items before the free text", () => {
+Deno.test("the scan schema writes isFood and foods before the free text", () => {
   const body = buildScanBody({ mimeType: "image/jpeg", data: tinyJpeg });
   const schema = (body.generationConfig as Record<string, unknown>).responseSchema as {
     propertyOrdering: string[];
   };
-  assertEquals(schema.propertyOrdering, ["isFood", "items", "name", "confidence", "note"]);
+  assertEquals(schema.propertyOrdering, ["isFood", "foods", "name", "confidence", "note"]);
+});
+
+// Real koshari photos logged items:missing with keys isFood+name+confidence+note:
+// the optional list named `items` was never written. The list is now named
+// `foods` (not the schema keyword `items`) and is required.
+Deno.test("the scan schema requires a foods list", () => {
+  const body = buildScanBody({ mimeType: "image/jpeg", data: tinyJpeg });
+  const schema = (body.generationConfig as Record<string, unknown>).responseSchema as {
+    properties: Record<string, unknown>;
+    required: string[];
+  };
+  assertEquals(schema.properties.items, undefined);
+  assertEquals(schema.required, ["isFood", "foods"]);
+  assertEquals(SCAN_PROMPT.includes("foods"), true);
+});
+
+Deno.test("a reply with a foods list gives a meal", () => {
+  const result = parseScanReply(scanReply({
+    isFood: true,
+    foods: [{ name: "Rice", grams: 150, calories: 195, protein: 4, carbs: 42, fat: 0.5 }],
+    name: "Koshari",
+  }));
+  if (result === null || result === "not_food") throw new Error("expected a meal");
+  assertEquals(result.items[0].name, "Rice");
 });
 
 Deno.test("reply stats give token counts and text length only", () => {
