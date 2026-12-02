@@ -76,7 +76,7 @@ void main() {
           expect(draft.date, DateTime(2026, 3, 28 + i));
           expect(draft.meals.length, 4);
           expect(draft.nutrition.calories, greaterThan(0));
-          expect(draft.statusNote, contains('AI 3-day draft'));
+          expect(draft.statusNote, contains('Built-in 3-day draft'));
           for (final meal in draft.meals) {
             expect(meal.allergens.toLowerCase(), isNot(contains('dairy')));
             expect(meal.allergens.toLowerCase(), isNot(contains('fish')));

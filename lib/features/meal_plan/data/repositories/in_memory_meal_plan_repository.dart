@@ -18,6 +18,7 @@ import '../../domain/entities/plan_nutrition.dart';
 import '../../domain/entities/planned_meal.dart';
 import '../../domain/repositories/meal_plan_repository.dart';
 import '../datasources/meal_plans_remote_data_source.dart';
+import '../services/catalog_plan_builder.dart';
 
 class _MealTemplate {
   const _MealTemplate({
@@ -798,6 +799,24 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     return _decorateWithLiveContext(base, date);
   }
 
+  /// Catalog recipes that are safe for the user's allergies and, when any
+  /// match, their diet. Empty when no catalog is configured or reachable.
+  Future<List<Recipe>> _safeCatalogRecipes() async {
+    final catalog = _recommendationsRepository;
+    if (catalog == null) return const [];
+    try {
+      final all = await catalog.getRecommendedRecipes().timeout(
+        _catalogLookupTimeout,
+      );
+      final safe = all.where((r) => r.isSafeFor(_profile.activeAllergies));
+      final diets = _profile.dietaryPreferences;
+      final matching = safe.where((r) => r.matchesDiet(diets)).toList();
+      return matching.isNotEmpty ? matching : safe.toList();
+    } on Object {
+      return const [];
+    }
+  }
+
   @override
   Future<List<DailyMealPlan>> generateAiPlan({
     required String goal,
@@ -821,6 +840,9 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
         ? availableFoods
         : _profile.favoriteFoods.toList(growable: false);
 
+    final catalogRecipes = await _safeCatalogRecipes();
+    final targets = _targets;
+    final usedRecipeIds = <String>{};
     final days = <DailyMealPlan>[];
     for (var i = 0; i < daysCount; i++) {
       // Calendar arithmetic (not Duration) keeps consecutive dates correct
@@ -830,12 +852,61 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
         startDate.month,
         startDate.day + i,
       );
-      final dayPlan = _buildDefaultPlanForDate(
+      var dayPlan = _buildDefaultPlanForDate(
         dayDate,
         offset: baseOffset + i,
         preferredFoods: preferredFoods,
         mealPattern: mealPattern,
       );
+      // Prefer real catalog recipes that approach the day's targets; a slot
+      // the catalog cannot fill keeps its built-in meal.
+      var fromCatalog = 0;
+      if (catalogRecipes.isNotEmpty) {
+        final slots = [for (final m in dayPlan.meals) m.type];
+        final dayKey = _dateKey(dayDate);
+        final replaced = <PlannedMeal>[];
+        for (var m = 0; m < dayPlan.meals.length; m++) {
+          final meal = dayPlan.meals[m];
+          final recipe = CatalogPlanBuilder.pick(
+            catalogRecipes,
+            slot: meal.type,
+            slots: slots,
+            targetCalories: targets.calories,
+            targetProtein: targets.proteinGrams,
+            usedIds: usedRecipeIds,
+            preferredFoods: preferredFoods.toSet(),
+            variant: i,
+          );
+          if (recipe == null) {
+            replaced.add(meal);
+            continue;
+          }
+          usedRecipeIds.add(recipe.id);
+          fromCatalog++;
+          replaced.add(
+            CatalogPlanBuilder.plannedMeal(
+              recipe,
+              slot: meal.type,
+              time: meal.time,
+              id: _scopedMealId(
+                CatalogPlanBuilder.plannedMeal(recipe, slot: meal.type).id,
+                dayKey,
+                m,
+              ),
+            ),
+          );
+        }
+        dayPlan = dayPlan.copyWith(
+          meals: replaced,
+          nutrition: PlanNutrition.fromMeals(
+            replaced,
+            targetCalories: targets.calories,
+            targetProteinGrams: targets.proteinGrams,
+            targetCarbsGrams: targets.carbsGrams,
+            targetFatGrams: targets.fatGrams,
+          ),
+        );
+      }
       // Draft ids get a generation marker so they never collide with meals
       // already planned or logged for the same date. Nothing in a draft is
       // logged yet.
@@ -849,7 +920,7 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
         dayPlan.copyWith(
           meals: meals,
           statusNote:
-              'AI $daysCount-day draft · Day ${i + 1} · ${meals.length} meals',
+              '${fromCatalog == 0 ? 'Built-in' : 'Catalog'} $daysCount-day draft · Day ${i + 1} · ${meals.length} meals',
         ),
       );
     }
