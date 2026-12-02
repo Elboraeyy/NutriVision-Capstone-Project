@@ -213,7 +213,8 @@ class _MealScreenState extends State<MealScreen> {
                   message: 'Meal updated in your diary.',
                   type: AppToastType.success,
                 );
-                if (context.canPop()) context.pop();
+                // Back to Home, where the updated totals show.
+                router.go('/home');
               } else if (saved != null) {
                 showMealSavedConfirmation(context, savedMeal: saved);
               } else {
