@@ -608,6 +608,7 @@ Phase 7 part A as implemented:
   and template alternatives keep a template's recipe link only when the
   active catalog has that recipe (`getRecipeById`, 3 s limit, answers
   remembered); otherwise, or when the catalog is unreachable, the meal is
-  shown without a link. Alternatives fall back to the templates when the
+  shown without a link. Since 2026-12-02 drafts are built from catalog
+  recipes (`CatalogPlanBuilder`), so only unfilled slots use templates. Alternatives fall back to the templates when the
   catalog is unreachable. Plans saved before the fix keep their stored
   links until the day is regenerated or edited.
