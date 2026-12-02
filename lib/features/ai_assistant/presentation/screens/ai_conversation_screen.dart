@@ -23,6 +23,7 @@ import '../../../recommendations/presentation/bloc/recommendations_bloc.dart';
 import '../../domain/entities/ai_chat_message.dart';
 import '../bloc/ai_assistant_bloc.dart';
 import '../widgets/ai_conversation_widgets.dart';
+import '../widgets/ai_generated_recipe_mapper.dart';
 
 /// AI Conversation (Figma "AI Conversation", 206:6461, route `ai-chat`).
 ///
@@ -159,6 +160,11 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
   }
 
   void _openRecipe(Recipe recipe) {
+    if (AiGeneratedRecipeMapper.isGeneratedId(recipe.id)) {
+      // Not in the catalog: the recipe itself travels to the details screen.
+      GoRouter.maybeOf(context)?.pushNamed('recipe-details', extra: recipe);
+      return;
+    }
     _maybeRead<RecommendationsBloc>(
       context,
     )?.add(RecipeDetailsRequested(recipe.id));
@@ -216,7 +222,10 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
         ),
       ],
       loggedAt: now,
-      recipeId: recipe.id,
+      // A recipe the AI wrote is not in the catalog, so no link to open.
+      recipeId: AiGeneratedRecipeMapper.isGeneratedId(recipe.id)
+          ? null
+          : recipe.id,
     );
     setState(() {
       _savingMealId = _mealIdFor(message, index);
@@ -428,7 +437,12 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
     final found = <Recipe>[
       for (final id in message.suggestedRecipeIds)
         ...recipes.where((r) => r.id == id).take(1),
+      for (var g = 0; g < message.generatedRecipes.length; g++)
+        message.generatedRecipes[g].toRecipe(
+          '${AiGeneratedRecipeMapper.idPrefix}${message.id}:$g',
+        ),
     ];
+    final hasGenerated = message.generatedRecipes.isNotEmpty;
     final localNote = message.fromAi
         ? null
         : 'Reply from the built-in assistant; the AI service was not used.';
@@ -439,7 +453,8 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
     final labelAi = message.fromAi;
     final cardNote =
         'Checked against the ingredients the recipes list, which may be '
-        'incomplete. Always read the label for allergens.';
+        'incomplete. Always read the label for allergens.'
+        '${hasGenerated ? ' Recipes written by the AI have estimated values.' : ''}';
     final firstSlot = _slotFor(found.first, question: question);
     return [
       AiAssistantBubble(
@@ -455,7 +470,11 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
             final slotName = slot.toLowerCase();
             final isLast = i == found.length - 1;
             return AppMealSuggestionCard(
-              label: labelAi ? 'AI suggestion' : 'Suggested for you',
+              label: AiGeneratedRecipeMapper.isGeneratedId(recipe.id)
+                  ? 'AI-generated recipe'
+                  : labelAi
+                  ? 'AI suggestion'
+                  : 'Suggested for you',
               title: recipe.title,
               description: recipe.description,
               tag: 'For $slotName',

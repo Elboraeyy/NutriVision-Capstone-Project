@@ -15,13 +15,17 @@ import '../widgets/recipe_details_widgets.dart';
 
 /// Recipe Details (Figma "Recipe Details", 206:6617, route `recipe-details`).
 class RecipeDetailsScreen extends StatefulWidget {
-  const RecipeDetailsScreen({super.key, this.recipeId});
+  const RecipeDetailsScreen({super.key, this.recipeId, this.previewRecipe});
 
   /// Header height below the status bar at the 390 reference width (the 171
   /// Figma header).
   static const double headerHeight = 125;
 
   final String? recipeId;
+
+  /// A recipe that is not in the catalog (for example one the AI wrote). It is
+  /// shown as given, without saving or planning.
+  final Recipe? previewRecipe;
 
   @override
   State<RecipeDetailsScreen> createState() => _RecipeDetailsScreenState();
@@ -50,7 +54,9 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
 
   void _syncSelectedRecipe() {
     final targetId = widget.recipeId;
-    if (targetId == null || targetId.isEmpty) return;
+    if (widget.previewRecipe != null || targetId == null || targetId.isEmpty) {
+      return;
+    }
     _maybeBloc(context)?.add(RecipeDetailsRequested(targetId));
   }
 
@@ -98,10 +104,14 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
   Widget build(BuildContext context) {
     final bloc = _maybeBloc(context, listen: true);
     final state = bloc?.state;
-    final recipe = state == null
-        ? fallbackDetailsRecipe
-        : _resolve(state, widget.recipeId);
+    final preview = widget.previewRecipe;
+    final recipe =
+        preview ??
+        (state == null
+            ? fallbackDetailsRecipe
+            : _resolve(state, widget.recipeId));
     final loading =
+        preview == null &&
         recipe == null &&
         (state!.status == RecommendationsStatus.initial ||
             state.status == RecommendationsStatus.loading);
@@ -121,9 +131,10 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
             : _RecipeDetailsBody(
                 recipe: recipe,
                 // The bookmark icon shows the new state; no toast.
-                onSaveTap: bloc == null
+                onSaveTap: bloc == null || preview != null
                     ? null
                     : () => bloc.add(RecipeSaveToggled(recipe.id)),
+                showActions: preview == null,
               ),
         foreground: Positioned(
           left: AppResponsive.value(context, 14),
@@ -166,10 +177,15 @@ class _RecipeDetailsScreenState extends State<RecipeDetailsScreen> {
 }
 
 class _RecipeDetailsBody extends StatelessWidget {
-  const _RecipeDetailsBody({required this.recipe, this.onSaveTap});
+  const _RecipeDetailsBody({
+    required this.recipe,
+    this.onSaveTap,
+    this.showActions = true,
+  });
 
   final Recipe recipe;
   final VoidCallback? onSaveTap;
+  final bool showActions;
 
   @override
   Widget build(BuildContext context) {
@@ -197,8 +213,10 @@ class _RecipeDetailsBody extends StatelessWidget {
           RecipeCookingStepsSection(recipe: recipe),
           SizedBox(height: v(26)),
           RecipeNutritionBreakdownCard(recipe: recipe),
-          SizedBox(height: v(24)),
-          RecipeActionSection(recipe: recipe),
+          if (showActions) ...[
+            SizedBox(height: v(24)),
+            RecipeActionSection(recipe: recipe),
+          ],
         ],
       ),
     );

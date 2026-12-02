@@ -15,6 +15,7 @@ import '../../../recommendations/domain/entities/recipe.dart';
 import '../../../recommendations/domain/repositories/recommendations_repository.dart';
 import '../../../water_tracker/domain/repositories/water_repository.dart';
 import '../../domain/entities/ai_chat_message.dart';
+import '../../domain/entities/ai_generated_recipe.dart';
 import '../../domain/repositories/ai_assistant_repository.dart';
 import '../datasources/ai_chat_remote_data_source.dart';
 import '../models/ai_chat_request.dart';
@@ -176,6 +177,7 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
     String? suggestedId;
     var suggestedIds = const <String>[];
     var source = AiReplySource.local;
+    var generatedRecipes = const <AiGeneratedRecipe>[];
 
     if (lower.contains('water') || lower.contains('hydrat')) {
       final consumedWater = water?.consumedMl ?? 0;
@@ -263,6 +265,7 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
     if (remoteReply != null) {
       replyText = remoteReply.text;
       suggestedIds = remoteReply.recipeIds;
+      generatedRecipes = remoteReply.generatedRecipes;
       source = AiReplySource.ai;
     } else if (suggestedId != null) {
       suggestedIds = [suggestedId];
@@ -275,6 +278,7 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
       timestamp: DateTime.now(),
       suggestedRecipeIds: suggestedIds,
       source: source,
+      generatedRecipes: generatedRecipes,
     );
     if (_gate.loadedScope != scope || _currentScope != scope) {
       // The account changed while the reply was prepared from that account's
@@ -423,7 +427,39 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
             '$text\n\nNote: this mentions ${mentioned.join(', ')}, which is '
             'on your allergy list. Check the ingredients before you eat it.';
       }
-      return AiRemoteReply(text: text, recipeIds: ids);
+      // Recipes the AI wrote itself: shown only when named in the reply, at
+      // most two, once each, and never when an ingredient is on the user's
+      // allergy list (checked here from the ingredient names).
+      var generated = <AiGeneratedRecipe>[];
+      final seenTitles = <String>{};
+      final removedFor = <String>{};
+      for (final recipe in reply.generatedRecipes) {
+        final key = _plain(recipe.title);
+        if (key.isEmpty || !plain.contains(key) || !seenTitles.add(key)) {
+          continue;
+        }
+        final hit = Allergens.matching(
+          recipe.allergens,
+          profile.activeAllergies,
+        );
+        if (hit.isNotEmpty) {
+          removedFor.addAll(hit);
+          continue;
+        }
+        generated.add(recipe);
+        if (generated.length >= 2) break;
+      }
+      if (mentioned.isNotEmpty) generated = [];
+      if (removedFor.isNotEmpty) {
+        text =
+            '$text\n\nNote: I left out a recipe because it contains '
+            '${removedFor.join(', ')}, which is on your allergy list.';
+      }
+      return AiRemoteReply(
+        text: text,
+        recipeIds: ids,
+        generatedRecipes: generated,
+      );
     } on Object {
       // Offline, timeout, quota, or a bad answer: the local reply is used.
       return null;

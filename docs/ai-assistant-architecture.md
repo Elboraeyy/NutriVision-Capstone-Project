@@ -63,6 +63,27 @@ matches what the reply says.
 - **Limits.** At least 2 seconds between messages and at most 10 a minute
   (client side, nothing stored), to protect the free quota.
 
+## 2c. Recipes written by the AI (2026-12-02)
+
+When no catalog recipe fits, or the user asks for a new recipe, the model may
+write up to two recipes of its own (`generatedRecipes` in the proxy reply).
+
+- **Complete or dropped.** The proxy keeps a recipe only when its title is in
+  the reply, it has at least two ingredients with quantities and two steps,
+  its numbers are in range, and its calories match its macros within 30%.
+  The app checks the same shape again (`AiGeneratedRecipe.tryParse`).
+- **Allergies.** The app detects allergens from the ingredient names and
+  removes any recipe that conflicts with the user's allergies, adding a note
+  to the reply. A reply that itself mentions an allergen gets no cards.
+- **Not the catalog.** These recipes are never written to Supabase or the
+  catalog. They live in the local chat history of the account. The card says
+  "AI-generated recipe", the details screen shows the recipe as given (no
+  saving or planning), and the values are marked as estimates.
+- **Diary.** "Add to diary" logs the estimated values with no recipe link.
+- **Limits.** The model can write a plausible but bad recipe; the checks
+  catch missing or inconsistent data, not cooking quality or a diet that was
+  not stated.
+
 ## 2b. Meal photo scan
 
 The same Edge Function has a second mode, `scan`, for the meal photo scan

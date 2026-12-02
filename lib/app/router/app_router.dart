@@ -28,6 +28,7 @@ import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/progress/presentation/screens/insights_screen.dart';
 import '../../features/progress/presentation/screens/progress_screen.dart';
 import '../../features/recommendations/presentation/screens/discover_screen.dart';
+import '../../features/recommendations/domain/entities/recipe.dart';
 import '../../features/recommendations/presentation/screens/recipe_details_screen.dart';
 import '../../features/recommendations/presentation/screens/recipe_search_screen.dart';
 import '../../features/recommendations/presentation/screens/saved_recipes_screen.dart';
@@ -217,7 +218,12 @@ abstract final class AppRouter {
         name: 'recipe-details',
         pageBuilder: (context, state) => _smoothPage(
           key: state.pageKey,
-          child: RecipeDetailsScreen(recipeId: state.uri.queryParameters['id']),
+          child: RecipeDetailsScreen(
+            recipeId: state.uri.queryParameters['id'],
+            previewRecipe: state.extra is Recipe
+                ? state.extra! as Recipe
+                : null,
+          ),
         ),
       ),
       GoRoute(
