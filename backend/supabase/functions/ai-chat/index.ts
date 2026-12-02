@@ -153,6 +153,12 @@ async function handleScan(raw: unknown, apiKey: string, model: string): Promise<
   const reasons: string[] = [];
   const scan = parseScanReply(result.data, reasons);
   if (scan === "not_food") return json(422, { error: "not_food" });
+  if (scan === null && reasons.includes("no_items")) {
+    // Gemini answered, but named no food the app can use: the service works,
+    // so the app asks for another photo instead of reporting an outage.
+    console.warn("scan_no_items", reasons.join(","), replyStats(result.data));
+    return json(422, { error: "no_items" });
+  }
   if (scan === null) {
     logBadReply(result.data, reasons);
     return json(502, { error: "bad_reply" });

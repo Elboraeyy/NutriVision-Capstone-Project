@@ -109,7 +109,11 @@ reduced to at most 1280 px, JPEG quality 80, and kept in memory only)
   carbs, and fat. It is always an estimate and is shown as one ("Estimated
   from your photo (confidence: ...)"); the user reviews it before saving.
 - Checks: the proxy drops items with missing or out-of-range values, strips
-  links, and answers `not_food` (HTTP 422) for a photo without food. The app
+  links, and answers `not_food` (HTTP 422) for a photo without food, or
+  `no_items` (HTTP 422) when Gemini calls the photo food but names no usable
+  item; the app shows "We couldn't read that photo" for `no_items`, not an
+  outage. The log line `scan_no_items` gives the item count and each dropped
+  item's first bad field (`drop=grams`, field names only). The app
   checks every value again, recomputes calories that differ from the macros
   by more than a third (4/4/9 kcal per gram), and limits the photo to
   2.8 MB. Allergens are detected from the food names with the shared

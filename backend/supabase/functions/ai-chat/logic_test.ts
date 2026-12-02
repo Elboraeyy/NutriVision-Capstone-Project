@@ -268,7 +268,7 @@ Deno.test("a rejected reply records a short reason", () => {
   assertEquals(reason({}), ["no_text"]);
   assertEquals(reason({ candidates: [{ content: { parts: [{ text: "not json" }] } }] }), ["json"]);
   assertEquals(reason(scanReply({ name: "x" })), ["no_is_food"]);
-  assertEquals(reason(scanReply({ isFood: true, items: [] })), ["no_items"]);
+  assertEquals(reason(scanReply({ isFood: true, items: [] })), ["no_items", "items=0"]);
   const chatReasons: string[] = [];
   parseGeminiReply(scanReply({ reply: " " }), new Set(), chatReasons);
   assertEquals(chatReasons, ["no_reply"]);
@@ -319,7 +319,25 @@ Deno.test("a reply cut off inside a long text keeps the values written before it
   const inFirstName = '{"isFood":true,"items":[{"name":"Rice ' + "rice ".repeat(1500);
   const reasons: string[] = [];
   assertEquals(parseScanReply(cutReply(inFirstName, "MAX_TOKENS"), reasons), null);
-  assertEquals(reasons, ["salvaged", "no_items"]);
+  assertEquals(reasons, ["salvaged", "no_items", "items=0"]);
+});
+
+// A scan finished normally (STOP, 186 characters) with isFood true but no
+// usable item. The log now says how many items came back and why each was
+// dropped, by field name only.
+Deno.test("a food reply without usable items says why each item was dropped", () => {
+  const reasons: string[] = [];
+  const result = parseScanReply(scanReply({
+    isFood: true,
+    items: [
+      { name: "Rice", grams: 0, calories: 0, protein: 0, carbs: 0, fat: 0 },
+      { name: " ", grams: 50, calories: 10, protein: 1, carbs: 1, fat: 0 },
+      "rice",
+      { name: "Egg", grams: 50, calories: 72, protein: 6, carbs: 0.4, fat: "5" },
+    ],
+  }), reasons);
+  assertEquals(result, null);
+  assertEquals(reasons, ["no_items", "items=4", "drop=grams", "drop=name", "drop=shape", "drop=fat"]);
 });
 
 Deno.test("the scan reply has a smaller output limit than chat", () => {
