@@ -169,8 +169,13 @@ function contextPrompt(request: ChatRequest): string {
   return lines.join("\n");
 }
 
-/** The body of a Gemini `generateContent` request. */
-export function buildGeminiBody(request: ChatRequest): Record<string, unknown> {
+/** Gemini 2.5 Flash models can turn thinking off, which makes chat replies fast. */
+function canDisableThinking(model: string | undefined): boolean {
+  return model !== undefined && /^gemini-2\.5-flash(-lite)?(-|$)/.test(model);
+}
+
+/** The body of a Gemini `generateContent` request for [model]. */
+export function buildGeminiBody(request: ChatRequest, model?: string): Record<string, unknown> {
   const contents = [
     ...request.history.map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
@@ -185,7 +190,10 @@ export function buildGeminiBody(request: ChatRequest): Record<string, unknown> {
     contents,
     generationConfig: {
       temperature: 0.4,
-      maxOutputTokens: 400,
+      // Models that think first count the thinking toward this limit; 400
+      // was too small and ended with finishReason MAX_TOKENS and no reply.
+      maxOutputTokens: 8192,
+      ...(canDisableThinking(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       responseMimeType: "application/json",
       responseSchema: {
         type: "OBJECT",

@@ -31,7 +31,7 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
     RecommendationsRepository? recommendationsRepository,
     ProfileRepository? profileRepository,
     AiChatRemoteDataSource? remote,
-    this.remoteTimeout = const Duration(seconds: 15),
+    this.remoteTimeout = const Duration(seconds: 24),
   }) : _store = store,
        _authRepository = authRepository,
        _onboardingRepository = onboardingRepository,

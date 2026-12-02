@@ -16,7 +16,7 @@ Supabase Edge Function, minimal context). Read with
 | Data sent (minimal context) | The question, the last 6 messages, and, only when Privacy & data → "Use goals & intake in AI assistant" is on: goal, diet, allergies, daily targets, today's totals and water, and up to 8 candidate recipes (id, title, calories, protein) that are already safe for the allergies. Never the name, email, account id, or photos. |
 | "AI context" off | Only the question and the chat are sent; no context, no candidate recipes, no recipe suggestion cards. |
 | Chat history | Stays on the device (`ai_chat_v1_{uid}`), as before. Each question is sent to the proxy to be answered and is not stored there. |
-| Fallback | If the proxy cannot answer (signed out, offline, 10 s function timeout or 15 s overall, quota, bad answer), the assistant gives its previous local reply. No error is shown. |
+| Fallback | If the proxy cannot answer (signed out, offline, 20 s function timeout, 22 s app request, 24 s overall, quota, bad answer), the assistant gives its previous local reply. No error is shown. |
 | Per-user rate limit | None. Storing usage counters would write user data to Supabase, which is out of scope; Google's own free-tier limits apply, and the local reply covers a spent quota. |
 
 ## 2. Flow
@@ -60,6 +60,16 @@ supabase functions deploy ai-chat --project-ref <ref> --workdir backend
 ```
 
 `GEMINI_MODEL` is a secret so the model can change without an app release.
+List the models a key can use with
+`curl "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100" -H "x-goog-api-key: <key>"`
+(run locally; never share the key). Some models are closed to new accounts
+(`gemini-2.5-flash` answered 404 "no longer available to new users"), and
+thinking models can take over 20 s and end with `MAX_TOKENS`. Tested on the
+owner's account: `gemini-3.1-flash-lite` answers in a few seconds;
+`gemini-3.8-flash` was too slow. Thinking is switched off in the request only
+for `gemini-2.5-flash*` models. To change the key, run `supabase secrets set
+GEMINI_API_KEY=<new key>` again (no deploy needed); free-tier quota is per
+Google Cloud project, so a key from the same project does not add quota.
 The function replies `not_configured` until all three are set. The same
 function can be created in the Supabase dashboard (Edge Functions) by pasting
 `index.ts` and `logic.ts`. Keep "Verify JWT" on: the app's Supabase key then
@@ -70,7 +80,10 @@ gates the request before the Firebase token is checked.
 - The free Gemini API tier may let Google use prompts to improve its
   products. Check the current terms in AI Studio before using real health
   data; this is why only minimal context is sent and only with consent.
-- The proxy never logs prompts or replies.
+- The proxy never logs prompts or replies. It logs only Gemini's status codes
+  and short error text (for example an unknown model), the error type of a
+  failed request, and the finish reason of an unusable answer, so the owner
+  can fix configuration problems from the function logs.
 - The Privacy & data switch text says that targets, totals, diet, and
   allergies are sent to the AI service with the question.
 
