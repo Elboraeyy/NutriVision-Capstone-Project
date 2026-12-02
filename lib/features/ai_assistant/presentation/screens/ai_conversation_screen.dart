@@ -50,7 +50,8 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
   final _scrollController = ScrollController();
 
   /// Message whose suggestion is being added to the diary.
-  String? _savingMessageId;
+  /// Id of the diary entry being saved from a suggestion card.
+  String? _savingMealId;
   MealsState? _mealsStateAtSaveStart;
 
   @override
@@ -166,9 +167,17 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
     )?.pushNamed('recipe-details', queryParameters: {'id': recipe.id});
   }
 
-  /// Logs the suggestion once per message: the id is stable, so a repeated
-  /// save updates the same diary entry.
-  void _addToDiary(AiChatMessage message, Recipe recipe, String slot) {
+  static String _mealIdFor(AiChatMessage message, int index) =>
+      'chat-suggestion-${message.id}-$index';
+
+  /// Logs the suggestion once per card: the id is stable, so a repeated save
+  /// updates the same diary entry.
+  void _addToDiary(
+    AiChatMessage message,
+    int index,
+    Recipe recipe,
+    String slot,
+  ) {
     final mealsBloc = _maybeRead<MealsBloc>(context);
     if (mealsBloc == null) {
       AppToast.show(
@@ -180,11 +189,13 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
     }
     final now = DateTime.now();
     final meal = LoggedMeal(
-      id: 'chat-suggestion-${message.id}',
+      id: _mealIdFor(message, index),
       name: recipe.title,
       category: slot,
       timeLabel: DateFormat('h:mm a').format(now),
-      servingLabel: '1 serving · Added from AI suggestion',
+      servingLabel: message.fromAi
+          ? '1 serving · Added from an AI suggestion'
+          : '1 serving · Added from a suggestion',
       imageUrl: recipe.imageUrl,
       nutrition: MealNutrition.fromTotals(
         calories: recipe.calories,
@@ -208,27 +219,27 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
       recipeId: recipe.id,
     );
     setState(() {
-      _savingMessageId = message.id;
+      _savingMealId = _mealIdFor(message, index);
       _mealsStateAtSaveStart = mealsBloc.state;
     });
     mealsBloc.add(MealSaveRequested(meal));
   }
 
   bool _listenForSave(MealsState previous, MealsState current) =>
-      _savingMessageId != null && !identical(current, _mealsStateAtSaveStart);
+      _savingMealId != null && !identical(current, _mealsStateAtSaveStart);
 
   void _onMealsChanged(BuildContext context, MealsState state) {
-    final messageId = _savingMessageId;
+    final mealId = _savingMealId;
     final start = _mealsStateAtSaveStart;
-    if (messageId == null || start == null) return;
+    if (mealId == null || start == null) return;
     final saved =
         state.saveCounter > start.saveCounter &&
-        state.lastSavedMeal?.id == 'chat-suggestion-$messageId';
+        state.lastSavedMeal?.id == mealId;
     if (saved) {
-      setState(() => _savingMessageId = _mealsStateAtSaveStart = null);
+      setState(() => _savingMealId = _mealsStateAtSaveStart = null);
       showMealSavedConfirmation(context, savedMeal: state.lastSavedMeal!);
     } else if (state.status == MealsStatus.failure) {
-      setState(() => _savingMessageId = _mealsStateAtSaveStart = null);
+      setState(() => _savingMealId = _mealsStateAtSaveStart = null);
       AppToast.show(
         context,
         message: 'Couldn’t add the suggestion to your diary. Try again.',
@@ -311,7 +322,8 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
     final failed =
         messages.isEmpty && state.status == AiAssistantStatus.failure;
     final lastSuggestionIndex = messages.lastIndexWhere(
-      (m) => m.sender == AiChatSender.assistant && m.suggestedRecipeId != null,
+      (m) =>
+          m.sender == AiChatSender.assistant && m.suggestedRecipeIds.isNotEmpty,
     );
     final gap = SizedBox(height: v(20));
     final profileBloc = _maybeRead<ProfileBloc>(context);
@@ -367,10 +379,7 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
             onAction: () => _bloc.add(const AiAssistantStarted()),
           )
         else if (messages.isNotEmpty) ...[
-          AiConversationMeta(
-            '${_dayLabel(messages.first.timestamp)} · '
-            'Based on your latest food log',
-          ),
+          AiConversationMeta(_dayLabel(messages.first.timestamp)),
           gap,
           for (var i = 0; i < messages.length; i++) ...[
             if (i > 0) gap,
@@ -416,41 +425,60 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
     if (message.sender == AiChatSender.user) {
       return [AiUserBubble(text: message.text)];
     }
-    Recipe? recipe;
-    for (final r in recipes) {
-      if (r.id == message.suggestedRecipeId) recipe = r;
+    final found = <Recipe>[
+      for (final id in message.suggestedRecipeIds)
+        ...recipes.where((r) => r.id == id).take(1),
+    ];
+    final localNote = message.fromAi
+        ? null
+        : 'Reply from the built-in assistant; the AI service was not used.';
+    if (found.isEmpty) {
+      return [AiAssistantBubble(text: message.text, note: localNote)];
     }
-    if (recipe == null) return [AiAssistantBubble(text: message.text)];
 
-    final slot = _slotFor(recipe, question: question);
-    final slotName = slot.toLowerCase();
-    final found = recipe;
+    final labelAi = message.fromAi;
+    final cardNote =
+        'Checked against the ingredients the recipes list, which may be '
+        'incomplete. Always read the label for allergens.';
+    final firstSlot = _slotFor(found.first, question: question);
     return [
       AiAssistantBubble(
         text: message.text,
-        note:
-            'Checked against the ingredients the recipe lists, which may be '
-            'incomplete. Always read the label for allergens.',
+        note: localNote == null ? cardNote : '$localNote $cardNote',
       ),
-      SizedBox(height: AppResponsive.value(context, 20)),
-      AppMealSuggestionCard(
-        title: found.title,
-        description: found.description,
-        tag: 'For $slotName',
-        imageUrl: found.imageUrl,
-        calories: found.calories,
-        proteinGrams: found.proteinGrams,
-        carbsGrams: found.carbsGrams,
-        fatGrams: found.fatGrams,
-        onTap: () => _openRecipe(found),
-        onAddToDiary: _savingMessageId == message.id
-            ? null
-            : () => _addToDiary(message, found, slot),
-        onRefresh: canRefresh
-            ? () => _send('Could you suggest another $slotName?')
-            : null,
-        refreshLabel: 'Suggest another $slotName',
-      ),
+      for (var i = 0; i < found.length; i++) ...[
+        SizedBox(height: AppResponsive.value(context, 20)),
+        Builder(
+          builder: (context) {
+            final recipe = found[i];
+            final slot = _slotFor(recipe, question: question);
+            final slotName = slot.toLowerCase();
+            final isLast = i == found.length - 1;
+            return AppMealSuggestionCard(
+              label: labelAi ? 'AI suggestion' : 'Suggested for you',
+              title: recipe.title,
+              description: recipe.description,
+              tag: 'For $slotName',
+              imageUrl: recipe.imageUrl,
+              calories: recipe.calories,
+              proteinGrams: recipe.proteinGrams,
+              carbsGrams: recipe.carbsGrams,
+              fatGrams: recipe.fatGrams,
+              onTap: () => _openRecipe(recipe),
+              onAddToDiary: _savingMealId == _mealIdFor(message, i)
+                  ? null
+                  : () => _addToDiary(message, i, recipe, slot),
+              onRefresh: canRefresh && isLast
+                  ? () => _send(
+                      'Could you suggest another '
+                      '${_slotFor(found.first, question: question).toLowerCase()}?',
+                    )
+                  : null,
+              refreshLabel: 'Suggest another ${firstSlot.toLowerCase()}',
+            );
+          },
+        ),
+      ],
     ];
   }
 

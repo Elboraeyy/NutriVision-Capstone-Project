@@ -66,7 +66,11 @@ class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
     required this.sendMessage,
     required this.clearHistory,
     AiAssistantRepository? repository,
+    this.minGap = const Duration(seconds: 2),
+    this.maxPerMinute = 10,
+    DateTime Function()? clock,
   }) : _repository = repository,
+       _clock = clock ?? DateTime.now,
        super(const AiAssistantState()) {
     on<AiAssistantStarted>(_onStarted);
     on<AiMessageSubmitted>(_onSubmitted);
@@ -85,6 +89,18 @@ class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
   final ClearAiChatHistory clearHistory;
   final AiAssistantRepository? _repository;
   StreamSubscription<List<AiChatMessage>>? _sub;
+  final DateTime Function() _clock;
+
+  /// Shortest time between two messages, and the most messages in a minute.
+  /// They keep a stuck button or a script from using up the free AI quota;
+  /// nothing is stored.
+  final Duration minGap;
+  final int maxPerMinute;
+  final List<DateTime> _sentAt = [];
+
+  /// Shown when a message is sent too soon after the previous ones.
+  static const tooFastMessage =
+      'Please wait a moment before sending another message.';
 
   Future<void> _onStarted(
     AiAssistantStarted event,
@@ -109,7 +125,15 @@ class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
     AiMessageSubmitted event,
     Emitter<AiAssistantState> emit,
   ) async {
-    if (event.prompt.trim().isEmpty) return;
+    if (event.prompt.trim().isEmpty || state.isSending) return;
+    final now = _clock();
+    _sentAt.removeWhere((t) => now.difference(t) >= const Duration(minutes: 1));
+    if ((_sentAt.isNotEmpty && now.difference(_sentAt.last) < minGap) ||
+        _sentAt.length >= maxPerMinute) {
+      emit(state.copyWith(errorMessage: tooFastMessage));
+      return;
+    }
+    _sentAt.add(now);
     emit(state.copyWith(isSending: true));
     try {
       await sendMessage(event.prompt);

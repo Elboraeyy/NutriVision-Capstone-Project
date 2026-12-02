@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import '../../../../core/storage/local_key_value_store.dart';
 import '../../../../core/storage/user_scope_gate.dart';
+import '../../../../core/utils/allergens.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../meals/domain/repositories/meals_repository.dart';
 import '../../../onboarding/domain/entities/nutrition_targets.dart';
@@ -17,6 +18,7 @@ import '../../domain/entities/ai_chat_message.dart';
 import '../../domain/repositories/ai_assistant_repository.dart';
 import '../datasources/ai_chat_remote_data_source.dart';
 import '../models/ai_chat_request.dart';
+import '../services/ai_recipe_ranker.dart';
 
 /// Persistent local [AiAssistantRepository] answering with live user targets,
 /// logged intake, hydration status, and allergy-safe recipes until a remote
@@ -172,6 +174,8 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
     final lower = trimmed.toLowerCase();
     String replyText;
     String? suggestedId;
+    var suggestedIds = const <String>[];
+    var source = AiReplySource.local;
 
     if (lower.contains('water') || lower.contains('hydrat')) {
       final consumedWater = water?.consumedMl ?? 0;
@@ -216,10 +220,7 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
       // list starts over once every option has been suggested.
       final wantsAnother =
           lower.contains('another') || lower.contains('different');
-      final suggested = _messages
-          .map((m) => m.suggestedRecipeId)
-          .whereType<String>()
-          .toSet();
+      final suggested = _messages.expand((m) => m.suggestedRecipeIds).toSet();
       final pool = matching.isNotEmpty ? matching : safeRecipes;
       final fresh = wantsAnother
           ? pool.where((r) => !suggested.contains(r.id)).toList()
@@ -261,7 +262,10 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
     );
     if (remoteReply != null) {
       replyText = remoteReply.text;
-      suggestedId = remoteReply.recipeId;
+      suggestedIds = remoteReply.recipeIds;
+      source = AiReplySource.ai;
+    } else if (suggestedId != null) {
+      suggestedIds = [suggestedId];
     }
 
     final assistantMessage = AiChatMessage(
@@ -269,7 +273,8 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
       sender: AiChatSender.assistant,
       text: replyText,
       timestamp: DateTime.now(),
-      suggestedRecipeId: suggestedId,
+      suggestedRecipeIds: suggestedIds,
+      source: source,
     );
     if (_gate.loadedScope != scope || _currentScope != scope) {
       // The account changed while the reply was prepared from that account's
@@ -337,29 +342,38 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
       shareContext = false;
     }
 
-    final candidates = shareContext
-        ? [
-            for (final recipe in recipes.take(_maxCandidates))
-              AiCandidateRecipe(
-                id: recipe.id,
-                title: recipe.title,
-                calories: recipe.calories,
-                protein: recipe.protein,
-              ),
-          ]
-        : const <AiCandidateRecipe>[];
+    final now = DateTime.now();
+    final slot = AiRecipeRanker.slotForTime(now);
+    final offered = shareContext
+        ? AiRecipeRanker.rank(
+            recipes,
+            question: message,
+            slot: slot,
+            remainingKcal: remainingKcal,
+            limit: _maxCandidates,
+          )
+        : const <Recipe>[];
+    final candidates = [
+      for (final recipe in offered)
+        AiCandidateRecipe(
+          id: recipe.id,
+          title: recipe.title,
+          calories: recipe.calories,
+          protein: recipe.protein,
+          carbs: recipe.carbs,
+          fat: recipe.fat,
+          mealTypes: recipe.mealTypes.map((t) => t.toLowerCase()).toList(),
+        ),
+    ];
     final request = AiChatRequest(
       message: message,
-      history: [
-        for (final turn
-            in previous.reversed.take(_historyTurns).toList().reversed)
-          AiHistoryTurn(
-            fromUser: turn.sender == AiChatSender.user,
-            text: turn.text,
-          ),
-      ],
+      history: _historyFor(previous),
       context: shareContext
           ? AiNutritionContext(
+              localTime:
+                  '${now.hour.toString().padLeft(2, '0')}:'
+                  '${now.minute.toString().padLeft(2, '0')}',
+              mealSlot: slot,
               goal: profile.goal,
               dietaryPreferences: profile.dietaryPreferences.toList(),
               allergies: profile.activeAllergies.toList(),
@@ -384,21 +398,39 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
 
     try {
       final reply = await remote.ask(request).timeout(remoteTimeout);
-      final text = reply.text.trim();
+      var text = reply.text.trim();
       if (text.isEmpty || text.length > _maxReplyChars) return null;
-      final recipeId = reply.recipeId;
-      return AiRemoteReply(
-        text: text,
-        // Only a recipe that was offered can become a suggestion card.
-        recipeId: candidates.any((c) => c.id == recipeId) ? recipeId : null,
+
+      // A recipe card is shown only for a recipe that was offered AND is
+      // named in the reply, so the cards always match what was said.
+      final plain = _plain(text);
+      final byId = {for (final r in offered) r.id: r};
+      var ids = <String>{
+        for (final id in reply.recipeIds)
+          if (byId[id] != null && plain.contains(_plain(byId[id]!.title))) id,
+      }.take(3).toList();
+
+      // Safety net on top of the allergy-safe candidates: a reply that
+      // mentions something on the user's allergy list gets no cards and a
+      // warning.
+      final mentioned = Allergens.matching(
+        Allergens.detect([_withoutNegations(text)]),
+        profile.activeAllergies,
       );
+      if (mentioned.isNotEmpty) {
+        ids = const [];
+        text =
+            '$text\n\nNote: this mentions ${mentioned.join(', ')}, which is '
+            'on your allergy list. Check the ingredients before you eat it.';
+      }
+      return AiRemoteReply(text: text, recipeIds: ids);
     } on Object {
       // Offline, timeout, quota, or a bad answer: the local reply is used.
       return null;
     }
   }
 
-  static const _maxCandidates = 8;
+  static const _maxCandidates = 16;
   static const _historyTurns = 6;
   static const _maxReplyChars = 1200;
 
@@ -409,6 +441,51 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
     }
     return null;
   }
+
+  /// The earlier turns sent to the AI as context: the user's messages and the
+  /// AI's own replies. The built-in assistant's replies (and the question each
+  /// one answered) are left out, so the model does not imitate them.
+  static List<AiHistoryTurn> _historyFor(List<AiChatMessage> previous) {
+    final turns = <AiHistoryTurn>[];
+    for (var i = 0; i < previous.length; i++) {
+      final message = previous[i];
+      if (message.sender == AiChatSender.assistant) {
+        if (message.fromAi) {
+          turns.add(AiHistoryTurn(fromUser: false, text: message.text));
+        }
+        continue;
+      }
+      final next = i + 1 < previous.length ? previous[i + 1] : null;
+      final answeredLocally =
+          next != null && next.sender == AiChatSender.assistant && !next.fromAi;
+      if (!answeredLocally) {
+        turns.add(AiHistoryTurn(fromUser: true, text: message.text));
+      }
+    }
+    return turns.length <= _historyTurns
+        ? turns
+        : turns.sublist(turns.length - _historyTurns);
+  }
+
+  /// [text] without the phrases that say a food is NOT there ("dairy-free",
+  /// "without nuts", "no eggs", "avoid gluten"), so an allergy check on a
+  /// reply does not fire on them.
+  static String _withoutNegations(String text) => text.toLowerCase().replaceAll(
+    RegExp(
+      r'\b\w+(?:[- ]free)\b|\b(?:without|no|avoid(?:ing)?|skip|excluding|free of|free from)\s+\w+(?:\s+\w+)?',
+    ),
+    ' ',
+  );
+
+  /// Lowercase words only, without "and" and symbols, so "Chicken & quinoa
+  /// bowl" and "chicken and quinoa bowl" compare equal.
+  static String _plain(String text) => text
+      .toLowerCase()
+      .replaceAll('&', ' ')
+      .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06ff ]'), ' ')
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty && w != 'and')
+      .join(' ');
 
   @override
   Future<void> clearHistory() async {

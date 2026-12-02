@@ -108,6 +108,7 @@ Future<_Harness> _open(
     sendMessage: SendAiMessage(repository),
     clearHistory: ClearAiChatHistory(repository),
     repository: repository,
+    minGap: Duration.zero,
   );
   final mealsRepository = InMemoryMealsRepository(seedDefaultIfEmpty: false);
   final meals = MealsBloc(
@@ -246,14 +247,12 @@ void main() {
     expect(find.text('YOU'), findsOneWidget);
     expect(find.text("What's for dinner?"), findsWidgets);
     expect(find.text('NUTRIVISION AI'), findsWidgets);
-    expect(
-      find.textContaining('Based on your latest food log'),
-      findsOneWidget,
-    );
+    // The day label no longer claims to read the food log.
+    expect(find.textContaining('food log'), findsNothing);
     await _scrollTo(tester, find.text(messages.last.text));
     expect(find.textContaining('Always read the label'), findsOneWidget);
     expect(find.byType(AppMealSuggestionCard), findsOneWidget);
-    expect(find.text('AI suggestion'), findsOneWidget);
+    expect(find.text('Suggested for you'), findsOneWidget);
     expect(find.text('For dinner'), findsOneWidget);
     expect(find.bySemanticsLabel('Add to diary'), findsOneWidget);
     expect(find.bySemanticsLabel('Suggest another dinner'), findsOneWidget);
@@ -311,7 +310,7 @@ void main() {
     final saved = harness.meals.state.lastSavedMeal!;
     expect(saved.recipeId, recipeId);
     expect(saved.category, 'Dinner');
-    expect(saved.servingLabel, contains('AI suggestion'));
+    expect(saved.servingLabel, contains('suggestion'));
     expect(find.byType(BottomSheet), findsOneWidget);
   });
 
@@ -320,7 +319,7 @@ void main() {
     await _ask(tester, "What's for dinner?");
     final recipeId = harness.bloc.state.messages.last.suggestedRecipeId;
 
-    await _tapVisible(tester, find.text('AI suggestion'));
+    await _tapVisible(tester, find.text('Suggested for you'));
     await _flushUi(tester);
 
     expect(find.text('route:recipe-details:$recipeId'), findsOneWidget);
