@@ -61,3 +61,25 @@ Executable tests: `test/features/catalog_meal_plan_test.dart`, group portions
 stays when it fits; servings survive saving and default to one; failed
 first: no servings), and `test/features/meal_plan_row_style_test.dart` (the
 row shows the portion; failed first).
+
+## Large targets (owner report, 2026-12-03)
+
+A 2,720 kcal / 218 g protein day came out at 1,800 kcal and 84 g protein:
+two servings of three small meals were the most the planner could give.
+
+- Portions go up to three servings (0.5, 1, 1.5, 2, 2.5, 3; each step away
+  from one serving costs 3 points), found by improving one meal's portion at
+  a time from one and from two servings each (fast at any number of meals).
+- Protein deviation counts double in the score.
+- `CatalogPlanBuilder.planDay` adds up to two snacks when the meals alone stay
+  under 92 % of the calories or 85 % of the protein, keeping a snack only when
+  it brings the day clearly closer (8 points each). Second and third snacks
+  are planned at 8:45 PM and 11:00 AM.
+- With 200 test recipes, 7 days for 2,720 kcal / 218 g protein came within
+  4 % of the calories in about 150 ms; protein depends on how many
+  high-protein recipes the catalog has.
+
+Executable tests: `test/features/catalog_meal_plan_test.dart`, group large
+targets (three small meals reach 2,720 kcal and over 200 g protein; extra
+snacks fill a day the meals cannot; no extra snack when the meals fit; failed
+first: no `planDay`).

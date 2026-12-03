@@ -313,7 +313,9 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     final dayKey = _dateKey(date);
     // The day is chosen as one combination so its total approaches every
     // target, not slot by slot (owner request, 2026-12-03).
-    final picks = CatalogPlanBuilder.pickDay(
+    // Extra snacks may be added when the meals alone stay short of the
+    // targets (owner report, 2026-12-03).
+    final day = CatalogPlanBuilder.planDay(
       recipes,
       slots: slots,
       targetCalories: targets.calories,
@@ -324,17 +326,20 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
       preferredFoods: preferredFoods,
       variant: variant,
     );
+    final plannedSlots = day.slots;
+    final picks = day.picks;
     final meals = <PlannedMeal>[];
-    for (var i = 0; i < slots.length; i++) {
+    for (var i = 0; i < plannedSlots.length; i++) {
       final pick = picks[i];
       if (pick == null) continue;
       final recipe = pick.recipe;
+      final snacksBefore = meals.where((m) => m.type == 'Snack').length;
       final base = CatalogPlanBuilder.plannedMeal(
         recipe,
-        slot: slots[i],
-        // A second snack in the day goes in the evening.
-        time: slots[i] == 'Snack' && meals.any((m) => m.type == 'Snack')
-            ? '8:45 PM'
+        slot: plannedSlots[i],
+        // Later snacks in the day go in the evening, then mid-morning.
+        time: plannedSlots[i] == 'Snack' && snacksBefore > 0
+            ? _laterSnackTimes[(snacksBefore - 1) % _laterSnackTimes.length]
             : null,
         servings: pick.servings,
       );
@@ -365,6 +370,9 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
               : '${meals.length} planned meals · Not logged'),
     );
   }
+
+  /// Times of the second and third snack of a day.
+  static const _laterSnackTimes = ['8:45 PM', '11:00 AM'];
 
   /// Longest wait for the recipe catalog when checking a template's recipe.
   static const _catalogLookupTimeout = Duration(seconds: 3);
