@@ -72,7 +72,8 @@ See Discover (pushed variant) — deferred until a flow opens it.
   ellipsis instead of overflowing. Recipe Search and Saved Recipes keep the
   standard height until their frames are implemented.
 - Body: white search pill (`borderGreen`, 24 icons, filter `IconButton`);
-  preference notice 13; category chips (kept, owner decision); "You might
+  preference notice 13 (the category chips were removed by the owner on
+  2026-12-03); "You might
   like these Meals" 20 ExtraBold; `FeaturedRecipeCard` (`surfaceGreen`,
   radius 28, 175 photo, title 21 ExtraBold, white bookmark circle, meta 13,
   nutrition 15 Bold, tagline 13); two `EverydayRecipeCard`s (96×130 photo,
@@ -89,8 +90,7 @@ See Discover (pushed variant) — deferred until a flow opens it.
 - Hard-coded colours removed (`0xFFDCE1D2`, `0xFF203E30`, `0xFFEDF0E1`,
   `0xFFBDE274`).
 
-**Intentional differences:** category chips and "See all recipes" (owner
-decision); photos use the icon fallback until `image_url` exists; the
+**Intentional differences:** "See all recipes" (owner decision); photos use the icon fallback until `image_url` exists; the
 featured title is 21 (Figma 22) because Flutter renders the font wider than
 the export, which kept "Lemon salmon & couscous" on one line.
 

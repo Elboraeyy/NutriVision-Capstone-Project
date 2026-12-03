@@ -12,19 +12,20 @@ left-aligned (new `height` parameter; Discover passes
 `DiscoverHeader.discoverHeight`, Recipe Search and Saved Recipes keep the
 standard height), `DiscoverSearchBar`, `PreferenceNotice`,
 `FeaturedRecipeCard`, `EverydayRecipeCard` and `ChatWithAiBanner` follow the
-Figma frame; new `RecipeBookmarkButton`, `DiscoverCategoryChips`,
+Figma frame; new `RecipeBookmarkButton`,
 `DiscoverSeeAllLink` and `DiscoverStatusMessage`.
 
 Owner decisions (2026-11-29): keep the category chips (restyled); show the
 featured recipe plus two matching recipes, then "See all recipes" (opens
 Recipe Search) instead of the "Everyday recipes" list; build only the tab
 variant (the pushed "Discover" frame 206:8691 waits until a flow opens it);
-no toast on bookmark toggles.
+no toast on bookmark toggles. Owner decision (2026-12-03): the category
+chips under the search were removed; the preference notice stays.
 
 ## Verification Cases
 
 1. The tab shows "NutriVision", "Saved recipes", the title and subtitle, the
-   search pill, the preference notice, the chips, "You might like these
+   search pill, the preference notice (no category chips), "You might like these
    Meals", the featured card, two recipe cards, "See all recipes" and "Chat
    with AI"; no "Everyday recipes" list.
 2. Time and difficulty are not repeated ("30 min · Easy").
@@ -33,7 +34,7 @@ no toast on bookmark toggles.
    recipe id).
 4. A bookmark toggles the saved state, its label changes ("Save X" /
    "Remove X from saved recipes"), and no toast is shown.
-5. A category with no matches offers "Show all categories".
+5. No category chips are shown under the search (removed 2026-12-03).
 6. A failed load shows "Couldn’t load recommendations" with "Try again",
    which recovers; no recommendations shows the empty message.
 7. No overflow at 320×568, 390×844, 430×932 and text scale 1.0 / 1.3, also

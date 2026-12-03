@@ -174,56 +174,48 @@ void main() {
     expect(find.text('Breakfast'), findsOneWidget);
   });
 
-  testWidgets(
-    'Meal Plan generate, Discover category chips & AI Conversation flow',
-    (tester) async {
-      await _launchRoute(tester, '/meal-plan');
+  testWidgets('Meal Plan generate, Discover & AI Conversation flow', (
+    tester,
+  ) async {
+    await _launchRoute(tester, '/meal-plan');
 
-      expect(find.byType(MealPlanScreen), findsOneWidget);
-      // The Weekly Meal Plan entry point was removed.
-      expect(find.text('Weekly Meal Plan'), findsNothing);
-      await tester.tap(find.text('Generate plan'));
-      await _flushUi(tester);
+    expect(find.byType(MealPlanScreen), findsOneWidget);
+    // The Weekly Meal Plan entry point was removed.
+    expect(find.text('Weekly Meal Plan'), findsNothing);
+    await tester.tap(find.text('Generate plan'));
+    await _flushUi(tester);
 
-      expect(find.byType(AiPlanGenerateScreen), findsOneWidget);
-      // 7-day generation stays available on AI Plan Generate.
-      expect(find.bySemanticsLabel('Plan duration 7 days'), findsOneWidget);
+    expect(find.byType(AiPlanGenerateScreen), findsOneWidget);
+    // 7-day generation stays available on AI Plan Generate.
+    expect(find.bySemanticsLabel('Plan duration 7 days'), findsOneWidget);
 
-      AppRouter.router.go('/discover');
-      await _flushUi(tester);
-      expect(find.byType(DiscoverScreen), findsOneWidget);
+    AppRouter.router.go('/discover');
+    await _flushUi(tester);
+    expect(find.byType(DiscoverScreen), findsOneWidget);
 
-      await tester.tap(find.text('High Protein'));
-      await _flushUi(tester);
-      await tester.tap(find.text('All'));
-      await _flushUi(tester);
+    // "Chat with AI" floats above the navigation; no scrolling needed.
+    await tester.tap(find.text('Chat with AI'));
+    await _flushUi(tester);
 
-      // "Chat with AI" floats above the navigation; no scrolling needed.
-      await tester.tap(find.text('Chat with AI'));
-      await _flushUi(tester);
+    expect(find.byType(AiConversationScreen), findsOneWidget);
+    await tester.tap(find.text("What's for dinner?"));
+    await _flushUi(tester);
+    await _flushUi(tester);
 
-      expect(find.byType(AiConversationScreen), findsOneWidget);
-      await tester.tap(find.text("What's for dinner?"));
-      await _flushUi(tester);
-      await _flushUi(tester);
+    // The AI suggestion card opens its recipe.
+    final suggestion = find.byType(AppMealSuggestionCard).first;
+    await tester.runAsync(
+      () =>
+          Scrollable.ensureVisible(tester.element(suggestion), alignment: 0.3),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.descendant(of: suggestion, matching: find.byType(Text)).at(2),
+    );
+    await _flushUi(tester);
 
-      // The AI suggestion card opens its recipe.
-      final suggestion = find.byType(AppMealSuggestionCard).first;
-      await tester.runAsync(
-        () => Scrollable.ensureVisible(
-          tester.element(suggestion),
-          alignment: 0.3,
-        ),
-      );
-      await tester.pump();
-      await tester.tap(
-        find.descendant(of: suggestion, matching: find.byType(Text)).at(2),
-      );
-      await _flushUi(tester);
-
-      expect(find.byType(RecipeDetailsScreen), findsOneWidget);
-    },
-  );
+    expect(find.byType(RecipeDetailsScreen), findsOneWidget);
+  });
 
   testWidgets(
     'Profile & Settings suite navigation, preferences, notifications, privacy export & sign-out dialog',
