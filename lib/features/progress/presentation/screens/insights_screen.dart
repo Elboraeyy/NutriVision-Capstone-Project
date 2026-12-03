@@ -7,10 +7,10 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
-import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../domain/entities/nutrient_comparison.dart';
 import '../../domain/entities/progress_snapshot.dart';
 import '../bloc/progress_bloc.dart';
+import '../widgets/progress_scroll_frame.dart';
 import '../widgets/progress_widgets.dart';
 import '../../../../core/utils/calendar_days.dart';
 
@@ -150,15 +150,11 @@ class InsightsScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: BlocBuilder<ProgressBloc, ProgressState>(
-        builder: (context, state) => AppOverlayScaffold(
-          // Only a strip behind the status bar stays fixed; the header and
-          // period pill scroll with the cards.
-          header: Container(
-            height: MediaQuery.paddingOf(context).top,
-            color: AppColors.green,
-          ),
-          body: _buildBody(context, state),
-          foreground: Positioned(
+        builder: (context, state) => ProgressScrollFrame(
+          title: 'Nutrition insights',
+          comparisons: state.snapshot?.comparisons ?? const [],
+          body: (controller) => _buildBody(context, state, controller),
+          navigation: Positioned(
             left: AppResponsive.value(context, 14),
             right: AppResponsive.value(context, 14),
             bottom: AppFloatingNavigationBar.bottomOffset(context),
@@ -172,7 +168,11 @@ class InsightsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBody(BuildContext context, ProgressState state) {
+  Widget _buildBody(
+    BuildContext context,
+    ProgressState state,
+    ScrollController controller,
+  ) {
     double v(double base) => AppResponsive.value(context, base);
     final today = DateTime.now();
     final range = state.selectedRange;
@@ -234,6 +234,7 @@ class InsightsScreen extends StatelessWidget {
     }
 
     return SingleChildScrollView(
+      controller: controller,
       padding: EdgeInsets.only(
         bottom: AppFloatingNavigationBar.bottomOffset(context) + v(96),
       ),
