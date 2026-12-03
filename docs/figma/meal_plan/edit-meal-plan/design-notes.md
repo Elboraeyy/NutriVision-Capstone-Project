@@ -59,8 +59,9 @@ None.
 - One scrolling body: `PlannedNutritionCard` (restyled with Meal Plan),
   "On your menu" 20 ExtraBold, meal cards, footnote 13. The nutrition card no
   longer floats over the header (it covered the first meal card at 320 / 1.3).
-- `PlannedMealCard` (shared): colours in Figma order (peach, yellow,
-  surfaceGreen, softGreen) via the new `color` parameter; 88 photo (radius 20,
+- `PlannedMealCard` (shared): one colour for every card,
+  `plannedMealCardColor` (`surfaceGreen`; owner request 2026-12-03, replaces
+  the Figma colour order), via the `color` parameter; 88 photo (radius 20,
   icon fallback); slot · time 13, name 16 ExtraBold, "Est. N kcal" 14
   SemiBold; macro line 14; bold allergen line only when allergens are
   declared ("Contains: X" → "Allergens: X"); full-width outline pills

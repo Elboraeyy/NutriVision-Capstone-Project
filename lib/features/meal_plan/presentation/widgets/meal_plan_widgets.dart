@@ -387,13 +387,9 @@ class MealPlanDayHeader extends StatelessWidget {
   }
 }
 
-/// Figma row colour order for planned meals.
-const List<Color> plannedMealRowColors = [
-  AppColors.peach,
-  AppColors.yellow,
-  AppColors.surfaceGreen,
-  AppColors.softGreen,
-];
+/// The colour of every planned meal card (owner request, 2026-12-03: one
+/// colour instead of a colour per row). An eaten meal turns dark green.
+const Color plannedMealCardColor = AppColors.surfaceGreen;
 
 /// Compact planned meal row: photo, slot · time, name, estimated calories,
 /// and a check action that toggles the meal between eaten and not eaten.
@@ -418,8 +414,11 @@ class PlannedMealRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(AppResponsive.value(context, 28));
     final slot = '${meal.type} · ${meal.time}';
+    // An eaten meal turns dark green, like a chosen goal in onboarding.
+    final eaten = meal.isLogged;
+    final titleColor = eaten ? AppColors.cream : AppColors.darkGreen;
     return Material(
-      color: color,
+      color: eaten ? AppColors.green : color,
       borderRadius: radius,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -444,7 +443,9 @@ class PlannedMealRow extends StatelessWidget {
                       Text(
                         slot,
                         style: TextStyle(
-                          color: AppColors.mutedGreen,
+                          color: eaten
+                              ? AppColors.cream.withValues(alpha: .78)
+                              : AppColors.mutedGreen,
                           fontSize: AppResponsive.font(context, 13),
                         ),
                       ),
@@ -454,7 +455,7 @@ class PlannedMealRow extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: AppColors.darkGreen,
+                          color: titleColor,
                           fontSize: AppResponsive.font(context, 16),
                           fontWeight: FontWeight.w800,
                         ),
@@ -463,7 +464,7 @@ class PlannedMealRow extends StatelessWidget {
                       Text(
                         'Est. ${meal.calories} kcal',
                         style: TextStyle(
-                          color: AppColors.darkGreen,
+                          color: titleColor,
                           fontSize: AppResponsive.font(context, 14),
                           fontWeight: FontWeight.w600,
                         ),
@@ -476,6 +477,7 @@ class PlannedMealRow extends StatelessWidget {
               _MealCheckButton(
                 mealTitle: meal.title,
                 isLogged: meal.isLogged,
+                onDark: eaten,
                 onPressed: onLogMeal,
               ),
             ],
@@ -537,18 +539,23 @@ class _PlannedMealPhoto extends StatelessWidget {
   }
 }
 
-/// "Mark as eaten" check toggle for a planned meal. Unlogged it is an
-/// outlined circle; logged it is a filled green check, and tapping it again
-/// removes the log.
+/// "Mark as eaten" check toggle for a planned meal, drawn like the goal
+/// choice in onboarding: an empty circle until the meal is eaten, then a
+/// ringed check (lime on the dark eaten row, green on a light card). Tapping
+/// it again removes the log.
 class _MealCheckButton extends StatelessWidget {
   const _MealCheckButton({
     required this.mealTitle,
     required this.isLogged,
     required this.onPressed,
+    this.onDark = false,
   });
 
   final String mealTitle;
   final bool isLogged;
+
+  /// The button sits on a dark (eaten) background.
+  final bool onDark;
 
   /// Logs or unlogs the meal; null disables the action (for example while
   /// saving).
@@ -556,8 +563,9 @@ class _MealCheckButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = AppResponsive.value(context, 40);
+    final size = AppResponsive.value(context, 30);
     final enabled = onPressed != null;
+    final checkColor = onDark ? AppColors.lime : AppColors.green;
     final circle = AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
@@ -566,20 +574,22 @@ class _MealCheckButton extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: isLogged
-            ? AppColors.green
+            ? Colors.transparent
             : Colors.white.withValues(alpha: enabled ? .7 : .4),
         border: Border.all(
-          color: isLogged ? AppColors.green : AppColors.borderGreen,
-          width: 1.5,
+          color: isLogged
+              ? checkColor
+              : AppColors.borderGreen.withValues(alpha: enabled ? 1 : .5),
+          width: 2,
         ),
       ),
-      child: Icon(
-        Icons.check_rounded,
-        size: AppResponsive.value(context, 22),
-        color: isLogged
-            ? AppColors.cream
-            : AppColors.mutedGreen.withValues(alpha: enabled ? 1 : .5),
-      ),
+      child: isLogged
+          ? Icon(
+              Icons.check_rounded,
+              size: AppResponsive.value(context, 18),
+              color: checkColor,
+            )
+          : null,
     );
     return Semantics(
       container: true,

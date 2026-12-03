@@ -235,7 +235,8 @@ void main() {
       find.bySemanticsLabel('Mark Greek yogurt & berry parfait as eaten'),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.check_rounded), findsWidgets);
+    // Not eaten yet: an empty circle, no check (owner request, 2026-12-03).
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
     // The Weekly Meal Plan entry point was removed.
     expect(find.text('Weekly Meal Plan'), findsNothing);
     // Removed to match Figma.
