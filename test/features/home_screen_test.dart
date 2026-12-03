@@ -11,6 +11,7 @@ import 'package:nutrivision_capstone_project/features/meals/domain/entities/logg
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_food_item.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_nutrition.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/bloc/meals_bloc.dart';
+import 'package:nutrivision_capstone_project/features/water_tracker/presentation/bloc/water_bloc.dart';
 import 'package:nutrivision_capstone_project/main.dart';
 
 Future<void> _flushUi(WidgetTester tester) async {
@@ -170,6 +171,18 @@ void main() {
     await _flushUi(tester);
 
     expect(find.textContaining('250 / '), findsOneWidget);
+  });
+
+  testWidgets('the water card turns red over the goal', (tester) async {
+    await _launchHome(tester);
+    tester
+        .element(find.byType(HomeScreen))
+        .read<WaterBloc>()
+        .add(const WaterAdded(9000));
+    await _flushUi(tester);
+
+    final label = find.textContaining(RegExp(r'^9,000 / [\d,]+ ml$'));
+    expect(tester.widget<Text>(label).style?.color, AppProgressColors.overText);
   });
 
   group('Get started card', () {
