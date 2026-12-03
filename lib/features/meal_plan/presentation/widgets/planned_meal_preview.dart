@@ -25,7 +25,9 @@ LoggedMeal plannedMealAsLoggedMeal(
     timeLabel: plan.isToday
         ? 'Today · ${meal.time}'
         : '${plan.formattedDate.split(',').first} · ${meal.time}',
-    servingLabel: eaten ? '1 planned serving' : '1 serving · Planned',
+    servingLabel: meal.servings == 1
+        ? (eaten ? '1 planned serving' : '1 serving · Planned')
+        : '${meal.servingsLabel} · Planned',
     imageUrl: meal.imageUrl,
     nutrition: MealNutrition.fromTotals(
       calories: meal.calories,

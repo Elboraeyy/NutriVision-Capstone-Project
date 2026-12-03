@@ -10,7 +10,12 @@ import 'package:nutrivision_capstone_project/features/meal_plan/presentation/wid
 // the selected goal (owner request, 2026-12-03). Plan:
 // agents/tests/features/meal_plan.md.
 
-PlannedMeal _meal(String id, String type, {bool logged = false}) => PlannedMeal(
+PlannedMeal _meal(
+  String id,
+  String type, {
+  bool logged = false,
+  double servings = 1,
+}) => PlannedMeal(
   id: id,
   type: type,
   time: '8:00 AM',
@@ -23,6 +28,7 @@ PlannedMeal _meal(String id, String type, {bool logged = false}) => PlannedMeal(
   allergens: 'No declared allergens',
   tileColorHex: 0xFFF2D7C8,
   isLogged: logged,
+  servings: servings,
 );
 
 Future<void> _pumpRows(WidgetTester tester, List<PlannedMeal> meals) async {
@@ -105,5 +111,16 @@ void main() {
     );
     // The other meal keeps the shared colour.
     expect(_rowColor(tester, 'Lunch bowl'), AppColors.surfaceGreen);
+  });
+
+  // Audit improvement, 2026-12-03: a portion other than one serving shows.
+  testWidgets('the row shows a portion other than one serving', (tester) async {
+    await _pumpRows(tester, [
+      _meal('m1', 'Lunch', servings: 1.5),
+      _meal('m2', 'Dinner'),
+    ]);
+
+    expect(find.textContaining('1.5 servings'), findsOneWidget);
+    expect(find.textContaining('serving'), findsOneWidget);
   });
 }

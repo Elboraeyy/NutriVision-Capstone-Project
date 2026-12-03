@@ -333,16 +333,16 @@ void main() {
   testWidgets('an unlogged meal opens a read-only planned Meal Details', (
     tester,
   ) async {
-    await _openMealPlan(tester);
+    final blocs = await _openMealPlan(tester);
+    final dinner = blocs.plan.state.activePlan!.meals
+        .firstWhere((m) => m.type == 'Dinner')
+        .title;
 
-    await _tapVisible(tester, find.text('Mediterranean lentil & rice bowl'));
+    await _tapVisible(tester, find.text(dinner));
     await _flushUi(tester);
 
     expect(
-      find.text(
-        'route:meal-details id=null mode=planned '
-        'extra=Mediterranean lentil & rice bowl/false',
-      ),
+      find.text('route:meal-details id=null mode=planned extra=$dinner/false'),
       findsOneWidget,
     );
   });

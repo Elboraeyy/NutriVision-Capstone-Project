@@ -14,6 +14,7 @@ class PlannedMeal {
     required this.tileColorHex,
     this.recipeId,
     this.isLogged = false,
+    this.servings = 1,
   });
 
   final String id;
@@ -29,6 +30,19 @@ class PlannedMeal {
   final int tileColorHex;
   final String? recipeId;
   final bool isLogged;
+
+  /// Portion of the recipe (0.5 to 2); calories and macros already include
+  /// it.
+  final double servings;
+
+  /// "½ serving", "1 serving", "1.5 servings", "2 servings".
+  String get servingsLabel {
+    if (servings == .5) return '½ serving';
+    final amount = servings == servings.roundToDouble()
+        ? servings.toInt().toString()
+        : servings.toString();
+    return '$amount ${servings == 1 ? 'serving' : 'servings'}';
+  }
 
   int get proteinGrams => _parseGrams(protein);
   int get carbsGrams => _parseGrams(carbs);
@@ -53,6 +67,7 @@ class PlannedMeal {
     int? tileColorHex,
     String? recipeId,
     bool? isLogged,
+    double? servings,
   }) {
     return PlannedMeal(
       id: id ?? this.id,
@@ -68,6 +83,7 @@ class PlannedMeal {
       tileColorHex: tileColorHex ?? this.tileColorHex,
       recipeId: recipeId ?? this.recipeId,
       isLogged: isLogged ?? this.isLogged,
+      servings: servings ?? this.servings,
     );
   }
 
@@ -85,6 +101,8 @@ class PlannedMeal {
     'tileColorHex': tileColorHex,
     'recipeId': recipeId,
     'isLogged': isLogged,
+    // Plans saved before portions had none: one serving.
+    if (servings != 1) 'servings': servings,
   };
 
   factory PlannedMeal.fromJson(Map<String, dynamic> json) {
@@ -102,6 +120,7 @@ class PlannedMeal {
       tileColorHex: (json['tileColorHex'] as num?)?.toInt() ?? 0xFFE9F0CE,
       recipeId: json['recipeId'] as String?,
       isLogged: json['isLogged'] as bool? ?? false,
+      servings: (json['servings'] as num?)?.toDouble() ?? 1,
     );
   }
 }
