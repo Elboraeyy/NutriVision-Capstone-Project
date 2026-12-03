@@ -115,3 +115,18 @@ own direction; a Gemini reply with bullets shows bullets with no `*` or `**`.
 Executable tests: `test/features/ai_conversation_screen_test.dart`, group
 chat layout (bubble colours and sides, the typing bubble, reopening at the
 latest message; all failed first).
+
+## Closing a gap (owner request, 2026-12-03)
+
+Asked to close a gap ("I ate 118 of 220 g protein"), the assistant had only
+the remaining calories and protein. The app now also sends today's consumed
+and remaining carbs and fat (`consumedCarbs`, `remainingCarbs`, `consumedFat`,
+`remainingFat`, only with "AI context" on), the `ai-chat` function keeps them,
+and its prompt asks for a meal (or a meal and a snack) whose protein comes
+close to the remaining amount while carbs and fat stay within what remains,
+stating the totals and how much of the gap they close. Needs the owner to
+redeploy `ai-chat`.
+
+Executable tests: `test/features/ai_remote_chat_test.dart` (the request
+carries the carbs and fat) and `backend/supabase/functions/ai-chat/logic_test.ts`
+(the keys are kept, the prompt has the rule; failed first: dropped).

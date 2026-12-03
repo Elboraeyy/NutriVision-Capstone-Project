@@ -105,6 +105,17 @@ void main() {
         context.today.keys,
         containsAll(['consumedKcal', 'remainingKcal', 'waterMl']),
       );
+      // Carbs and fat too, so the AI can close a protein gap without going
+      // over them (owner request, 2026-12-03).
+      expect(
+        context.today.keys,
+        containsAll([
+          'consumedCarbs',
+          'remainingCarbs',
+          'consumedFat',
+          'remainingFat',
+        ]),
+      );
 
       final sent = jsonEncode(request.toJson());
       expect(sent, isNot(contains('maya@test.com')));

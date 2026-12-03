@@ -68,6 +68,7 @@ class AiNutritionContext {
   final Map<String, int> targets;
 
   /// `consumedKcal`, `consumedProtein`, `remainingKcal`, `remainingProtein`,
+  /// `consumedCarbs`, `remainingCarbs`, `consumedFat`, `remainingFat`,
   /// `waterMl`.
   final Map<String, int> today;
 
