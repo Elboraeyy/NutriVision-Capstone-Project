@@ -574,7 +574,9 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     final selected = _selectedFood;
     final matchedAllergens = selected == null
         ? const <String>[]
-        : Allergens.matching(selected.allergens, userAllergies).toList();
+        : Allergens.matchingIn(selected.allergens, [
+            selected.name,
+          ], userAllergies).toList();
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(

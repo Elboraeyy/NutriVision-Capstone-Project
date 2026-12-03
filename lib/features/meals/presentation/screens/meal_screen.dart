@@ -312,10 +312,9 @@ class _MealReviewBody extends StatelessWidget {
     final warningItems = draft.warningItems;
     final allergenMatches = <String>{};
     for (final food in draft.foods) {
-      for (final allergen in Allergens.matching(
-        food.allergens,
-        userAllergies,
-      )) {
+      for (final allergen in Allergens.matchingIn(food.allergens, [
+        food.name,
+      ], userAllergies)) {
         allergenMatches.add('${food.name} ($allergen)');
       }
     }

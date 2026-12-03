@@ -82,9 +82,14 @@ class Recipe {
   /// Returns true when none of the recipe's known [allergens] is one of
   /// [userAllergies] ("Dairy" and "Milk" are the same). Catalog recipes
   /// list allergens detected from their ingredient names, so this is only as
-  /// complete as those names.
+  /// complete as those names. An allergy the user added themselves is
+  /// matched against the title and ingredient names.
   bool isSafeFor(Set<String> userAllergies) =>
-      !Allergens.conflicts(allergens, userAllergies);
+      !Allergens.conflicts(allergens, userAllergies) &&
+      Allergens.mentioned([
+        title,
+        for (final i in ingredients) i.name,
+      ], userAllergies).isEmpty;
 
   /// Returns true when the recipe satisfies the user's primary dietary pattern.
   bool matchesDiet(Set<String> userDiets) {
