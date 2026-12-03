@@ -22,6 +22,25 @@ void main() {
       expect(AppProgressColors.of(101, 100), AppProgressColors.over);
     });
 
+    test('text shades follow the same steps and stay readable', () {
+      expect(AppProgressColors.textOf(10, 100), AppColors.green);
+      expect(AppProgressColors.textOf(70, 100), AppProgressColors.amberText);
+      expect(AppProgressColors.textOf(90, 100), AppProgressColors.orangeText);
+      expect(AppProgressColors.textOf(120, 100), AppProgressColors.overText);
+      // At least 4.5:1 on the cream and surface-green cards.
+      for (final text in [
+        AppProgressColors.amberText,
+        AppProgressColors.orangeText,
+        AppProgressColors.overText,
+      ]) {
+        for (final card in [AppColors.cream, AppColors.surfaceGreen]) {
+          final light = card.computeLuminance();
+          final dark = text.computeLuminance();
+          expect((light + .05) / (dark + .05), greaterThanOrEqualTo(4.5));
+        }
+      }
+    });
+
     test('no goal stays in the base colour', () {
       expect(AppProgressColors.of(50, 0), AppColors.green);
       expect(

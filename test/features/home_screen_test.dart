@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nutrivision_capstone_project/app/router/app_router.dart';
+import 'package:nutrivision_capstone_project/core/theme/app_progress_colors.dart';
 import 'package:nutrivision_capstone_project/features/ai_assistant/presentation/screens/ai_conversation_screen.dart';
 import 'package:nutrivision_capstone_project/features/home/presentation/screens/home_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/logged_meal.dart';
@@ -93,6 +94,40 @@ void main() {
     expect(find.text('Herbed lentil test bowl'), findsOneWidget);
     expect(find.text('Est. 1,240 kcal'), findsOneWidget);
     expect(find.text('No meals logged yet today'), findsNothing);
+  });
+
+  // Owner request, 2026-12-03: the number in the ring follows the ring's
+  // colour, in a darker shade that stays readable.
+  testWidgets('the calories number follows the ring colour', (tester) async {
+    await _launchHome(tester);
+    Color? numberColor(String text) =>
+        tester.widget<Text>(find.text(text)).style?.color;
+    expect(numberColor('0'), AppProgressColors.textOf(0, 2000));
+
+    final context = tester.element(find.byType(HomeScreen));
+    context.read<MealsBloc>().add(
+      MealSaveRequested(
+        LoggedMeal(
+          id: 'home-ring-meal',
+          name: 'Herbed lentil test bowl',
+          category: 'Lunch',
+          timeLabel: 'Today',
+          servingLabel: '1 bowl',
+          imageUrl: '',
+          nutrition: MealNutrition.fromTotals(
+            calories: 2400,
+            proteinGrams: 85,
+            carbsGrams: 135,
+            fatGrams: 40,
+          ),
+          foods: const [MealFoodItem(name: 'Bowl', amount: '1')],
+          loggedAt: DateTime.now(),
+        ),
+      ),
+    );
+    await _flushUi(tester);
+
+    expect(numberColor('2,400'), AppProgressColors.overText);
   });
 
   testWidgets('respects the system text size up to 1.3', (tester) async {

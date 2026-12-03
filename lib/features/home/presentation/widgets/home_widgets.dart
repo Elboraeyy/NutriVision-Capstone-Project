@@ -384,6 +384,10 @@ class _NutritionCard extends StatelessWidget {
                       summary.consumedCalories,
                       summary.goalCalories,
                     ),
+                    textColor: AppProgressColors.textOf(
+                      summary.consumedCalories,
+                      summary.goalCalories,
+                    ),
                   ),
                   SizedBox(width: AppResponsive.value(context, 16)),
                   _CalorieBalance(summary: summary),
@@ -425,6 +429,7 @@ class _CaloriesRing extends StatelessWidget {
     required this.consumedCalories,
     required this.progress,
     required this.color,
+    required this.textColor,
   });
 
   final int consumedCalories;
@@ -432,6 +437,9 @@ class _CaloriesRing extends StatelessWidget {
 
   /// The ring colour, by how close the day is to its calorie goal.
   final Color color;
+
+  /// The number's colour: the ring's step in a shade readable as text.
+  final Color textColor;
 
   @override
   Widget build(BuildContext context) {
@@ -468,7 +476,7 @@ class _CaloriesRing extends StatelessWidget {
                     Text(
                       _formatNumber(consumedCalories),
                       style: TextStyle(
-                        color: AppColors.green,
+                        color: textColor,
                         fontSize: AppResponsive.font(context, 32),
                         fontWeight: FontWeight.w800,
                         height: 1.1,
