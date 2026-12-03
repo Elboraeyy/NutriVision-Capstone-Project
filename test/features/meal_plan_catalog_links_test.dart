@@ -4,6 +4,7 @@ import 'package:nutrivision_capstone_project/features/meal_plan/domain/entities/
 import 'package:nutrivision_capstone_project/features/recommendations/data/repositories/in_memory_recommendations_repository.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/domain/entities/recipe.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/domain/repositories/recommendations_repository.dart';
+import 'fakes/meal_plan_fixtures.dart';
 
 /// Every meal in a plan is a recipe of the active catalog (Supabase in the
 /// app): nothing is invented, so tapping a planned meal always opens a recipe
@@ -36,7 +37,7 @@ void main() {
     test(
       'the plan of a day holds only that recipe, no made-up meals',
       () async {
-        final today = await plans.getMealPlanForDate(DateTime.now());
+        final today = await approveCatalogDay(plans, DateTime.now());
 
         expect(today.meals, hasLength(1));
         expect(linksIn(today.meals), {catalogRecipeId});
@@ -57,7 +58,7 @@ void main() {
 
     test('alternatives are catalog recipes, and none exists for a slot '
         'without recipes', () async {
-      final today = await plans.getMealPlanForDate(DateTime.now());
+      final today = await approveCatalogDay(plans, DateTime.now());
       final alternative = await plans.cycleAlternativeMeal(
         today.meals.single.id,
       );
@@ -80,7 +81,7 @@ void main() {
       catalog.dispose();
     });
 
-    final today = await plans.getMealPlanForDate(DateTime.now());
+    final today = await approveCatalogDay(plans, DateTime.now());
 
     expect(today.meals.map((m) => m.type), [
       'Breakfast',

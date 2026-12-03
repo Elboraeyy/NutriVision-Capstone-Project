@@ -369,16 +369,11 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
   Future<DailyMealPlan> getMealPlanForDate(DateTime date) async {
     await initialize();
     final key = _dateKey(date);
-    final stored = _plansByDate[key];
-    final normalizedDate = DateTime(date.year, date.month, date.day);
+    // A day the user has not planned stays empty: plans come only from
+    // Generate plan, approved meals, or meals added to the day. A new account
+    // therefore starts with no plan (owner request, 2026-12-03).
     final base =
-        stored ??
-        _catalogPlanForDate(
-          date,
-          recipes: await _safeCatalogRecipes(),
-          variant: normalizedDate.difference(DateTime(2020)).inDays,
-          preferredFoods: _profile.favoriteFoods.toSet(),
-        );
+        _plansByDate[key] ?? _catalogPlanForDate(date, recipes: const []);
     return _decorateWithLiveContext(base, date);
   }
 
