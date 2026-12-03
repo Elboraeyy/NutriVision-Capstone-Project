@@ -168,6 +168,24 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
       0,
       targets.proteinGrams,
     );
+    // Carbs and fat too, so the AI can close a protein gap without going
+    // over them (owner request, 2026-12-03).
+    final consumedCarbs = todayMeals.fold<int>(
+      0,
+      (sum, m) => sum + (m.isEaten ? m.nutrition.carbsGrams : 0),
+    );
+    final consumedFat = todayMeals.fold<int>(
+      0,
+      (sum, m) => sum + (m.isEaten ? m.nutrition.fatGrams : 0),
+    );
+    final remainingCarbs = (targets.carbsGrams - consumedCarbs).clamp(
+      0,
+      targets.carbsGrams,
+    );
+    final remainingFat = (targets.fatGrams - consumedFat).clamp(
+      0,
+      targets.fatGrams,
+    );
     final water = await _waterRepository?.getTodayWater();
     final safeRecipes =
         await _recommendationsRepository?.getRecommendedRecipes() ?? const [];
@@ -259,6 +277,10 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
       consumedProtein: consumedProtein,
       remainingKcal: remainingKcal,
       remainingProtein: remainingProtein,
+      consumedCarbs: consumedCarbs,
+      remainingCarbs: remainingCarbs,
+      consumedFat: consumedFat,
+      remainingFat: remainingFat,
       waterMl: water?.consumedMl ?? 0,
       recipes: safeRecipes,
     );
@@ -330,6 +352,10 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
     required int consumedProtein,
     required int remainingKcal,
     required int remainingProtein,
+    required int consumedCarbs,
+    required int remainingCarbs,
+    required int consumedFat,
+    required int remainingFat,
     required int waterMl,
     required List<Recipe> recipes,
   }) async {
@@ -393,6 +419,10 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
                 'consumedProtein': consumedProtein,
                 'remainingKcal': remainingKcal,
                 'remainingProtein': remainingProtein,
+                'consumedCarbs': consumedCarbs,
+                'remainingCarbs': remainingCarbs,
+                'consumedFat': consumedFat,
+                'remainingFat': remainingFat,
                 'waterMl': waterMl,
               },
             )

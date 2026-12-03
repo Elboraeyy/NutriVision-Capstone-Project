@@ -18,6 +18,7 @@ import {
   parseScanRequest,
   replyStats,
   SCAN_PROMPT,
+  SYSTEM_PROMPT,
 } from "./logic.ts";
 
 const context = {
@@ -579,4 +580,26 @@ Deno.test("impossible food numbers are rejected with a reason", () => {
     assertEquals(parseFoodReply(scanReply({ ...good, ...bad }), reasons), null);
     assertEquals(reasons.includes(`drop=${reason}`), true, reason);
   }
+});
+
+Deno.test("keeps today's carbs and fat and asks to close gaps within them", () => {
+  const today = {
+    consumedKcal: 1500,
+    consumedProtein: 118,
+    remainingProtein: 102,
+    consumedCarbs: 150,
+    remainingCarbs: 90,
+    consumedFat: 40,
+    remainingFat: 25,
+  };
+  const parsed = parseRequest({
+    message: "Close my protein gap",
+    context: { ...context, today },
+  });
+  if (typeof parsed === "string") throw new Error(parsed);
+  assertEquals(parsed.context?.today.remainingCarbs, 90);
+  assertEquals(parsed.context?.today.remainingFat, 25);
+  const body = JSON.stringify(buildGeminiBody(parsed));
+  assertEquals(body.includes("remainingCarbs"), true);
+  assertEquals(/close a gap/i.test(SYSTEM_PROMPT), true);
 });
