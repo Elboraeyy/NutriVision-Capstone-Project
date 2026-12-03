@@ -76,3 +76,19 @@ Decisions (2026-11-29):
 - The "On track" text no longer claims it honors dietary preferences.
 Tests: `test/features/progress_test.dart` ("Progress is truthful"; the milk,
 today-only, and unfinished-today cases fail on the old code).
+
+## Pinned header and summary (owner request, 2026-12-03)
+
+On Progress and Nutrition insights the header and nutrition card scroll with
+the page as before; once the card has scrolled away (220 px at the 390
+reference, back under 160 px), a fixed green header with the page title and a
+compact summary under it slide in (`ProgressScrollFrame`): calories against
+the target in the progress text colour, then P/C/F grams with small coloured
+bars. Tapping it returns to the top, where the full card is again. Instant
+when animations are off; screen readers hear every value. The page's scroll
+controller is the primary one, so tapping the current tab still scrolls to
+the top.
+
+Executable tests: `test/features/progress_pinned_test.dart` (both pages pin
+and unpin; it fits at 320 and 430 wide with text scale 1.3; all failed
+first).

@@ -13,6 +13,7 @@ import '../../../auth/presentation/bloc/auth_session_bloc.dart';
 import '../../domain/entities/nutrient_comparison.dart';
 import '../../domain/entities/progress_snapshot.dart';
 import '../bloc/progress_bloc.dart';
+import '../widgets/progress_scroll_frame.dart';
 import '../widgets/progress_widgets.dart';
 
 /// Progress tab (Figma "Progress", 206:6306): today's nutrition against the
@@ -85,14 +86,15 @@ class _ProgressScreenState extends State<ProgressScreen> {
       child: BlocBuilder<ProgressBloc, ProgressState>(
         builder: (context, state) {
           _ensureToday(state);
-          return AppOverlayScaffold(
-            // Only a strip behind the status bar stays fixed.
-            header: Container(
-              height: MediaQuery.paddingOf(context).top,
-              color: AppColors.green,
-            ),
-            body: _buildBody(context, state, name),
-            foreground: Positioned(
+          final snapshot = state.snapshot;
+          return ProgressScrollFrame(
+            title: 'Progress',
+            comparisons:
+                snapshot != null && snapshot.range == ProgressRange.today
+                ? snapshot.comparisons
+                : const [],
+            body: (controller) => _buildBody(context, state, name, controller),
+            navigation: Positioned(
               left: AppResponsive.value(context, 14),
               right: AppResponsive.value(context, 14),
               bottom: AppFloatingNavigationBar.bottomOffset(context),
@@ -107,7 +109,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 
-  Widget _buildBody(BuildContext context, ProgressState state, String? name) {
+  Widget _buildBody(
+    BuildContext context,
+    ProgressState state,
+    String? name,
+    ScrollController controller,
+  ) {
     double v(double base) => AppResponsive.value(context, base);
     final snapshot = state.snapshot;
     final showToday = snapshot != null && snapshot.range == ProgressRange.today;
@@ -134,6 +141,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
 
     return SingleChildScrollView(
+      controller: controller,
       padding: EdgeInsets.only(
         bottom: AppFloatingNavigationBar.bottomOffset(context) + v(96),
       ),
