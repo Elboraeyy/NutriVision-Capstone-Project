@@ -69,3 +69,16 @@ Executable tests: `test/features/home_screen_test.dart`, group collapsing
 nutrition card (collapse and restore, tap to top, no overflow at 320/390/430
 and text scale 1.0/1.3; all failed first: there was no compact card).
 Local renders: `build/visual_review/home/full.png` and `compact.png`.
+
+## New day refresh (audit, 2026-12-03)
+
+Home totals and water loaded once and then followed data changes, so they kept
+showing yesterday after midnight or when the app came back the next day.
+`DayChangeWatcher` (`lib/app/day_change_watcher.dart`, in the app builder)
+checks the calendar day when the app returns to the foreground and at midnight
+while it stays open, and on a new day asks `HomeBloc` for the dashboard and
+`WaterBloc` for today's water.
+
+Executable tests: `test/features/day_change_watcher_test.dart` (back on
+another day refreshes, same day does not, midnight while open refreshes and
+reschedules, the app includes the watcher; failed first: no watcher).

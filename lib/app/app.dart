@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'day_change_watcher.dart';
 import 'observer/app_bloc_observer.dart';
 import 'router/app_router.dart';
 import '../core/storage/local_key_value_store.dart';
@@ -489,9 +490,16 @@ class NutriVisionApp extends StatelessWidget {
           title: 'NutriVision',
           theme: AppTheme.light,
           routerConfig: AppRouter.router,
-          builder: (context, child) => AuthSessionGuard(
-            router: AppRouter.router,
-            child: child ?? const SizedBox.shrink(),
+          builder: (context, child) => DayChangeWatcher(
+            // "Today" totals load once; reload them on a new day.
+            onDayChanged: () {
+              context.read<HomeBloc>().add(const HomeDashboardRequested());
+              context.read<WaterBloc>().add(const WaterTrackerStarted());
+            },
+            child: AuthSessionGuard(
+              router: AppRouter.router,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),
