@@ -438,7 +438,11 @@ class PlannedMealRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(AppResponsive.value(context, 28));
-    final slot = '${meal.type} · ${meal.time}';
+    final slot = [
+      meal.type,
+      meal.time,
+      if (meal.servings != 1) meal.servingsLabel,
+    ].join(' · ');
     // An eaten meal turns dark green, like a chosen goal in onboarding.
     final eaten = meal.isLogged;
     final titleColor = eaten ? AppColors.cream : AppColors.darkGreen;
@@ -746,7 +750,11 @@ class PlannedMealCard extends StatelessWidget {
   Widget build(BuildContext context) {
     double v(double base) => AppResponsive.value(context, base);
     final radius = BorderRadius.circular(v(30));
-    final slot = '${meal.type} · ${meal.time}';
+    final slot = [
+      meal.type,
+      meal.time,
+      if (meal.servings != 1) meal.servingsLabel,
+    ].join(' · ');
     final macros =
         '${meal.proteinGrams} g protein · ${meal.carbsGrams} g carbs · '
         '${meal.fatGrams} g fat';

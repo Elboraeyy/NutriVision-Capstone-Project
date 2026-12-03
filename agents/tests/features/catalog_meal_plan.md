@@ -42,3 +42,22 @@ catalog recipe, and a draft is labelled "Catalog N-day draft".
 
 Executable tests: `test/features/catalog_meal_plan_test.dart` (cases 1 to 5
 and 7 to 9), `meal_plan_catalog_links_test.dart`, and `meal_plan_test.dart`.
+
+## Portions (audit improvement, 2026-12-03)
+
+Catalog recipes are fixed portions, so a day of small recipes stayed far under
+the target (one serving each of the test catalog gave 1,470 of 2,100 kcal).
+`pickDay` now scores every combination with its best portions: 0.5, 1, 1.5,
+or 2 servings per meal, with a small cost for anything but one serving (one
+serving wins unless another portion brings the day clearly closer). A planned
+meal stores `servings` (only when not 1; older plans read as 1 serving), its
+calories and macros are scaled, the row shows "1.5 servings" (or "½ serving",
+"2 servings"), and logging it records the scaled totals. Macros are parsed
+once per recipe, so a 7-day plan from 200 recipes takes about 160 ms in tests.
+No Firestore rules change: meal entries are not field-checked.
+
+Executable tests: `test/features/catalog_meal_plan_test.dart`, group portions
+(a small catalog reaches 2,100 ± 105 kcal with scaled macros; one serving
+stays when it fits; servings survive saving and default to one; failed
+first: no servings), and `test/features/meal_plan_row_style_test.dart` (the
+row shows the portion; failed first).

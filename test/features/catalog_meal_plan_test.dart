@@ -114,7 +114,120 @@ void main() {
         usedIds: {'s1', 's2'},
       );
 
-      expect(day.map((r) => r?.id).toSet(), {'s1', 's2'});
+      expect(day.map((p) => p?.recipe.id).toSet(), {'s1', 's2'});
+    });
+  });
+
+  // Audit improvement, 2026-12-03: recipes are fixed portions, so a day of
+  // small recipes stayed far under the target. Portions of 0.5 to 2
+  // servings let the day reach it.
+  group('portions', () {
+    late InMemoryOnboardingRepository onboarding;
+
+    setUp(() => onboarding = InMemoryOnboardingRepository());
+
+    test('a small catalog still reaches the calorie target', () async {
+      await onboarding.saveDraft(
+        const OnboardingProfile(
+          customTargets: NutritionTargets(
+            calories: 2100,
+            proteinGrams: 130,
+            carbsGrams: 240,
+            fatGrams: 70,
+            waterMl: 2500,
+          ),
+        ),
+      );
+      final plans = InMemoryMealPlanRepository(
+        onboardingRepository: onboarding,
+        recommendationsRepository: InMemoryRecommendationsRepository(
+          initialRecipes: [
+            recipe(
+              'b',
+              'Breakfast',
+              calories: 400,
+              protein: 25,
+              carbs: 50,
+              fat: 12,
+            ),
+            recipe(
+              'l',
+              'Lunch',
+              calories: 450,
+              protein: 35,
+              carbs: 45,
+              fat: 14,
+            ),
+            recipe(
+              'd',
+              'Dinner',
+              calories: 420,
+              protein: 30,
+              carbs: 45,
+              fat: 13,
+            ),
+            recipe('s', 'Snack', calories: 200, protein: 10, carbs: 25, fat: 6),
+          ],
+        ),
+      );
+      addTearDown(plans.dispose);
+
+      final days = await plans.generateAiPlan(
+        goal: 'Maintain',
+        startDate: DateTime(2026, 12, 3),
+        durationDays: 1,
+        availableFoods: const [],
+        mealPattern: '3 meals + 1 snack',
+      );
+
+      final meals = days.single.meals;
+      final calories = meals.fold<int>(0, (sum, m) => sum + m.calories);
+      // One serving of each is only 1,470 kcal.
+      expect(
+        (calories - 2100).abs(),
+        lessThanOrEqualTo(105),
+        reason: '$calories kcal',
+      );
+      expect(meals.any((m) => m.servings != 1), isTrue);
+      final lunch = meals.firstWhere((m) => m.type == 'Lunch');
+      expect(lunch.calories, (450 * lunch.servings).round());
+      expect(lunch.proteinGrams, (35 * lunch.servings).round());
+    });
+
+    test('one serving stays when it already fits', () async {
+      final day = CatalogPlanBuilder.pickDay(
+        [recipe('l', 'Lunch', calories: 700, protein: 50, carbs: 70, fat: 20)],
+        slots: const ['Lunch'],
+        targetCalories: 700,
+        targetProtein: 50,
+        targetCarbs: 70,
+        targetFat: 20,
+      );
+
+      expect(day.single?.servings, 1);
+    });
+
+    test('servings survive saving and default to one', () {
+      final meal = CatalogPlanBuilder.plannedMeal(
+        recipe('l', 'Lunch', calories: 450, protein: 35),
+        slot: 'Lunch',
+        servings: 1.5,
+      );
+      expect(meal.calories, 675);
+      expect(meal.servingsLabel, '1.5 servings');
+
+      final restored = PlannedMeal.fromJson(meal.toJson());
+      expect(restored.servings, 1.5);
+      final legacy = meal.toJson()..remove('servings');
+      expect(PlannedMeal.fromJson(legacy).servings, 1);
+      expect(
+        CatalogPlanBuilder.plannedMeal(
+          recipe('h', 'Snack', calories: 200),
+          slot: 'Snack',
+          servings: .5,
+        ).servingsLabel,
+        '½ serving',
+      );
     });
   });
 

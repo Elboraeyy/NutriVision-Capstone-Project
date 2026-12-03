@@ -132,16 +132,16 @@ abstract final class CatalogPlanBuilder {
     return window[variant.abs() % window.length];
   }
 
-  /// Recipes for every slot of [slots], chosen together so the day's total
-  /// approaches the calorie target first, then protein, carbs, and fat
-  /// (owner request, 2026-12-03). Over and under both count. A slot the
-  /// catalog has no recipe for is `null`.
+  /// Recipes and portions for every slot of [slots], chosen together so the
+  /// day's total approaches the calorie target first, then protein, carbs,
+  /// and fat (owner request, 2026-12-03). Over and under both count. A slot
+  /// the catalog has no recipe for is `null`.
   ///
   /// Each slot offers its leading candidates from [rank]; every
-  /// combination of them is scored and near-equal best days rotate with
-  /// [variant], so neighbouring days differ. Recipes are fixed portions, so
-  /// the result is the closest combination, not an exact match.
-  static List<Recipe?> pickDay(
+  /// combination of them is scored with its best portions (0.5 to 2
+  /// servings, one serving preferred) and near-equal best days rotate with
+  /// [variant], so neighbouring days differ.
+  static List<CatalogPick?> pickDay(
     List<Recipe> recipes, {
     required List<String> slots,
     required int targetCalories,
@@ -168,36 +168,82 @@ abstract final class CatalogPlanBuilder {
       candidates.add(ranked.take(_candidatesPerSlot).toList());
     }
 
-    double deviation(int value, int target) =>
+    double deviation(double value, int target) =>
         target <= 0 ? 0 : (value - target).abs() / target * 100;
 
-    double score(List<Recipe?> day) {
-      var calories = 0, protein = 0, carbs = 0, fat = 0;
+    // Points that do not depend on portions: repeats and liked foods.
+    double fixedPoints(List<Recipe?> day) {
       var points = 0.0;
       final ids = <String>{};
       for (final r in day) {
         if (r == null) continue;
-        calories += r.calories;
-        protein += r.proteinGrams;
-        carbs += r.carbsGrams;
-        fat += r.fatGrams;
         // A recipe from an earlier day, or twice in one day, only when
         // nothing else is left.
         if (usedIds.contains(r.id)) points += 200;
         if (!ids.add(r.id)) points += 300;
         if (foods.isNotEmpty && _mentionsAny(r, foods)) points -= 3;
       }
-      return points +
-          3 * deviation(calories, targetCalories) +
-          deviation(protein, targetProtein) +
-          deviation(carbs, targetCarbs) +
-          deviation(fat, targetFat);
+      return points;
     }
 
-    final scored = <(List<Recipe?>, double)>[];
+    // The best portions for a day of recipes, and their points.
+    (List<double>, double) bestPortions(List<Recipe?> day) {
+      final present = [
+        for (var i = 0; i < day.length; i++)
+          if (day[i] != null) i,
+      ];
+      // Macros are parsed from text, so read them once per recipe.
+      final values = [for (final i in present) _valuesOf(day[i]!)];
+      var best = (List<double>.filled(day.length, 1), double.infinity);
+      final choice = List<double>.filled(day.length, 1);
+      void search(
+        int k,
+        double cal,
+        double p,
+        double c,
+        double f,
+        double cost,
+      ) {
+        if (k == present.length) {
+          final points =
+              cost +
+              3 * deviation(cal, targetCalories) +
+              deviation(p, targetProtein) +
+              deviation(c, targetCarbs) +
+              deviation(f, targetFat);
+          if (points < best.$2) best = (List.of(choice), points);
+          return;
+        }
+        final r = values[k];
+        for (final s in _servingOptions) {
+          choice[present[k]] = s;
+          search(
+            k + 1,
+            cal + r.$1 * s,
+            p + r.$2 * s,
+            c + r.$3 * s,
+            f + r.$4 * s,
+            cost + _servingCost(s),
+          );
+        }
+        choice[present[k]] = 1;
+      }
+
+      search(0, 0, 0, 0, 0, 0);
+      return best;
+    }
+
+    final scored = <(List<CatalogPick?>, double)>[];
     void build(int slot, List<Recipe?> day) {
       if (slot == slots.length) {
-        scored.add((List.of(day), score(day)));
+        final (portions, points) = bestPortions(day);
+        scored.add((
+          [
+            for (var i = 0; i < day.length; i++)
+              day[i] == null ? null : CatalogPick(day[i]!, portions[i]),
+          ],
+          points + fixedPoints(day),
+        ));
         return;
       }
       final options = candidates[slot];
@@ -228,10 +274,27 @@ abstract final class CatalogPlanBuilder {
   }
 
   /// Candidates per slot that [pickDay] combines.
-  static const _candidatesPerSlot = 6;
+  static const _candidatesPerSlot = 5;
 
   /// Days within this many points of the best one rotate with the variant.
   static const _nearBestPoints = 5.0;
+
+  /// Portions a planned recipe may take (audit improvement, 2026-12-03).
+  static const _servingOptions = [1.0, 1.5, 0.5, 2.0];
+
+  /// Points a portion costs, so one serving wins unless another portion
+  /// brings the day clearly closer (3 points are 1 % of the calories).
+  static double _servingCost(double servings) => switch (servings) {
+    1.0 => 0,
+    2.0 => 6,
+    _ => 3,
+  };
+
+  static final _values = Expando<(int, int, int, int)>();
+
+  /// Calories, protein, carbs, and fat of [r], cached per recipe.
+  static (int, int, int, int) _valuesOf(Recipe r) =>
+      _values[r] ??= (r.calories, r.proteinGrams, r.carbsGrams, r.fatGrams);
 
   static bool _mentionsAny(Recipe r, Set<String> foods) {
     final text = [
@@ -241,26 +304,43 @@ abstract final class CatalogPlanBuilder {
     return foods.any(text.contains);
   }
 
-  /// A planned meal for [slot] backed by [recipe].
+  /// A planned meal for [slot] backed by [recipe], at [servings] portions
+  /// (calories and macros scaled).
   static PlannedMeal plannedMeal(
     Recipe recipe, {
     required String slot,
     String? time,
     String? id,
+    double servings = 1,
   }) => PlannedMeal(
     id: id ?? '${_prefix[slot] ?? 'm4'}_cat_${recipe.id}',
     type: slot,
     time: time ?? timeFor(slot),
     title: recipe.title,
-    calories: recipe.calories,
-    protein: recipe.protein.replaceAll(' ', ''),
-    carbs: recipe.carbs.replaceAll(' ', ''),
-    fat: recipe.fat.replaceAll(' ', ''),
+    calories: (recipe.calories * servings).round(),
+    protein: servings == 1
+        ? recipe.protein.replaceAll(' ', '')
+        : '${(recipe.proteinGrams * servings).round()}g',
+    carbs: servings == 1
+        ? recipe.carbs.replaceAll(' ', '')
+        : '${(recipe.carbsGrams * servings).round()}g',
+    fat: servings == 1
+        ? recipe.fat.replaceAll(' ', '')
+        : '${(recipe.fatGrams * servings).round()}g',
     imageUrl: recipe.imageUrl,
     allergens: recipe.allergens.isEmpty
         ? 'No declared allergens'
         : 'Contains: ${recipe.allergens.join(', ')}',
     tileColorHex: _color[slot] ?? 0xFFE1E8D6,
     recipeId: recipe.id,
+    servings: servings,
   );
+}
+
+/// A recipe chosen for a slot and its portion.
+class CatalogPick {
+  const CatalogPick(this.recipe, this.servings);
+
+  final Recipe recipe;
+  final double servings;
 }

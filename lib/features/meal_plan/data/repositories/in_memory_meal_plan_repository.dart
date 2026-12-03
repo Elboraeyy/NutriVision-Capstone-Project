@@ -326,8 +326,9 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     );
     final meals = <PlannedMeal>[];
     for (var i = 0; i < slots.length; i++) {
-      final recipe = picks[i];
-      if (recipe == null) continue;
+      final pick = picks[i];
+      if (pick == null) continue;
+      final recipe = pick.recipe;
       final base = CatalogPlanBuilder.plannedMeal(
         recipe,
         slot: slots[i],
@@ -335,6 +336,7 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
         time: slots[i] == 'Snack' && meals.any((m) => m.type == 'Snack')
             ? '8:45 PM'
             : null,
+        servings: pick.servings,
       );
       // Ids are scoped to the date and slot so replacing or logging one meal
       // never touches another day or slot. The `m1`...`m4` prefix is how
