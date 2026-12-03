@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
@@ -11,6 +12,9 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_green_header.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
+import '../../../../core/widgets/app_toast.dart';
+import '../../../auth/presentation/bloc/auth_session_bloc.dart';
+import '../../../profile/presentation/widgets/sign_out_dialog.dart';
 
 /// Shared onboarding page: green header with step progress over a
 /// scrollable body (Figma Your Goal / Food Preferences / Allergies).
@@ -30,29 +34,83 @@ class OnboardingScaffold extends StatelessWidget {
   final String subtitle;
   final Widget child;
 
+  /// The first page of the setup for a signed-in user has nothing behind
+  /// it: the auth screens were replaced once the account existed.
+  static bool _isSignedInRoot(BuildContext context) =>
+      !context.canPop() &&
+      context.read<AuthSessionBloc>().state.status ==
+          AuthSessionStatus.signedIn;
+
+  /// Back from a later step returns to the previous one. From the first
+  /// step a signed-in user is asked before leaving the setup, because
+  /// leaving signs them out (owner report, 2026-12-03).
+  static Future<void> _goBack(BuildContext context) async {
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    if (!_isSignedInRoot(context)) {
+      context.go('/welcome');
+      return;
+    }
+    final bloc = context.read<AuthSessionBloc>();
+    final confirmed = await showSignOutConfirmationDialog(context);
+    if (confirmed == true) bloc.add(const SignOutRequested());
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
-      child: AppOverlayScaffold(
-        header: OnboardingHeader(
-          step: step,
-          totalSteps: totalSteps,
-          title: title,
-          subtitle: subtitle,
-          onBack: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/welcome');
-            }
+      child: BlocListener<AuthSessionBloc, AuthSessionState>(
+        // Only the visible step reacts to the sign-out it asked for.
+        listenWhen: (previous, current) =>
+            (ModalRoute.of(context)?.isCurrent ?? true) &&
+            ((previous.status != current.status &&
+                    current.status == AuthSessionStatus.signedOut &&
+                    current.signOutReason == AuthSignOutReason.userRequested) ||
+                (current.message == AuthSessionBloc.signOutFailedMessage &&
+                    previous.message != current.message)),
+        listener: (context, state) {
+          if (state.message == AuthSessionBloc.signOutFailedMessage) {
+            AppToast.show(
+              context,
+              message: state.message!,
+              type: AppToastType.error,
+            );
+            return;
+          }
+          final unsynced =
+              state.message == AuthSessionBloc.unsyncedChangesMessage;
+          AppToast.show(
+            context,
+            message: unsynced ? state.message! : 'You have been logged out.',
+            type: unsynced ? AppToastType.warning : AppToastType.success,
+          );
+          context.go('/welcome');
+        },
+        // The system back gesture asks the same question instead of
+        // closing the app.
+        child: PopScope(
+          canPop: !_isSignedInRoot(context),
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _goBack(context);
           },
-        ),
-        body: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: AppResponsive.value(context, 20),
+          child: AppOverlayScaffold(
+            header: OnboardingHeader(
+              step: step,
+              totalSteps: totalSteps,
+              title: title,
+              subtitle: subtitle,
+              onBack: () => _goBack(context),
+            ),
+            body: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppResponsive.value(context, 20),
+              ),
+              child: child,
+            ),
           ),
-          child: child,
         ),
       ),
     );

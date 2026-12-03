@@ -28,6 +28,8 @@ import 'package:nutrivision_capstone_project/features/auth/presentation/bloc/aut
 import 'package:nutrivision_capstone_project/features/auth/presentation/utils/auth_navigation.dart';
 import 'package:nutrivision_capstone_project/features/auth/presentation/utils/auth_validation.dart';
 import 'package:nutrivision_capstone_project/features/auth/presentation/screens/sign_in_screen.dart';
+import 'package:nutrivision_capstone_project/features/auth/presentation/screens/sign_up_screen.dart';
+import 'package:nutrivision_capstone_project/features/auth/presentation/widgets/sign_up_widgets.dart';
 import 'package:nutrivision_capstone_project/features/auth/presentation/widgets/google_sign_in_button.dart';
 import 'package:nutrivision_capstone_project/features/home/presentation/screens/home_screen.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/data/datasources/onboarding_remote_data_source.dart';
@@ -37,6 +39,7 @@ import 'package:nutrivision_capstone_project/features/onboarding/presentation/sc
 import 'package:nutrivision_capstone_project/features/welcome/presentation/screens/welcome_screen.dart';
 import 'package:nutrivision_capstone_project/features/profile/data/repositories/in_memory_profile_repository.dart';
 import 'package:nutrivision_capstone_project/features/profile/domain/usecases/delete_account.dart';
+import 'package:nutrivision_capstone_project/features/profile/presentation/widgets/sign_out_dialog.dart';
 import 'package:nutrivision_capstone_project/main.dart';
 
 import 'fakes/account_data_remote_fake.dart';
@@ -1331,6 +1334,97 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 5));
       expect(find.text(AuthValidation.nameTooLongMessage), findsNothing);
+    });
+
+    // Owner report, 2026-12-03: going back from onboarding reopened the
+    // filled Sign Up form, and Create account then failed with "An account
+    // already exists for this email".
+    Future<void> createAccount(WidgetTester tester) async {
+      AppRouter.router.pushNamed('sign-up');
+      await settle(tester);
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'Noor');
+      await tester.enterText(fields.at(1), 'noor@example.com');
+      await tester.enterText(fields.at(2), 'Password1');
+      await tester.enterText(fields.at(3), 'Password1');
+      await tester.pump();
+      final terms = find.byType(TermsAgreement);
+      await tester.ensureVisible(terms);
+      await tester.pump();
+      await tester.tap(terms);
+      await tester.pump();
+      final create = find.text('Create account');
+      await tester.ensureVisible(create);
+      await tester.pump();
+      await tester.tap(create);
+      await settle(tester);
+      expect(find.byType(GoalScreen), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+    }
+
+    Future<void> tapBack(WidgetTester tester) async {
+      await tester.tap(find.text('Back'));
+      await settle(tester);
+    }
+
+    testWidgets('back from the first onboarding step after creating an '
+        'account never reopens Sign Up', (tester) async {
+      final s = await launch(tester, '/welcome');
+      await createAccount(tester);
+
+      await tapBack(tester);
+
+      expect(find.byType(SignUpScreen), findsNothing);
+      expect(find.byType(SignOutConfirmationDialog), findsOneWidget);
+      expect(s.repository.currentUser, isNotNull);
+    });
+
+    testWidgets('cancelling keeps the user in onboarding, signed in', (
+      tester,
+    ) async {
+      final s = await launch(tester, '/welcome');
+      await createAccount(tester);
+
+      await tapBack(tester);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+
+      expect(find.byType(SignOutConfirmationDialog), findsNothing);
+      expect(find.byType(GoalScreen), findsOneWidget);
+      expect(s.repository.currentUser, isNotNull);
+    });
+
+    testWidgets('confirming signs out and returns to Welcome', (tester) async {
+      final s = await launch(tester, '/welcome');
+      await createAccount(tester);
+
+      await tapBack(tester);
+      await tester.tap(find.text('Sign out'));
+      await settle(tester);
+
+      expect(s.repository.currentUser, isNull);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect(find.byType(GoalScreen), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('a returning user resuming onboarding is asked before '
+        'leaving it', (tester) async {
+      await launch(
+        tester,
+        '/splash',
+        signedIn: const AuthAccountModel(
+          uid: 'uid-9',
+          displayName: 'Maya',
+          email: 'maya@example.com',
+        ),
+      );
+      expect(find.byType(GoalScreen), findsOneWidget);
+
+      await tapBack(tester);
+
+      expect(find.byType(SignOutConfirmationDialog), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsNothing);
     });
 
     testWidgets('Sign Up needs the terms before continuing with Google', (
