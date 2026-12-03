@@ -20,6 +20,7 @@ import '../../../../core/widgets/app_flow_header.dart';
 import '../widgets/meal_prompt_dialogs.dart';
 import '../widgets/meal_review_widgets.dart';
 import '../widgets/meal_saved_sheet.dart';
+import '../../../../core/utils/kitchen_units.dart';
 
 /// Route screen for reviewing, adjusting, and saving scanned or manual meals
 /// (Figma "Edit Entry", 206:7560).
@@ -636,9 +637,9 @@ class _MealReviewBody extends StatelessWidget {
   ) async {
     final result = await showMealTextPrompt(
       context,
-      title: 'Portion (${item.unit})',
+      title: 'Portion (${unitLabel(item.unit)})',
       initialValue: item.amount,
-      hintText: 'Enter amount in ${item.unit}',
+      hintText: 'Enter amount in ${unitLabel(item.unit)}',
       confirmLabel: 'Update',
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
     );
@@ -688,7 +689,7 @@ class _MealReviewBody extends StatelessWidget {
               const SizedBox(height: 10),
               ...units.map(
                 (unit) => ListTile(
-                  title: Text(unit),
+                  title: Text(unitLabel(unit)),
                   trailing: unit == item.unit
                       ? const Icon(
                           Icons.check_circle,

@@ -43,8 +43,8 @@ const Recipe fallbackDetailsRecipe = Recipe(
     RecipeIngredient(name: 'Broccoli florets', amount: '160 g'),
     RecipeIngredient(name: 'Cherry tomatoes', amount: '100 g'),
     RecipeIngredient(name: 'Lemon', amount: '1 · zest & juice'),
-    RecipeIngredient(name: 'Olive oil', amount: '2 tsp'),
-    RecipeIngredient(name: 'Salt & black pepper', amount: '¼ tsp each'),
+    RecipeIngredient(name: 'Olive oil', amount: '2 small spoon'),
+    RecipeIngredient(name: 'Salt & black pepper', amount: '¼ small spoon each'),
     RecipeIngredient(name: 'Boiling water', amount: '120 ml'),
   ],
   steps: [
@@ -61,8 +61,8 @@ const Recipe fallbackDetailsRecipe = Recipe(
       title: 'Season & roast',
       description:
           'Place salmon, broccoli and tomatoes on a lined tray. '
-          'Toss with 2 tsp olive oil, half the lemon juice, all the zest, '
-          '¼ tsp salt and ¼ tsp pepper. Roast for 12–15 min, until salmon '
+          'Toss with 2 small spoon olive oil, half the lemon juice, all the zest, '
+          '¼ small spoon salt and ¼ small spoon pepper. Roast for 12–15 min, until salmon '
           'reaches 63°C in the thickest part and vegetables are tender.',
     ),
     RecipeStep(

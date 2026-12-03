@@ -2,6 +2,7 @@ import '../../../recommendations/domain/entities/recipe.dart';
 import '../../../recommendations/domain/entities/recipe_ingredient.dart';
 import '../../../recommendations/domain/entities/recipe_step.dart';
 import '../../domain/entities/ai_generated_recipe.dart';
+import '../../../../core/utils/kitchen_units.dart';
 
 /// Shows an [AiGeneratedRecipe] with the shared recipe screens and cards.
 ///
@@ -27,11 +28,16 @@ extension AiGeneratedRecipeMapper on AiGeneratedRecipe {
     imageUrl: '',
     ingredients: [
       for (final i in ingredients)
-        RecipeIngredient(name: i.name, amount: i.quantity),
+        // The catalog's unit words ("large spoon", not "tbsp").
+        RecipeIngredient(name: i.name, amount: catalogUnits(i.quantity)),
     ],
     steps: [
       for (var n = 0; n < steps.length; n++)
-        RecipeStep(number: '${n + 1}', title: '', description: steps[n]),
+        RecipeStep(
+          number: '${n + 1}',
+          title: '',
+          description: catalogUnits(steps[n]),
+        ),
     ],
     prepTime: '',
     cookTime: '',

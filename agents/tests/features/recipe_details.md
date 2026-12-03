@@ -74,3 +74,24 @@ Decisions (2026-11-29):
 
 Tests: `test/features/recipe_details_screen_test.dart` asserts the action
 is gone.
+
+## Catalog unit words (owner request, 2026-12-03)
+
+The recipe catalog writes units as "1 small spoon (5 ml)", "2 large spoon
+(30 g)", "1/2 cup", "1 clove", "1 piece", "1 slice", "1/2 medium", "100 g",
+"180 ml" (read by the owner from `ingredients.quantity`; no "tsp" or "tbsp").
+The app now uses the same words:
+
+- `catalogUnits` (`lib/core/utils/kitchen_units.dart`) turns tsp/teaspoon into
+  "small spoon" and tbsp/tablespoon into "large spoon" in AI-written recipes
+  (ingredients and steps); the built-in sample recipes were rewritten.
+- Food unit pickers and labels (Add food, Make it your meal, Meal details)
+  show "small spoon" / "large spoon" through `unitLabel`; the stored unit stays
+  "tsp" / "tbsp" because the gram conversions use it.
+- The `ai-chat` prompt asks for the catalog's words and never tbsp, tsp,
+  tablespoon, teaspoon, oz, or lb. Needs the owner to redeploy `ai-chat`.
+
+Executable tests: `test/core/kitchen_units_test.dart` (conversion, labels, no
+abbreviations in the sample recipes, an AI recipe shows the catalog words) and
+`backend/supabase/functions/ai-chat/logic_test.ts` (the prompt names the
+words); all failed first.
