@@ -428,4 +428,88 @@ void main() {
       );
     });
   });
+
+  // Owner report, 2026-12-03: a 2,720 kcal / 218 g protein day came out at
+  // 1,800 kcal and 84 g protein, because two servings of three small meals
+  // were the most the planner could give.
+  group('large targets', () {
+    test('portions up to three servings reach a large calorie target', () {
+      final recipes = [
+        recipe('b', 'Breakfast', calories: 300, protein: 22, carbs: 40, fat: 8),
+        recipe('l', 'Lunch', calories: 320, protein: 26, carbs: 38, fat: 9),
+        recipe('d', 'Dinner', calories: 310, protein: 25, carbs: 36, fat: 9),
+      ];
+      final day = CatalogPlanBuilder.planDay(
+        recipes,
+        slots: const ['Breakfast', 'Lunch', 'Dinner'],
+        targetCalories: 2720,
+        targetProtein: 218,
+        targetCarbs: 291,
+        targetFat: 76,
+      );
+
+      final picks = day.picks.whereType<CatalogPick>();
+      final calories = picks.fold<double>(
+        0,
+        (sum, p) => sum + p.recipe.calories * p.servings,
+      );
+      final protein = picks.fold<double>(
+        0,
+        (sum, p) => sum + p.recipe.proteinGrams * p.servings,
+      );
+      expect(calories, greaterThan(2720 * .92), reason: '$calories kcal');
+      expect(protein, greaterThan(200), reason: '$protein g protein');
+    });
+
+    test('extra snacks fill a day the meals cannot', () {
+      final recipes = [
+        recipe('b', 'Breakfast', calories: 350, protein: 25, carbs: 45, fat: 9),
+        recipe('l', 'Lunch', calories: 350, protein: 28, carbs: 40, fat: 10),
+        recipe('d', 'Dinner', calories: 350, protein: 27, carbs: 40, fat: 10),
+        recipe('s1', 'Snack', calories: 200, protein: 15, carbs: 20, fat: 6),
+        recipe('s2', 'Snack', calories: 220, protein: 16, carbs: 22, fat: 7),
+        recipe('s3', 'Snack', calories: 210, protein: 15, carbs: 21, fat: 6),
+      ];
+      final day = CatalogPlanBuilder.planDay(
+        recipes,
+        slots: const ['Breakfast', 'Lunch', 'Dinner', 'Snack'],
+        targetCalories: 5000,
+        targetProtein: 380,
+        targetCarbs: 520,
+        targetFat: 140,
+      );
+
+      expect(day.slots.length, greaterThan(4));
+      final calories = day.picks.whereType<CatalogPick>().fold<double>(
+        0,
+        (sum, p) => sum + p.recipe.calories * p.servings,
+      );
+      expect(calories, greaterThan(5000 * .9), reason: '$calories kcal');
+    });
+
+    test('no extra snack when the meals already fit', () {
+      final day = CatalogPlanBuilder.planDay(
+        [
+          recipe(
+            'b',
+            'Breakfast',
+            calories: 500,
+            protein: 35,
+            carbs: 55,
+            fat: 15,
+          ),
+          recipe('l', 'Lunch', calories: 700, protein: 50, carbs: 75, fat: 22),
+          recipe('d', 'Dinner', calories: 600, protein: 45, carbs: 65, fat: 18),
+          recipe('s', 'Snack', calories: 200, protein: 15, carbs: 20, fat: 6),
+        ],
+        slots: const ['Breakfast', 'Lunch', 'Dinner', 'Snack'],
+        targetCalories: 2000,
+        targetProtein: 145,
+        targetCarbs: 215,
+        targetFat: 61,
+      );
+
+      expect(day.slots, hasLength(4));
+    });
+  });
 }
