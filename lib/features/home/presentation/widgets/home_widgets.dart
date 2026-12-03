@@ -110,6 +110,8 @@ class _HomeLayoutState extends State<_HomeLayout> {
           summary: widget.dashboard.nutrition,
           collapsed: _collapsed,
           onExpand: _scrollToTop,
+          // Its totals come from the Diary, so it opens it.
+          onOpenDiary: () => context.goNamed('food-diary'),
         ),
       ),
     );
@@ -343,9 +345,10 @@ class _HomeContent extends StatelessWidget {
               const _WaterCard(),
               sectionGap,
               _SectionHeading(
-                title: 'Recently logged',
+                title: 'Today’s diary',
                 action: 'Diary',
-                onActionTap: () => context.pushNamed('food-diary'),
+                // The Diary is a section of the Meals tab.
+                onActionTap: () => context.goNamed('food-diary'),
               ),
               smallGap,
               if (recentMeal != null)
@@ -442,11 +445,13 @@ class _CollapsingNutritionCard extends StatelessWidget {
     required this.summary,
     required this.collapsed,
     required this.onExpand,
+    required this.onOpenDiary,
   });
 
   final NutritionSummary summary;
   final bool collapsed;
   final VoidCallback onExpand;
+  final VoidCallback onOpenDiary;
 
   @override
   Widget build(BuildContext context) {
@@ -496,7 +501,15 @@ class _CollapsingNutritionCard extends StatelessWidget {
                 alignment: Alignment.topCenter,
                 minHeight: fullHeight,
                 maxHeight: fullHeight,
-                child: _NutritionCard(summary: summary),
+                child: Semantics(
+                  button: true,
+                  hint: 'Opens the Diary',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onOpenDiary,
+                    child: _NutritionCard(summary: summary),
+                  ),
+                ),
               ),
       ),
     );

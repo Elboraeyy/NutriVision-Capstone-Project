@@ -33,7 +33,7 @@ void main() {
 
   for (final (route, tab) in const [
     ('/home', 'Home'),
-    ('/meal-plan', 'Meal Plan'),
+    ('/meal-plan', 'Meals'),
     ('/discover', 'Discover'),
     ('/progress', 'Progress'),
     ('/profile', 'Profile'),

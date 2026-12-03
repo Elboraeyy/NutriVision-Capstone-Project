@@ -24,7 +24,7 @@ const List<AppFloatingNavigationItem> kAppNavigationItems = [
     selectedIcon: Icons.home_rounded,
   ),
   AppFloatingNavigationItem(
-    label: 'Meal Plan',
+    label: 'Meals',
     icon: Icons.calendar_today_outlined,
     selectedIcon: Icons.calendar_month_rounded,
   ),
