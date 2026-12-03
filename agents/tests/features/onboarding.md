@@ -64,3 +64,26 @@ Executable proof:
   covers the Bloc state.
 - Visual comparison: `build/visual_review/onboarding/<frame>/after/` (before:
   `…/before/`; selected states: `…/selected/`).
+
+## Add an allergy that is not listed (owner request, 2026-12-03)
+
+The Allergies step has an "Add allergy" chip below the listed allergens. It
+asks for a name (required, at most 40 characters), then selects it:
+
+- A name for a listed allergen, or one of its synonyms ("dairy", "gluten"),
+  selects the listed chip instead of adding a duplicate.
+- An added allergy shows as a selected chip; tapping it removes it. Adding one
+  clears None. It is never sent to the AI.
+- Safety: an allergy the user added is matched by name
+  (`Allergens.mentioned`): recipes whose title or ingredients mention it are
+  not planned or suggested (`Recipe.isSafeFor`), and the meal review and Add
+  food warn for foods whose name mentions it (`Allergens.matchingIn`). This
+  also covers allergies added in Goals & Preferences. The match is broad (part
+  of a word counts; "Strawberries" also finds "strawberry") but it cannot know
+  other names for the same food ("Dijon" alone is missed).
+
+Executable tests: `test/features/onboarding_screens_test.dart` (added and
+selected, None cleared, removed again; a listed allergen selects its chip; an
+empty name is refused; all failed first: no Add allergy chip) and
+`test/features/allergens_test.dart` (a recipe naming an added allergy is not
+safe, plural to singular, and `matchingIn`; failed first).

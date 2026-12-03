@@ -92,6 +92,52 @@ abstract final class Allergens {
     };
   }
 
+  /// Whether [label] is one of the known allergens (through its synonyms).
+  static bool isKnown(String label) => all.contains(canonicalOf(label));
+
+  /// The allergies the user added themselves (not known allergens) that
+  /// [texts] mention, such as "Mustard" in "dijon mustard" (owner request,
+  /// 2026-12-03). The match ignores case and is deliberately broad (part of
+  /// a word counts, and "Strawberries" also finds "strawberry"); it cannot
+  /// know other names for the same food ("Dijon" alone is missed).
+  static Set<String> mentioned(
+    Iterable<String> texts,
+    Iterable<String> userAllergies,
+  ) {
+    final text = texts.join(' ').toLowerCase();
+    if (text.trim().isEmpty) return const {};
+    final found = <String>{};
+    for (final allergy in userAllergies) {
+      final name = allergy.trim();
+      if (name.isEmpty || isKnown(name)) continue;
+      if (_forms(name.toLowerCase()).any(text.contains)) found.add(name);
+    }
+    return found;
+  }
+
+  /// [name] and its singular forms ("berries" → "berry", "nuts" → "nut").
+  static Set<String> _forms(String name) => {
+    name,
+    if (name.length > 4 && name.endsWith('ies'))
+      '${name.substring(0, name.length - 3)}y',
+    if (name.length > 4 && name.endsWith('es'))
+      name.substring(0, name.length - 2),
+    if (name.length > 3 && name.endsWith('s'))
+      name.substring(0, name.length - 1),
+  };
+
+  /// The user's allergies a food or recipe holds: known allergens from
+  /// [dataAllergens] (canonical names) plus allergies the user added that
+  /// its [texts] (name, ingredients) mention.
+  static Set<String> matchingIn(
+    Iterable<String> dataAllergens,
+    Iterable<String> texts,
+    Iterable<String> userAllergies,
+  ) => {
+    ...matching(dataAllergens, userAllergies),
+    ...mentioned(texts, userAllergies),
+  };
+
   // Phrases whose "milk"/"butter"/"cream" is not dairy. They are removed
   // before looking for milk; the plant they name (almond, soy, coconut) is
   // still detected on the original text.

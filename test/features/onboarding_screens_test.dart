@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:nutrivision_capstone_project/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:nutrivision_capstone_project/app/router/app_router.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/allergies_screen.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/presentation/widgets/onboarding_widgets.dart';
@@ -117,6 +119,78 @@ void main() {
       isFalse,
     );
     expect(find.byType(AllergiesScreen), findsOneWidget);
+  });
+
+  group('allergies: add one that is not listed (owner, 2026-12-03)', () {
+    Finder chip(String label) =>
+        find.widgetWithText(OnboardingChoiceChip, label);
+
+    Future<void> addAllergy(WidgetTester tester, String name) async {
+      final add = chip('Add allergy');
+      await tester.ensureVisible(add);
+      await tester.pump();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), name);
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.pumpAndSettle();
+    }
+
+    OnboardingBloc bloc(WidgetTester tester) =>
+        tester.element(find.byType(AllergiesScreen)).read<OnboardingBloc>();
+
+    testWidgets('a typed allergy is added, selected, and clears None', (
+      tester,
+    ) async {
+      await _launch(tester, '/onboarding/allergies');
+      await tester.tap(chip('None'));
+      await tester.pump();
+
+      await addAllergy(tester, '  mustard ');
+
+      expect(chip('Mustard'), findsOneWidget);
+      expect(
+        tester.widget<OnboardingChoiceChip>(chip('Mustard')).selected,
+        isTrue,
+      );
+      expect(
+        tester.widget<OnboardingChoiceChip>(chip('None')).selected,
+        isFalse,
+      );
+      final profile = bloc(tester).state.profile;
+      expect(profile.allergies, {'Mustard'});
+      expect(profile.noAllergies, isFalse);
+
+      // Tapping it again removes it.
+      await tester.tap(chip('Mustard'));
+      await tester.pump();
+      expect(chip('Mustard'), findsNothing);
+      expect(bloc(tester).state.profile.allergies, isEmpty);
+    });
+
+    testWidgets('a listed allergen typed again selects the listed chip', (
+      tester,
+    ) async {
+      await _launch(tester, '/onboarding/allergies');
+
+      await addAllergy(tester, 'dairy');
+
+      expect(chip('Dairy'), findsNothing);
+      expect(
+        tester.widget<OnboardingChoiceChip>(chip('Milk')).selected,
+        isTrue,
+      );
+      expect(bloc(tester).state.profile.allergies, {'Milk'});
+    });
+
+    testWidgets('an empty name is not added', (tester) async {
+      await _launch(tester, '/onboarding/allergies');
+
+      await addAllergy(tester, '   ');
+
+      expect(find.text('Enter an allergy first.'), findsOneWidget);
+      expect(bloc(tester).state.profile.allergies, isEmpty);
+    });
   });
 
   testWidgets('the safety notice text has no hard line breaks', (tester) async {

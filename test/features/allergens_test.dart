@@ -122,6 +122,27 @@ void main() {
       expect(caprese.isSafeFor({'Peanuts'}), isTrue);
     });
 
+    // An allergy the user typed (owner request, 2026-12-03) is matched
+    // against the recipe's title and ingredient names.
+    test('a recipe naming an allergy the user added is not safe', () {
+      final chicken = recipeWith([
+        'chicken breast',
+        'dijon mustard',
+        'honey',
+      ], name: 'Glazed Chicken');
+
+      expect(chicken.isSafeFor({'Mustard'}), isFalse);
+      expect(chicken.isSafeFor({'mustard '}), isFalse);
+      expect(chicken.isSafeFor({'Kiwi'}), isTrue);
+    });
+
+    test('a plural allergy matches the singular ingredient', () {
+      final bowl = recipeWith(['fresh strawberry', 'oats'], name: 'Bowl');
+
+      expect(bowl.isSafeFor({'Strawberries'}), isFalse);
+      expect(bowl.isSafeFor({'Tomatoes'}), isTrue);
+    });
+
     test('a recipe without allergen ingredients stays safe', () {
       final bowl = recipeWith(['quinoa', 'chicken breast', 'spinach']);
 
@@ -133,6 +154,23 @@ void main() {
       expect(recipeWith(['rice'], name: 'Shrimp fried rice').allergens, {
         Allergens.shellfish,
       });
+    });
+  });
+
+  group('Allergens.matchingIn', () {
+    test('a food warns for a known allergen and for one the user added', () {
+      expect(
+        Allergens.matchingIn({Allergens.milk}, ['Mustard cheese toast'], {
+          'Dairy',
+          'Mustard',
+          'Kiwi',
+        }),
+        {Allergens.milk, 'Mustard'},
+      );
+    });
+
+    test('a known allergen is not matched by name a second time', () {
+      expect(Allergens.matchingIn(const {}, ['Milk tea'], {'Milk'}), isEmpty);
     });
   });
 }
