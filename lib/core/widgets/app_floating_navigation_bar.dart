@@ -52,10 +52,16 @@ class AppFloatingNavigationBar extends StatefulWidget {
     required this.selectedIndex,
     required this.onSelected,
     this.items = kAppNavigationItems,
+    this.onReselected,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+
+  /// Called when the tab already shown is tapped again. Without it, the
+  /// page's scroll views (the route's primary scroll controller) return to
+  /// the top (owner request, 2026-12-03).
+  final VoidCallback? onReselected;
   final List<AppFloatingNavigationItem> items;
 
   /// Holds the last selected tab index across screen navigations so the indicator
@@ -116,12 +122,39 @@ class _AppFloatingNavigationBarState extends State<AppFloatingNavigationBar> {
   }
 
   void _onItemTapped(int index) {
-    if (index == widget.selectedIndex) return;
+    if (index == widget.selectedIndex) {
+      final reselected = widget.onReselected;
+      if (reselected != null) {
+        reselected();
+      } else {
+        _scrollPageToTop();
+      }
+      return;
+    }
     setState(() {
       _displayIndex = index.toDouble();
     });
     AppFloatingNavigationBar.lastKnownIndex = widget.selectedIndex;
     widget.onSelected(index);
+  }
+
+  /// Scrolls every scroll view of the page that uses the route's primary
+  /// scroll controller back to the top.
+  void _scrollPageToTop() {
+    final controller = PrimaryScrollController.maybeOf(context);
+    if (controller == null) return;
+    final instant = MediaQuery.disableAnimationsOf(context);
+    for (final position in controller.positions.toList()) {
+      if (instant) {
+        position.jumpTo(0);
+      } else {
+        position.animateTo(
+          0,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    }
   }
 
   static const _animationDuration = Duration(milliseconds: 320);

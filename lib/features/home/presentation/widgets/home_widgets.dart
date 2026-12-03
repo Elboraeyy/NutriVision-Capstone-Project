@@ -97,6 +97,7 @@ class _HomeLayoutState extends State<_HomeLayout> {
       body: _HomeBody(
         dashboard: widget.dashboard,
         scrollController: _scroll,
+        onScrollToTop: _scrollToTop,
         onScanMeal: widget.onScanMeal,
         selectedTab: widget.selectedTab,
         onTabSelected: widget.onTabSelected,
@@ -122,9 +123,13 @@ class _HomeBody extends StatelessWidget {
     required this.onScanMeal,
     required this.selectedTab,
     required this.onTabSelected,
+    required this.onScrollToTop,
   });
 
   final ScrollController scrollController;
+
+  /// Tapping Home while on Home returns to the top.
+  final VoidCallback onScrollToTop;
   final VoidCallback onScanMeal;
   final HomeDashboard dashboard;
   final int selectedTab;
@@ -159,6 +164,7 @@ class _HomeBody extends StatelessWidget {
           child: _HomeNavigation(
             selectedIndex: selectedTab,
             onSelected: onTabSelected,
+            onReselected: onScrollToTop,
           ),
         ),
       ],
@@ -1936,16 +1942,19 @@ class _HomeNavigation extends StatelessWidget {
   const _HomeNavigation({
     required this.selectedIndex,
     required this.onSelected,
+    this.onReselected,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final VoidCallback? onReselected;
 
   @override
   Widget build(BuildContext context) {
     return AppFloatingNavigationBar(
       selectedIndex: selectedIndex,
       onSelected: onSelected,
+      onReselected: onReselected,
     );
   }
 }
