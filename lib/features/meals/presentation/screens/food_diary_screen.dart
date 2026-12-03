@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -196,6 +198,50 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
     bloc.add(MealSaveRequested(meal));
   }
 
+  /// Meals swiped away while their delete runs; hidden so the dismissed
+  /// card leaves the list at once.
+  final Set<String> _deletingIds = {};
+  StreamSubscription<MealsState>? _deleteSub;
+
+  @override
+  void dispose() {
+    _deleteSub?.cancel();
+    super.dispose();
+  }
+
+  /// Deletes [meal] (swipe or the screen-reader action) and offers Undo
+  /// (owner request, 2026-12-03).
+  void _deleteMeal(LoggedMeal meal) {
+    final bloc = context.read<MealsBloc>();
+    final start = bloc.state;
+    setState(() => _deletingIds.add(meal.id));
+    _deleteSub?.cancel();
+    _deleteSub = bloc.stream.listen((state) {
+      if (!mounted) return;
+      if (state.deleteCounter > start.deleteCounter) {
+        _deleteSub?.cancel();
+        setState(() => _deletingIds.remove(meal.id));
+        AppToast.show(
+          context,
+          message: 'Removed "${meal.name}" from your diary.',
+          type: AppToastType.success,
+          duration: const Duration(seconds: 5),
+          actionLabel: 'Undo',
+          onAction: () => bloc.add(const MealDeleteUndoRequested()),
+        );
+      } else if (state.status == MealsStatus.failure) {
+        _deleteSub?.cancel();
+        setState(() => _deletingIds.remove(meal.id));
+        AppToast.show(
+          context,
+          message: 'Couldn’t remove this meal. Try again.',
+          type: AppToastType.error,
+        );
+      }
+    });
+    bloc.add(MealDeleteRequested(meal.id));
+  }
+
   /// Only states emitted after a suggestion save started are of interest.
   bool _listenForSaveResult(MealsState previous, MealsState current) =>
       _savingSuggestionId != null && !identical(current, _stateAtSaveStart);
@@ -330,7 +376,11 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
           listener: _onMealsChanged,
           builder: (context, state) {
             final dayMeals = state.meals
-                .where((meal) => meal.dateKey == _selectedDateIso)
+                .where(
+                  (meal) =>
+                      meal.dateKey == _selectedDateIso &&
+                      !_deletingIds.contains(meal.id),
+                )
                 .toList(growable: false);
             final eaten = dayMeals
                 .where((meal) => meal.isEaten)
@@ -440,17 +490,24 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
       final meal = meals[i];
       if (i > 0) widgets.add(gap);
       widgets.add(
-        DiaryMealCard(
-          name: meal.name,
-          statusLabel: _statusLabel(meal),
-          calories: meal.nutrition.calories,
-          proteinGrams: meal.nutrition.proteinGrams,
-          carbsGrams: meal.nutrition.carbsGrams,
-          fatGrams: meal.nutrition.fatGrams,
-          imageUrl: meal.imageUrl,
-          fallbackIcon: slot.icon,
-          color: slot.color,
-          onTap: () => _openMeal(meal),
+        Dismissible(
+          key: ValueKey('diary-meal-${meal.id}'),
+          direction: DismissDirection.endToStart,
+          background: const DiaryDeleteBackground(),
+          onDismissed: (_) => _deleteMeal(meal),
+          child: DiaryMealCard(
+            onDelete: () => _deleteMeal(meal),
+            name: meal.name,
+            statusLabel: _statusLabel(meal),
+            calories: meal.nutrition.calories,
+            proteinGrams: meal.nutrition.proteinGrams,
+            carbsGrams: meal.nutrition.carbsGrams,
+            fatGrams: meal.nutrition.fatGrams,
+            imageUrl: meal.imageUrl,
+            fallbackIcon: slot.icon,
+            color: slot.color,
+            onTap: () => _openMeal(meal),
+          ),
         ),
       );
     }

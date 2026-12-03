@@ -292,6 +292,60 @@ void main() {
     },
   );
 
+  // Owner request, 2026-12-03: swipe a meal card to delete it, with Undo.
+  group('swipe to delete', () {
+    Future<void> swipeAway(WidgetTester tester) async {
+      final card = find.text(_seededMealName);
+      await tester.runAsync(
+        () => Scrollable.ensureVisible(tester.element(card), alignment: .5),
+      );
+      await tester.pump();
+      await tester.drag(card, const Offset(-500, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await _flushUi(tester);
+    }
+
+    testWidgets('swiping a meal left deletes it and offers Undo', (
+      tester,
+    ) async {
+      await _openDiary(tester);
+
+      await swipeAway(tester);
+
+      expect(find.text(_seededMealName), findsNothing);
+      expect(
+        _mealsState(tester).meals.any((m) => m.id == _seededMealId),
+        isFalse,
+      );
+      expect(
+        find.text('Removed "$_seededMealName" from your diary.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Undo'));
+      await _flushUi(tester);
+      await _flushUi(tester);
+
+      expect(
+        _mealsState(tester).meals.any((m) => m.id == _seededMealId),
+        isTrue,
+      );
+      expect(find.text(_seededMealName), findsOneWidget);
+    });
+
+    testWidgets('screen readers can delete without swiping', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _openDiary(tester);
+
+      final node = tester.getSemantics(
+        _labelled(RegExp('^$_seededMealName, ')),
+      );
+      expect(node.getSemanticsData().customSemanticsActionIds, isNotEmpty);
+      semantics.dispose();
+    });
+  });
+
   testWidgets('tapping a logged meal opens its details', (tester) async {
     await _openDiary(tester);
 

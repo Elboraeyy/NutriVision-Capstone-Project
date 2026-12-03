@@ -81,3 +81,17 @@ flow) cover them unchanged apart from the names.
 - [`test/features/full_figma_flow_test.dart`](../../../test/features/full_figma_flow_test.dart)
   covers the saved sheet's "View in diary" → diary navigation.
 - Cases 9 and 10 are checked in review and the visual comparison.
+
+## Swipe to delete (owner request, 2026-12-03)
+
+A meal card in the Food Diary can be swiped left (red "Delete" background) to
+remove the meal from the diary. The card leaves the list at once; a success
+toast says "Removed "<meal>" from your diary." with **Undo**
+(`MealDeleteUndoRequested` saves it back) for 5 seconds; a failed delete
+brings the card back with "Couldn’t remove this meal. Try again.". Screen
+readers get a "Delete" custom action on the card. `AppToast` gained an
+optional action button (`actionLabel`, `onAction`) for this.
+
+Executable tests: `test/features/food_diary_test.dart`, group swipe to delete
+(swipe deletes and Undo restores; the card offers a screen-reader action;
+both failed first).
