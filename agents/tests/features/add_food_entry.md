@@ -130,3 +130,20 @@ amount of 0 shows the same warnings as Edit entry.
 Executable tests: `test/features/add_food_entry_test.dart`, group Confirm
 (saved once and the sheet shown, a failed save retried, the amount check; all
 failed first: there was no Confirm button).
+
+## Eaten before (audit improvement, 2026-12-03)
+
+A third source tab, **Eaten before**, lists meals logged before (the recent
+35-day window), each name once, newest first, at most 10. Each row shows the
+meal, its category, calories, and protein, and a "+" ("Log <meal> again")
+that logs it again at once with the meal and time chosen below
+(`MealLogAgainRequested`: a new entry with the same foods and stored totals;
+the original stays). The "Meal saved to diary" sheet follows; a failed save
+shows "Couldn’t log this meal. Try again." Saving actions are disabled while a
+save runs. Typing in the search returns to Meals. With no past meals the tab
+says "Meals you log show here, so you can log them again."
+
+Executable tests: `test/features/add_food_entry_test.dart`, group Eaten
+before (the bloc saves a copy at the new meal and time; the list is deduped,
+newest first, and logs again; the empty text; all failed first: no event and
+no tab).

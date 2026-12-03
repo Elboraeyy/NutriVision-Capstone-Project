@@ -9,6 +9,8 @@ import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
 import 'package:nutrivision_capstone_project/features/auth/data/repositories/in_memory_auth_repository.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/repositories/in_memory_meals_repository.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/logged_meal.dart';
+import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_food_item.dart';
+import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_nutrition.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/delete_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/get_recent_meals.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/save_meal.dart';
@@ -337,6 +339,109 @@ void main() {
 
   // Owner request, 2026-12-03: Confirm saves the food straight to the diary,
   // next to Edit entry.
+  // Audit improvement, 2026-12-03: log a meal eaten before with one tap.
+  group('Eaten before', () {
+    LoggedMeal pastMeal(String id, String name, DateTime at) => LoggedMeal(
+      id: id,
+      name: name,
+      category: 'Lunch',
+      timeLabel: 'Yesterday',
+      servingLabel: '1 bowl',
+      imageUrl: '',
+      nutrition: MealNutrition.fromTotals(
+        calories: 520,
+        proteinGrams: 40,
+        carbsGrams: 50,
+        fatGrams: 14,
+      ),
+      foods: const [MealFoodItem(name: 'Chicken', amount: '150')],
+      loggedAt: at,
+    );
+
+    test('logging again saves a copy at the new meal and time', () async {
+      final repository = _FlakyMealsRepository();
+      final bloc = MealsBloc(
+        getRecentMeals: GetRecentMeals(repository),
+        saveMeal: SaveMeal(repository),
+        deleteMeal: DeleteMeal(repository),
+        mealsRepository: repository,
+      );
+      addTearDown(bloc.close);
+      final original = pastMeal(
+        'old',
+        'Chicken bowl',
+        DateTime(2026, 12, 2, 13),
+      );
+      await repository.saveMeal(original);
+      final at = DateTime(2026, 12, 3, 20, 15);
+
+      bloc.add(
+        MealLogAgainRequested(original, category: 'Dinner', loggedAt: at),
+      );
+      final saved = await bloc.stream.firstWhere((s) => s.saveCounter == 1);
+
+      expect(saved.meals, hasLength(2));
+      final copy = saved.lastSavedMeal!;
+      expect(copy.id, isNot('old'));
+      expect(copy.name, 'Chicken bowl');
+      expect(copy.category, 'Dinner');
+      expect(copy.loggedAt, at);
+      expect(copy.nutrition.calories, 520);
+      expect(copy.foods.single.name, 'Chicken');
+      expect(saved.meals.any((m) => m.id == 'old'), isTrue);
+    });
+
+    testWidgets('lists each meal once, newest first, and logs it again', (
+      tester,
+    ) async {
+      final repository = _FlakyMealsRepository();
+      final now = DateTime.now();
+      await repository.saveMeal(
+        pastMeal('a', 'Chicken bowl', now.subtract(const Duration(days: 3))),
+      );
+      await repository.saveMeal(
+        pastMeal('b', 'Lentil soup', now.subtract(const Duration(days: 2))),
+      );
+      await repository.saveMeal(
+        pastMeal('c', 'Chicken bowl', now.subtract(const Duration(days: 1))),
+      );
+      final bloc = await _openFoodEntry(tester, repository, query: '');
+
+      await _tapVisible(tester, find.text('Eaten before'));
+      await _flushUi(tester);
+
+      expect(find.text('Chicken bowl'), findsOneWidget);
+      expect(find.text('Lentil soup'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Chicken bowl')).dy,
+        lessThan(tester.getTopLeft(find.text('Lentil soup')).dy),
+      );
+
+      await _tapVisible(tester, find.bySemanticsLabel('Log Lentil soup again'));
+      await _flushUi(tester);
+      await _settleRoute(tester);
+
+      expect(bloc.state.meals, hasLength(4));
+      expect(bloc.state.lastSavedMeal?.name, 'Lentil soup');
+      expect(bloc.state.lastSavedMeal?.category, 'Lunch');
+      expect(find.text('Meal saved to diary'), findsOneWidget);
+    });
+
+    testWidgets('without past meals it explains what will show', (
+      tester,
+    ) async {
+      await _openFoodEntry(tester, _FlakyMealsRepository(), query: '');
+
+      await _tapVisible(tester, find.text('Eaten before'));
+      await _flushUi(tester);
+
+      expect(
+        find.text('Meals you log show here, so you can log them again.'),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('Confirm', () {
     testWidgets('saves the selected food once and shows Meal saved', (
       tester,

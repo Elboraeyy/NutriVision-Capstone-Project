@@ -100,6 +100,19 @@ final class MealSaveRequested extends MealsEvent {
   final LoggedMeal meal;
 }
 
+/// Logs [meal] again as a new diary entry at [category] and [loggedAt]
+/// ("Eaten before" in Add food). The original entry is kept.
+final class MealLogAgainRequested extends MealsEvent {
+  const MealLogAgainRequested(
+    this.meal, {
+    required this.category,
+    required this.loggedAt,
+  });
+  final LoggedMeal meal;
+  final String category;
+  final DateTime loggedAt;
+}
+
 final class MealDeleteRequested extends MealsEvent {
   const MealDeleteRequested(this.id);
   final String id;
@@ -222,6 +235,7 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     on<MealDraftCleared>(_onDraftCleared);
     on<MealDraftConfirmed>(_onDraftConfirmed);
     on<MealSaveRequested>(_onSaveMeal);
+    on<MealLogAgainRequested>(_onLogAgain);
     on<MealDeleteRequested>(_onDeleteMeal);
     on<MealDeleteUndoRequested>(_onUndoDelete);
     on<_MealsExternalReloadRequested>(_onExternalReload);
@@ -604,6 +618,28 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
         ),
       );
     }
+  }
+
+  Future<void> _onLogAgain(
+    MealLogAgainRequested event,
+    Emitter<MealsState> emit,
+  ) {
+    final source = event.meal;
+    // A draft gives the new entry the usual time and serving labels.
+    final copy = MealDraft(
+      name: source.name,
+      category: event.category,
+      loggedAt: event.loggedAt,
+      imageUrl: source.imageUrl,
+      foods: source.foods,
+      recipeId: source.recipeId,
+    ).toLoggedMeal(id: 'meal-${DateTime.now().microsecondsSinceEpoch}');
+    // The stored totals stay: a scanned meal's totals may not come from its
+    // listed foods.
+    return _onSaveMeal(
+      MealSaveRequested(copy.copyWith(nutrition: source.nutrition)),
+      emit,
+    );
   }
 
   Future<void> _onSaveMeal(
