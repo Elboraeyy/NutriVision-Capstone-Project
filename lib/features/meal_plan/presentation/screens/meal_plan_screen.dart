@@ -324,7 +324,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                 if (i > 0) SizedBox(height: v(10)),
                 PlannedMealRow(
                   meal: plan.meals[i],
-                  color: plannedMealRowColors[i % plannedMealRowColors.length],
+                  color: plannedMealCardColor,
                   onTap: () => _openMealDetails(plan, plan.meals[i]),
                   onLogMeal: logging
                       ? null

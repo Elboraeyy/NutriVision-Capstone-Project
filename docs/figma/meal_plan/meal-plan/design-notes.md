@@ -79,8 +79,9 @@ from the "Weekly Meal Plan" link.)
   calories 36 ExtraBold with "kcal / target" on the right, macro tiles
   `softGreen` / `yellow` / `peach` with `darkGreen` bars, note at the bottom.
   "Daily estimate" chip and five hard-coded colours removed.
-- `PlannedMealRow`: radius 28, colours in Figma order (peach, yellow,
-  surfaceGreen, softGreen), 68 photo (radius 20, icon fallback), slot · time
+- `PlannedMealRow`: radius 28, one colour for every row
+  (`plannedMealCardColor`, `surfaceGreen`; owner request 2026-12-03); an
+  eaten meal turns `green` with cream text, like a chosen goal; 68 photo (radius 20, icon fallback), slot · time
   13, name 16 ExtraBold, "Est. N kcal" 14 SemiBold, "Log meal" pill or
   "Logged" chip.
 - Empty day state; spinner while loading.

@@ -337,7 +337,7 @@ class _AiPlanGenerateScreenState extends State<AiPlanGenerateScreen> {
               if (i > 0) SizedBox(height: v(20)),
               PlannedMealCard(
                 meal: draft.meals[i],
-                color: plannedMealRowColors[i % plannedMealRowColors.length],
+                color: plannedMealCardColor,
                 showActions: true,
                 tapLabel: 'Open meal details',
                 onTap: cycling || _approving

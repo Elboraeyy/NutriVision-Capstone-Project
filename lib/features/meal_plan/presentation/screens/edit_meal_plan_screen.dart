@@ -131,7 +131,7 @@ class _EditMealPlanBody extends StatelessWidget {
               if (i > 0) SizedBox(height: v(20)),
               PlannedMealCard(
                 meal: plan.meals[i],
-                color: plannedMealRowColors[i % plannedMealRowColors.length],
+                color: plannedMealCardColor,
                 showActions: true,
                 tapLabel: 'Open recipe details',
                 onTap: _recipeTap(context, plan.meals[i].recipeId),

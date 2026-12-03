@@ -61,8 +61,10 @@ banner, macro line and allergen badge from these rows.
 
 Supersedes the "Log meal", meal-row and weekly-link items above.
 
-- The "Log meal" pill is replaced by a one-way check action (outlined
-  circle → filled green check once logged; 48 px target; "Mark X as eaten" /
+- The "Log meal" pill is replaced by a check action (since 2026-12-03 it
+  is drawn like the chosen goal: an empty circle, then a lime ring and
+  check on the row, which turns dark green; every row shares one colour;
+  `test/features/meal_plan_row_style_test.dart`; 48 px target; "Mark X as eaten" /
   "X logged as eaten"; tap action exposed to screen readers; no undo).
 - Tapping the date in the switcher opens a calendar (`showMealPlanDatePicker`,
   ±1 year) and dispatches `MealPlanDateChanged`; Cancel keeps the day.
