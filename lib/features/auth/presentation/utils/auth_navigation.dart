@@ -25,7 +25,9 @@ abstract final class AuthNavigation {
         type: AppToastType.success,
       );
       context.read<OnboardingBloc>().add(const OnboardingReset());
-      context.pushNamed('onboarding-goal');
+      // Replaces the auth screens: the account exists now, so going back
+      // must not reopen the filled Sign Up form (owner report, 2026-12-03).
+      context.goNamed('onboarding-goal');
       return;
     }
     final name = state.user?.name;

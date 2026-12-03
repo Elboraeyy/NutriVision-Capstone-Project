@@ -61,3 +61,21 @@ Executable proof:
   covers case 3.
 - Visual comparison: `build/visual_review/auth/sign-in/after/` and
   `build/visual_review/auth/sign-up/after/` (before: `…/before/`).
+
+## Back after sign-up (owner report, 2026-12-03)
+
+Going back from onboarding reopened the filled Sign Up form, and Create
+account then failed with "An account already exists for this email", because
+onboarding was pushed over Sign Up while the account already existed.
+
+- A new account (email or Google) now replaces the auth screens with the
+  first onboarding step (`AuthNavigation.afterSignIn` uses `goNamed`).
+- On the first step of a signed-in setup, Back (header or system gesture)
+  asks with the shared sign-out confirmation: Cancel stays; Sign out ends the
+  session and opens Welcome. Later steps still go back one step.
+
+Executable tests (`test/features/firebase_auth_test.dart`, Auth screens and
+routing): back never reopens Sign Up (failed first: Sign Up was found),
+cancelling keeps the user signed in on Goal, confirming signs out to Welcome,
+and a returning user resuming onboarding is asked too (failed first: no
+dialog).
