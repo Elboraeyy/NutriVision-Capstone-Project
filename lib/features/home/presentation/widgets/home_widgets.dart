@@ -917,7 +917,9 @@ class _MacroTile extends StatelessWidget {
     );
 
     return Semantics(
-      label: '${macro.label} ${macro.consumed} of ${macro.goal} grams',
+      label:
+          '${macro.label} ${macro.consumed} of ${macro.goal} grams, '
+          '${amountLeftLabel(macro.consumed, macro.goal)}',
       excludeSemantics: true,
       child: Container(
         padding: EdgeInsets.all(AppResponsive.value(context, 8)),
@@ -952,6 +954,19 @@ class _MacroTile extends StatelessWidget {
                 minHeight: 3,
                 backgroundColor: AppColors.green.withValues(alpha: .13),
                 color: AppProgressColors.of(macro.consumed, macro.goal),
+              ),
+            ),
+            SizedBox(height: AppResponsive.value(context, 4)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                amountLeftLabel(macro.consumed, macro.goal),
+                maxLines: 1,
+                style: textStyle.copyWith(
+                  color: AppColors.mutedGreen,
+                  fontSize: AppResponsive.font(context, 10.5),
+                ),
               ),
             ),
           ],

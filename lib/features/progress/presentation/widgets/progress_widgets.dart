@@ -380,7 +380,11 @@ class _TodayNutrientRow extends StatelessWidget {
     final unit = comparison.unit;
     final logged = '${_formatNumber(comparison.consumed)} $unit $valueSuffix';
     final target = 'Target ${_formatNumber(comparison.target)} $unit';
-    final caption = showRemaining
+    // Over the target it says how far over (owner request, 2026-12-03).
+    final over = comparison.consumed - comparison.target;
+    final caption = over > 0 && comparison.target > 0
+        ? '${_formatNumber(over)} $unit over'
+        : showRemaining
         ? '${_formatNumber(comparison.remaining)} $unit remaining'
         : '0 $unit';
     final rangeStyle = TextStyle(

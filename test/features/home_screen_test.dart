@@ -59,6 +59,12 @@ void main() {
     }
   });
 
+  testWidgets('each macro says how much is left', (tester) async {
+    await _launchHome(tester);
+
+    expect(find.textContaining(RegExp(r'^[\d,]+ g left$')), findsNWidgets(3));
+  });
+
   testWidgets('formats calories with thousands separators', (tester) async {
     await _launchHome(tester);
 

@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/amount_left.dart';
 import '../../../../core/theme/app_progress_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_food_image.dart';
@@ -297,7 +298,8 @@ class _DiaryMacroTile extends StatelessWidget {
       fontSize: AppResponsive.font(context, 12),
     );
     return Semantics(
-      label: '$label $consumed of $goal grams',
+      label:
+          '$label $consumed of $goal grams, ${amountLeftLabel(consumed, goal)}',
       excludeSemantics: true,
       child: Container(
         padding: EdgeInsets.all(AppResponsive.value(context, 8)),
@@ -332,6 +334,19 @@ class _DiaryMacroTile extends StatelessWidget {
                 minHeight: 3,
                 backgroundColor: AppColors.green.withValues(alpha: .13),
                 color: AppProgressColors.of(consumed, goal),
+              ),
+            ),
+            SizedBox(height: AppResponsive.value(context, 4)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                amountLeftLabel(consumed, goal),
+                maxLines: 1,
+                style: textStyle.copyWith(
+                  color: AppColors.mutedGreen,
+                  fontSize: AppResponsive.font(context, 10.5),
+                ),
               ),
             ),
           ],
