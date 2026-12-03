@@ -74,45 +74,29 @@ class HomeScreen extends StatelessWidget {
           maxScaleFactor: 1.3,
           child: AnnotatedRegion<SystemUiOverlayStyle>(
             value: AppSystemUi.greenHeader,
-            child: AppOverlayScaffold(
-              // The header has a fixed height behind the floating card, so
-              // its text scales less than the scrollable content.
-              header: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.15,
-                child: _HomeHeader(dashboard: dashboard, userName: userName),
-              ),
-              body: _HomeBody(
-                dashboard: dashboard,
-                onScanMeal: () => context.pushNamed('meal-scan'),
-                selectedTab: state.selectedTab,
-                onTabSelected: (index) {
-                  switch (index) {
-                    case 0:
-                      break;
-                    case 1:
-                      context.go('/meal-plan');
-                      break;
-                    case 2:
-                      context.go('/discover');
-                      break;
-                    case 3:
-                      context.go('/progress');
-                      break;
-                    case 4:
-                      context.go('/profile');
-                      break;
-                  }
-                },
-              ),
-              foreground: Positioned(
-                top: AppOverlayScaffold.contentTop(context, _kNutritionCardTop),
-                left: AppResponsive.value(context, _kHomeSidePadding),
-                right: AppResponsive.value(context, _kHomeSidePadding),
-                child: SizedBox(
-                  height: AppResponsive.value(context, _kNutritionCardHeight),
-                  child: _NutritionCard(summary: dashboard.nutrition),
-                ),
-              ),
+            child: _HomeLayout(
+              dashboard: dashboard,
+              userName: userName,
+              selectedTab: state.selectedTab,
+              onScanMeal: () => context.pushNamed('meal-scan'),
+              onTabSelected: (index) {
+                switch (index) {
+                  case 0:
+                    break;
+                  case 1:
+                    context.go('/meal-plan');
+                    break;
+                  case 2:
+                    context.go('/discover');
+                    break;
+                  case 3:
+                    context.go('/progress');
+                    break;
+                  case 4:
+                    context.go('/profile');
+                    break;
+                }
+              },
             ),
           ),
         );

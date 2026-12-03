@@ -5,6 +5,14 @@ part of '../screens/home_screen.dart';
 const double _kHomeHeaderHeight = 178;
 const double _kNutritionCardTop = 106;
 const double _kNutritionCardHeight = 244;
+
+/// Height of the compact nutrition card shown after scrolling down.
+const double _kCompactNutritionCardHeight = 76;
+
+/// Scroll offsets that collapse and expand the nutrition card; the gap
+/// keeps it from flickering near the threshold.
+const double _kCollapseAfter = 48;
+const double _kExpandBefore = 16;
 const double _kHomeSidePadding = 20;
 const double _kHomeCardRadius = 30;
 
@@ -12,14 +20,111 @@ final NumberFormat _homeNumberFormat = NumberFormat.decimalPattern();
 
 String _formatNumber(int value) => _homeNumberFormat.format(value);
 
+/// The Home dashboard: green header, the scrollable content, the floating
+/// navigation, and the nutrition card overlaid on top. Scrolling down shrinks
+/// the card to a compact bar that stays in place; back at the top it is full
+/// again (owner request, 2026-12-03).
+class _HomeLayout extends StatefulWidget {
+  const _HomeLayout({
+    required this.dashboard,
+    required this.userName,
+    required this.selectedTab,
+    required this.onScanMeal,
+    required this.onTabSelected,
+  });
+
+  final HomeDashboard dashboard;
+  final String? userName;
+  final int selectedTab;
+  final VoidCallback onScanMeal;
+  final ValueChanged<int> onTabSelected;
+
+  @override
+  State<_HomeLayout> createState() => _HomeLayoutState();
+}
+
+class _HomeLayoutState extends State<_HomeLayout> {
+  final _scroll = ScrollController();
+  bool _collapsed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scroll
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final offset = _scroll.offset;
+    final collapsed = _collapsed
+        ? offset > _kExpandBefore
+        : offset > _kCollapseAfter;
+    if (collapsed != _collapsed) setState(() => _collapsed = collapsed);
+  }
+
+  void _scrollToTop() {
+    if (!_scroll.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(0);
+    } else {
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppOverlayScaffold(
+      // The header has a fixed height behind the floating card, so its text
+      // scales less than the scrollable content.
+      header: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.15,
+        child: _HomeHeader(
+          dashboard: widget.dashboard,
+          userName: widget.userName,
+        ),
+      ),
+      body: _HomeBody(
+        dashboard: widget.dashboard,
+        scrollController: _scroll,
+        onScanMeal: widget.onScanMeal,
+        selectedTab: widget.selectedTab,
+        onTabSelected: widget.onTabSelected,
+      ),
+      foreground: Positioned(
+        top: AppOverlayScaffold.contentTop(context, _kNutritionCardTop),
+        left: AppResponsive.value(context, _kHomeSidePadding),
+        right: AppResponsive.value(context, _kHomeSidePadding),
+        child: _CollapsingNutritionCard(
+          summary: widget.dashboard.nutrition,
+          collapsed: _collapsed,
+          onExpand: _scrollToTop,
+        ),
+      ),
+    );
+  }
+}
+
 class _HomeBody extends StatelessWidget {
   const _HomeBody({
     required this.dashboard,
+    required this.scrollController,
     required this.onScanMeal,
     required this.selectedTab,
     required this.onTabSelected,
   });
 
+  final ScrollController scrollController;
   final VoidCallback onScanMeal;
   final HomeDashboard dashboard;
   final int selectedTab;
@@ -40,6 +145,7 @@ class _HomeBody extends StatelessWidget {
         Positioned.fill(
           child: _HomeContent(
             dashboard: dashboard,
+            scrollController: scrollController,
             onScanMeal: onScanMeal,
             topPadding: contentTop,
             bottomPadding:
@@ -188,12 +294,14 @@ class _ProfileAvatarButton extends StatelessWidget {
 class _HomeContent extends StatelessWidget {
   const _HomeContent({
     required this.dashboard,
+    required this.scrollController,
     required this.onScanMeal,
     required this.topPadding,
     required this.bottomPadding,
   });
 
   final HomeDashboard dashboard;
+  final ScrollController scrollController;
   final VoidCallback onScanMeal;
   final double topPadding;
   final double bottomPadding;
@@ -206,6 +314,7 @@ class _HomeContent extends StatelessWidget {
     final sectionGap = SizedBox(height: AppResponsive.value(context, 12));
 
     return CustomScrollView(
+      controller: scrollController,
       physics: const BouncingScrollPhysics(),
       slivers: [
         SliverPadding(
@@ -316,6 +425,216 @@ class _HomeContent extends StatelessWidget {
     );
     context.read<MealsBloc>().add(MealSaveRequested(meal));
     showMealSavedConfirmation(context, savedMeal: meal);
+  }
+}
+
+/// The nutrition card that animates between its full layout and the compact
+/// bar. Each layout is drawn at its own height and clipped, so neither
+/// overflows while the height changes.
+class _CollapsingNutritionCard extends StatelessWidget {
+  const _CollapsingNutritionCard({
+    required this.summary,
+    required this.collapsed,
+    required this.onExpand,
+  });
+
+  final NutritionSummary summary;
+  final bool collapsed;
+  final VoidCallback onExpand;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 260);
+    final fullHeight = AppResponsive.value(context, _kNutritionCardHeight);
+    final compactHeight = AppResponsive.value(
+      context,
+      _kCompactNutritionCardHeight,
+    );
+    final radius = BorderRadius.circular(
+      AppResponsive.value(context, _kHomeCardRadius),
+    );
+    return AnimatedContainer(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      height: collapsed ? compactHeight : fullHeight,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surfaceGreen,
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.darkGreen.withValues(alpha: collapsed ? .12 : .06),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: AnimatedSwitcher(
+        duration: duration,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
+        ),
+        child: collapsed
+            ? OverflowBox(
+                key: const ValueKey('compact'),
+                alignment: Alignment.topCenter,
+                minHeight: compactHeight,
+                maxHeight: compactHeight,
+                child: _CompactNutritionCard(summary: summary, onTap: onExpand),
+              )
+            : OverflowBox(
+                key: const ValueKey('full'),
+                alignment: Alignment.topCenter,
+                minHeight: fullHeight,
+                maxHeight: fullHeight,
+                child: _NutritionCard(summary: summary),
+              ),
+      ),
+    );
+  }
+}
+
+/// One-line nutrition summary shown after scrolling down: a small calorie
+/// ring, consumed and remaining calories, and the three macros. Tapping it
+/// returns to the top, where the full card shows again.
+class _CompactNutritionCard extends StatelessWidget {
+  const _CompactNutritionCard({required this.summary, required this.onTap});
+
+  final NutritionSummary summary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    final over = summary.consumedCalories - summary.goalCalories;
+    final balance = over > 0
+        ? '${_formatNumber(over)} over goal'
+        : '${_formatNumber(summary.remainingCalories)} remaining';
+    final macros = [summary.protein, summary.carbs, summary.fat];
+    final label =
+        'Today’s nutrition: ${_formatNumber(summary.consumedCalories)} '
+        'kilocalories consumed, $balance, goal '
+        '${_formatNumber(summary.goalCalories)}. '
+        '${macros.map((m) => '${m.label} ${m.consumed} of ${m.goal} grams').join(', ')}. '
+        'Double tap to show the full card.';
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: v(14), vertical: v(10)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: MediaQuery.sizeOf(context).width - v(2 * (20 + 14)),
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: v(40),
+                      child: CircularProgressIndicator(
+                        value: summary.caloriesProgress,
+                        strokeWidth: v(5),
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: AppColors.trackGreen,
+                        color: AppProgressColors.of(
+                          summary.consumedCalories,
+                          summary.goalCalories,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: v(10)),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${_formatNumber(summary.consumedCalories)} kcal',
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: AppProgressColors.textOf(
+                                summary.consumedCalories,
+                                summary.goalCalories,
+                              ),
+                              fontSize: AppResponsive.font(context, 17),
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            balance,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: AppColors.mutedGreen,
+                              fontSize: AppResponsive.font(context, 11),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (final macro in macros) ...[
+                      SizedBox(width: v(8)),
+                      _CompactMacro(macro: macro),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A macro in the compact card: initial, grams eaten, and a small bar
+/// coloured by how close it is to the goal.
+class _CompactMacro extends StatelessWidget {
+  const _CompactMacro({required this.macro});
+
+  final MacroSummary macro;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    final progress = macro.goal > 0
+        ? (macro.consumed / macro.goal).clamp(0.0, 1.0)
+        : 0.0;
+    return SizedBox(
+      width: v(46),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${macro.label[0]} ${macro.consumed}g',
+            maxLines: 1,
+            style: TextStyle(
+              color: AppColors.darkGreen,
+              fontSize: AppResponsive.font(context, 11),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          SizedBox(height: v(4)),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(v(4)),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 3,
+              backgroundColor: AppColors.green.withValues(alpha: .13),
+              color: AppProgressColors.of(macro.consumed, macro.goal),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

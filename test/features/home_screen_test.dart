@@ -25,9 +25,10 @@ Future<void> _launchHome(
   WidgetTester tester, {
   double textScale = 1,
   double height = 844,
+  double width = 390,
 }) async {
   SharedPreferences.setMockInitialValues({});
-  tester.view.physicalSize = Size(390, height);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1.0;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
@@ -222,5 +223,82 @@ void main() {
 
       expect(find.byType(AiConversationScreen), findsOneWidget);
     });
+  });
+
+  // Owner request, 2026-12-03: scrolling down shrinks the nutrition card to
+  // a compact bar that stays at the top; back at the top it is full again.
+  group('collapsing nutrition card', () {
+    final fullCard = find.text('From logged food');
+    Finder compactCard() =>
+        find.bySemanticsLabel(RegExp(r'^Today’s nutrition: '));
+
+    // Drags the content below the floating card, as a finger would.
+    Future<void> scrollBy(WidgetTester tester, double dy) async {
+      final view = tester.view.physicalSize;
+      await tester.dragFrom(
+        Offset(view.width / 2, view.height * .72),
+        Offset(0, dy),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+    }
+
+    double offset(WidgetTester tester) => tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+
+    testWidgets('scrolling down shrinks the card, up restores it', (
+      tester,
+    ) async {
+      await _launchHome(tester);
+      expect(fullCard, findsOneWidget);
+      expect(compactCard(), findsNothing);
+
+      await scrollBy(tester, -300);
+      expect(fullCard, findsNothing);
+      expect(compactCard(), findsOneWidget);
+      expect(find.text('0 kcal'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^[\d,]+ remaining$')), findsOne);
+
+      await scrollBy(tester, 600);
+      expect(offset(tester), closeTo(0, .5));
+      expect(fullCard, findsOneWidget);
+      expect(compactCard(), findsNothing);
+    });
+
+    testWidgets('tapping the compact card goes back to the top', (
+      tester,
+    ) async {
+      await _launchHome(tester);
+      await scrollBy(tester, -300);
+
+      await tester.tap(compactCard());
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(offset(tester), closeTo(0, .5));
+      expect(fullCard, findsOneWidget);
+    });
+
+    for (final size in const [Size(320, 568), Size(390, 844), Size(430, 932)]) {
+      for (final scale in const [1.0, 1.3]) {
+        testWidgets('compact card has no overflow at '
+            '${size.width.toInt()}×${size.height.toInt()} @ $scale', (
+          tester,
+        ) async {
+          await _launchHome(
+            tester,
+            textScale: scale,
+            width: size.width,
+            height: size.height,
+          );
+          await scrollBy(tester, -300);
+
+          expect(compactCard(), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
   });
 }

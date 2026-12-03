@@ -48,3 +48,24 @@ meals (Meal Plan tab), ask the AI assistant (opens the chat). It disappears by
 itself after the first logged meal; nothing is stored. `HomeDashboard.hasLoggedMeals`
 (true by default) carries the state. Tests: `test/features/home_screen_test.dart`
 ("Get started card").
+
+## Collapsing nutrition card (owner request, 2026-12-03)
+
+The floating "Today’s nutrition" card shrinks when the user scrolls down and
+stays at the top as a compact bar (76 high at the 390 reference): a small
+calorie ring, consumed calories in the progress text colour, remaining or
+over goal, and P/C/F grams with small bars coloured by progress. It collapses
+past 48 px of scroll and expands again under 16 px (no flicker at the edge),
+with a 260 ms height and cross-fade animation (instant when the system turns
+animations off). Tapping the compact bar scrolls back to the top, where the
+full card returns. Each layout is drawn at its own height and clipped, so
+neither overflows during the animation. Screen readers hear one label with
+every value and "Double tap to show the full card".
+
+State: the collapsed flag is local presentation state in `_HomeLayout`
+(scroll controller listener), not a Bloc.
+
+Executable tests: `test/features/home_screen_test.dart`, group collapsing
+nutrition card (collapse and restore, tap to top, no overflow at 320/390/430
+and text scale 1.0/1.3; all failed first: there was no compact card).
+Local renders: `build/visual_review/home/full.png` and `compact.png`.
