@@ -25,4 +25,9 @@ abstract class MealPlanRepository {
 
   /// Saves every day of an approved draft into the active schedule.
   Future<void> approvePlan(List<DailyMealPlan> days);
+
+  /// Plans the meals of [from] on every day of [to], replacing what was
+  /// planned there. Eaten checks are not copied. Throws a [StateError] when
+  /// nothing is planned on [from].
+  Future<void> copyDay(DateTime from, List<DateTime> to);
 }

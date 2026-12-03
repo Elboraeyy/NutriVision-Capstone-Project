@@ -320,18 +320,23 @@ class _MacroProgressTile extends StatelessWidget {
   }
 }
 
-/// Selected day title with "Edit plan", plus the planned/logged summary.
+/// Selected day title with "Copy this day" and "Edit plan", plus the
+/// planned/logged summary.
 class MealPlanDayHeader extends StatelessWidget {
   const MealPlanDayHeader({
     super.key,
     required this.title,
     required this.summary,
     required this.onEditPlan,
+    this.onCopyDay,
   });
 
   final String title;
   final String summary;
   final VoidCallback onEditPlan;
+
+  /// Hidden when null (a day with nothing planned).
+  final VoidCallback? onCopyDay;
 
   @override
   Widget build(BuildContext context) {
@@ -353,6 +358,19 @@ class MealPlanDayHeader extends StatelessWidget {
                 ),
               ),
             ),
+            if (onCopyDay != null)
+              IconButton(
+                onPressed: onCopyDay,
+                tooltip: 'Copy this day',
+                color: AppColors.darkGreen,
+                constraints: BoxConstraints.tight(
+                  Size.square(AppResponsive.value(context, 44)),
+                ),
+                icon: Icon(
+                  Icons.content_copy_rounded,
+                  size: AppResponsive.value(context, 20),
+                ),
+              ),
             TextButton(
               onPressed: onEditPlan,
               style: TextButton.styleFrom(
@@ -966,4 +984,81 @@ Future<DateTime?> showMealPlanDatePicker(
     },
   );
   return picked == null ? null : DateUtils.dateOnly(picked);
+}
+
+/// Asks where to copy a planned day: tomorrow, the next 3 days, or the next
+/// 7 days. Resolves to the number of days, or null when dismissed.
+Future<int?> showCopyPlanDaySheet(BuildContext context) {
+  return showModalBottomSheet<int>(
+    context: context,
+    backgroundColor: AppColors.cream,
+    showDragHandle: true,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(AppResponsive.value(context, 28)),
+      ),
+    ),
+    builder: (sheetContext) {
+      double v(double base) => AppResponsive.value(sheetContext, base);
+      Widget option(String label, int days) => ListTile(
+        title: Text(
+          label,
+          style: TextStyle(
+            color: AppColors.darkGreen,
+            fontSize: AppResponsive.font(sheetContext, 16),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        trailing: const Icon(
+          Icons.arrow_forward_rounded,
+          color: AppColors.darkGreen,
+        ),
+        minTileHeight: v(52),
+        onTap: () => Navigator.of(sheetContext).pop(days),
+      );
+      return SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(v(8), 0, v(8), v(12)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: v(16)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Copy this day',
+                        style: TextStyle(
+                          color: AppColors.darkGreen,
+                          fontSize: AppResponsive.font(sheetContext, 20),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: v(4)),
+                    Text(
+                      'Replaces what’s planned on those days. Eaten checks '
+                      'are not copied.',
+                      style: TextStyle(
+                        color: AppColors.mutedGreen,
+                        fontSize: AppResponsive.font(sheetContext, 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: v(8)),
+              option('Tomorrow', 1),
+              option('Next 3 days', 3),
+              option('Next 7 days', 7),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

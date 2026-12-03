@@ -110,3 +110,19 @@ multi-day generation and approval, draft day selection).
 Under "Generate plan" one line explains that the plan is what the user intends
 to eat and that ticking a meal adds it to the Food Diary. Test:
 `meal_plan_screen_test.dart` ("shows the Figma sections for today's plan").
+
+## Copy this day (audit improvement, 2026-12-03)
+
+A planned day has a "Copy this day" icon beside "Edit plan" (hidden when the
+day is empty). It opens a sheet: Tomorrow, Next 3 days, Next 7 days. The
+meals are planned on each target day, replacing what was there
+(`CopyMealPlanDay` → `MealPlanRepository.copyDay`): ids are scoped to the new
+day so logging one day never ticks another, and eaten checks are not copied.
+Days are stepped by calendar day. A success toast says "Copied to tomorrow."
+or "Copied to the next N days."; a failure says "Couldn’t copy this day. Try
+again."
+
+Executable tests: `test/features/copy_plan_day_test.dart` (copies keep the
+meals with new unique ids and no checks; an empty day cannot be copied; the
+bloc copies N days and confirms; the sheet copies to tomorrow; no icon on an
+empty day; all failed first: no use case or button).

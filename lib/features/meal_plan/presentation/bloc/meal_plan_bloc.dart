@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/utils/calendar_days.dart';
+
 import '../../domain/entities/daily_meal_plan.dart';
 import '../../domain/entities/plan_nutrition.dart';
 import '../../domain/entities/planned_meal.dart';
 import '../../domain/repositories/meal_plan_repository.dart';
 import '../../domain/usecases/add_meal_to_plan.dart';
 import '../../domain/usecases/approve_meal_plan.dart';
+import '../../domain/usecases/copy_meal_plan_day.dart';
 import '../../domain/usecases/cycle_alternative_meal.dart';
 import '../../domain/usecases/generate_ai_meal_plan.dart';
 import '../../domain/usecases/get_meal_plan.dart';
@@ -30,6 +33,7 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
     required this.cycleAlternativeMeal,
     required this.approveMealPlan,
     this.addMealToPlan,
+    this.copyMealPlanDay,
     MealPlanRepository? repository,
   }) : _repository = repository,
        super(MealPlanState(selectedDate: DateTime.now())) {
@@ -41,6 +45,7 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
     on<MealPlanMealReplaced>(_onMealReplaced);
     on<MealPlanMealAdded>(_onMealAdded);
     on<MealPlanApproved>(_onApproved);
+    on<MealPlanDayCopied>(_onDayCopied);
     on<_MealPlanExternalReloadRequested>(_onExternalReload);
 
     _changesSub = _repository?.changes.listen((_) {
@@ -55,6 +60,7 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
   final CycleAlternativeMeal cycleAlternativeMeal;
   final ApproveMealPlan approveMealPlan;
   final AddMealToPlan? addMealToPlan;
+  final CopyMealPlanDay? copyMealPlanDay;
   final MealPlanRepository? _repository;
   StreamSubscription<void>? _changesSub;
 
@@ -269,6 +275,41 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
         state.copyWith(
           status: MealPlanStatus.failure,
           errorMessage: 'Couldn’t add the recipe to your plan. Try again.',
+        ),
+      );
+    }
+  }
+
+  Future<void> _onDayCopied(
+    MealPlanDayCopied event,
+    Emitter<MealPlanState> emit,
+  ) async {
+    final targets = [
+      for (var i = 1; i <= event.days; i++) CalendarDays.add(event.from, i),
+    ];
+    try {
+      if (copyMealPlanDay != null) {
+        await copyMealPlanDay!(event.from, targets);
+      } else if (_repository != null) {
+        await _repository.copyDay(event.from, targets);
+      } else {
+        throw StateError('No meal plan repository.');
+      }
+      final updated = await getMealPlan(state.selectedDate);
+      emit(
+        state.copyWith(
+          status: MealPlanStatus.success,
+          activePlan: updated,
+          feedbackMessage: event.days == 1
+              ? 'Copied to tomorrow.'
+              : 'Copied to the next ${event.days} days.',
+        ),
+      );
+    } catch (_) {
+      emit(
+        state.copyWith(
+          status: MealPlanStatus.failure,
+          errorMessage: 'Couldn’t copy this day. Try again.',
         ),
       );
     }
