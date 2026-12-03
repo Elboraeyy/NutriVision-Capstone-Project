@@ -19,8 +19,13 @@ import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/
 import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/search_foods.dart';
 import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/toggle_favorite_food.dart';
 import 'package:nutrivision_capstone_project/features/nutrition/presentation/bloc/food_catalog_bloc.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/data/repositories/ai_food_estimate_repository.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/domain/entities/food_estimate_exception.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/estimate_food_nutrition.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/presentation/cubit/food_check_cubit.dart';
 
 import 'fakes/favorite_foods_remote_fake.dart';
+import 'fakes/food_estimate_fakes.dart';
 
 // Add Manually ("Your food entry", route `food-entry`). Plan:
 // agents/tests/features/add_food_entry.md.
@@ -89,6 +94,7 @@ Future<MealsBloc> _openFoodEntry(
   _FlakyMealsRepository repository, {
   String query = 'Grilled',
   NutritionRepository? nutrition,
+  FakeFoodEstimateRemote? foodRemote,
 }) async {
   _setPhoneViewport(tester);
   final nutritionRepository = nutrition ?? InMemoryNutritionRepository();
@@ -150,6 +156,14 @@ Future<MealsBloc> _openFoodEntry(
       providers: [
         BlocProvider.value(value: bloc),
         BlocProvider.value(value: catalog),
+        if (foodRemote != null)
+          BlocProvider(
+            create: (_) => FoodCheckCubit(
+              estimateFoodNutrition: EstimateFoodNutrition(
+                AiFoodEstimateRepository(remote: foodRemote),
+              ),
+            ),
+          ),
       ],
       child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
     ),
@@ -480,5 +494,99 @@ void main() {
       find.byTooltip('Remove Grilled chicken from favorites'),
       findsOneWidget,
     );
+  });
+
+  group('Create custom food with AI', () {
+    Future<void> openDialog(
+      WidgetTester tester,
+      FakeFoodEstimateRemote remote,
+    ) async {
+      await _openFoodEntry(
+        tester,
+        _FlakyMealsRepository(),
+        query: '',
+        foodRemote: remote,
+      );
+      await _tapVisible(tester, find.text('Create custom food'));
+      await tester.pumpAndSettle();
+    }
+
+    String fieldText(WidgetTester tester, String label) => tester
+        .widget<TextField>(find.widgetWithText(TextField, label))
+        .controller!
+        .text;
+
+    testWidgets('Fill in with AI corrects the name and fills the values', (
+      tester,
+    ) async {
+      final remote = FakeFoodEstimateRemote({'koshary': koshariJson});
+      await openDialog(tester, remote);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Food name'),
+        'koshary',
+      );
+      await tester.tap(find.text('Fill in with AI'));
+      await _flushUi(tester);
+
+      expect(remote.asked, ['koshary']);
+      expect(fieldText(tester, 'Food name'), 'Koshari');
+      expect(fieldText(tester, 'kcal'), '160');
+      expect(fieldText(tester, 'Protein g'), '5.5');
+      expect(fieldText(tester, 'Carbs g'), '29');
+      expect(fieldText(tester, 'Fat g'), '2.8');
+
+      await tester.tap(find.text('Use food'));
+      await tester.pumpAndSettle();
+      expect(find.text('Portion for Koshari'), findsOneWidget);
+    });
+
+    testWidgets('a name that is not a food is flagged on the name field', (
+      tester,
+    ) async {
+      await openDialog(tester, FakeFoodEstimateRemote({'my table': null}));
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Food name'),
+        'my table',
+      );
+      await tester.tap(find.text('Fill in with AI'));
+      await _flushUi(tester);
+
+      expect(find.textContaining('doesn’t look like a food'), findsOneWidget);
+      expect(fieldText(tester, 'Food name'), 'my table');
+    });
+
+    testWidgets('without the AI the values stay for the user to enter', (
+      tester,
+    ) async {
+      await openDialog(
+        tester,
+        FakeFoodEstimateRemote(
+          const {},
+          failure: FoodEstimateFailure.unavailable,
+        ),
+      );
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Food name'),
+        'koshary',
+      );
+      await tester.tap(find.text('Fill in with AI'));
+      await _flushUi(tester);
+
+      expect(find.textContaining('Enter the values yourself'), findsOneWidget);
+      expect(fieldText(tester, 'kcal'), '180');
+    });
+
+    testWidgets('the AI button is hidden without the AI service', (
+      tester,
+    ) async {
+      await _openFoodEntry(tester, _FlakyMealsRepository(), query: '');
+      await _tapVisible(tester, find.text('Create custom food'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Fill in with AI'), findsNothing);
+    });
   });
 }

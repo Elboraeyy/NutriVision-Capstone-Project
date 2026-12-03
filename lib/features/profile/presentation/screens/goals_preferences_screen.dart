@@ -14,6 +14,7 @@ import '../../../../core/widgets/app_flow_header.dart';
 import '../../../onboarding/domain/entities/nutrition_targets.dart';
 import '../../../onboarding/domain/entities/onboarding_profile.dart';
 import '../../../onboarding/domain/services/nutrition_target_calculator.dart';
+import '../../../nutrition/presentation/cubit/food_check_cubit.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../widgets/goals_preferences_widgets.dart';
 import '../widgets/profile_widgets.dart';
@@ -386,6 +387,8 @@ class _GoalsPreferencesScreenState extends State<GoalsPreferencesScreen> {
       initialSelected: _draft.favoriteFoods.toList(),
       customHint: 'Add a food you like',
       blockedItems: _draft.activeAllergies.toList(),
+      // Only liked foods are checked with the AI (the name only).
+      checkFood: FoodCheckCubit.maybeOf(context)?.check,
     );
     if (updated == null || !mounted) return;
     setState(() {

@@ -158,6 +158,13 @@ typed name → exact catalog name? → use the catalog
   not asked again. While waiting, the add button reads "Checking food…".
   A non-food is not added; an unavailable service or spent quota adds the
   food as a rough estimate with a warning toast.
+- Phase 2: custom favorite foods (onboarding "Add custom food" and profile
+  "Foods you like") are saved with the corrected name; a non-food is refused
+  in the dialog; when the AI cannot answer the typed name is kept with a
+  warning toast. "Create custom food" has a "Fill in with AI" button that
+  corrects the name and fills the values per 100 g, which the user can
+  still change. Custom allergies and excluded ingredients are never sent.
+  The screens use `FoodCheckCubit` (nutrition feature).
 
 ## 3. Checks on the answer
 
