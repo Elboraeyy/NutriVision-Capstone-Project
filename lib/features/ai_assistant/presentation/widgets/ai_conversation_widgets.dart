@@ -60,10 +60,18 @@ TextDirection? aiTextDirectionOf(String text) {
 /// the light formatting AI replies use: `**bold**`, `*`/`-` bullet lines, and
 /// `#` headings shown as plain bold lines (the raw marks are not shown).
 class AiMessageText extends StatelessWidget {
-  const AiMessageText(this.text, {super.key, this.formatted = false});
+  const AiMessageText(
+    this.text, {
+    super.key,
+    this.formatted = false,
+    this.color,
+  });
 
   final String text;
   final bool formatted;
+
+  /// Text colour; dark green by default, cream in the user's green bubble.
+  final Color? color;
 
   static final _bold = RegExp(r'\*\*(.+?)\*\*');
   static final _bullet = RegExp(r'^\s*(?:[*\-•])\s+(.*)$');
@@ -90,7 +98,8 @@ class AiMessageText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = _bubbleTextStyle(context);
+    final base = _bubbleTextStyle(context);
+    final style = color == null ? base : base.copyWith(color: color);
     final direction = aiTextDirectionOf(text) ?? Directionality.of(context);
     final lines = formatted ? text.trim().split('\n') : [text];
     double v(double base) => AppResponsive.value(context, base);
@@ -139,8 +148,9 @@ class AiMessageText extends StatelessWidget {
   }
 }
 
-/// White assistant bubble: "NUTRIVISION AI", the message, and optional
-/// extra content (a profile chip or a muted note).
+/// The assistant's light grey bubble on the left, like a messaging app
+/// (owner request, 2026-12-03): the message and optional extra content (a
+/// profile chip or a muted note).
 class AiAssistantBubble extends StatelessWidget {
   const AiAssistantBubble({
     super.key,
@@ -158,45 +168,54 @@ class AiAssistantBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     double v(double base) => AppResponsive.value(context, base);
-    return Semantics(
-      container: true,
-      label: 'NutriVision AI said',
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.fromLTRB(v(16), v(18), v(16), v(18)),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(v(30)),
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      // Up to 88 % of the width; short replies stay short.
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .88,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const AiCapsLabel(
-              'NutriVision AI',
-              icon: Icons.chat_bubble_outline_rounded,
-            ),
-            SizedBox(height: v(8)),
-            AiMessageText(text, formatted: true),
-            if (note != null) ...[
-              SizedBox(height: v(12)),
-              Text(
-                note!,
-                style: TextStyle(
-                  color: AppColors.mutedGreen,
-                  fontSize: AppResponsive.font(context, 13),
-                  height: 1.4,
-                ),
+        child: Semantics(
+          container: true,
+          label: 'NutriVision AI said',
+          child: Container(
+            padding: EdgeInsets.fromLTRB(v(16), v(14), v(16), v(14)),
+            decoration: BoxDecoration(
+              color: AppColors.chatGrey,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(v(24)),
+                topRight: Radius.circular(v(24)),
+                bottomRight: Radius.circular(v(24)),
+                bottomLeft: Radius.circular(v(6)),
               ),
-            ],
-            if (footer != null) ...[SizedBox(height: v(12)), footer!],
-          ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AiMessageText(text, formatted: true),
+                if (note != null) ...[
+                  SizedBox(height: v(12)),
+                  Text(
+                    note!,
+                    style: TextStyle(
+                      color: AppColors.mutedGreen,
+                      fontSize: AppResponsive.font(context, 13),
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+                if (footer != null) ...[SizedBox(height: v(12)), footer!],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Soft green user bubble aligned to the right with a "YOU" label.
+/// The user's green bubble on the right with light text, like a messaging
+/// app (owner request, 2026-12-03).
 class AiUserBubble extends StatelessWidget {
   const AiUserBubble({super.key, required this.text});
 
@@ -207,31 +226,26 @@ class AiUserBubble extends StatelessWidget {
     double v(double base) => AppResponsive.value(context, base);
     return Align(
       alignment: Alignment.centerRight,
-      child: FractionallySizedBox(
-        widthFactor: .81,
-        alignment: Alignment.centerRight,
+      // The bubble hugs short messages, up to 78 % of the width.
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .78,
+        ),
         child: Semantics(
           container: true,
           label: 'You said',
           child: Container(
-            padding: EdgeInsets.fromLTRB(v(16), v(16), v(16), v(18)),
+            padding: EdgeInsets.fromLTRB(v(16), v(12), v(16), v(12)),
             decoration: BoxDecoration(
-              color: AppColors.softGreen,
+              color: AppColors.green,
               borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(v(30)),
-                topRight: Radius.circular(v(30)),
-                bottomLeft: Radius.circular(v(30)),
-                bottomRight: Radius.circular(v(4)),
+                topLeft: Radius.circular(v(24)),
+                topRight: Radius.circular(v(24)),
+                bottomLeft: Radius.circular(v(24)),
+                bottomRight: Radius.circular(v(6)),
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const AiCapsLabel('You', color: AppColors.mutedGreen),
-                SizedBox(height: v(8)),
-                AiMessageText(text),
-              ],
-            ),
+            child: AiMessageText(text, color: AppColors.cream),
           ),
         ),
       ),
@@ -442,7 +456,8 @@ class AiConversationMeta extends StatelessWidget {
   }
 }
 
-/// Assistant bubble shown while a reply is being prepared.
+/// The assistant's grey bubble with animated dots while a reply is being
+/// prepared, on the left like a messaging app (owner request, 2026-12-03).
 class AiReplyPendingBubble extends StatelessWidget {
   const AiReplyPendingBubble({super.key});
 
@@ -453,37 +468,89 @@ class AiReplyPendingBubble extends StatelessWidget {
       liveRegion: true,
       label: 'NutriVision AI is preparing a reply',
       excludeSemantics: true,
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.fromLTRB(v(22), v(18), v(22), v(18)),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(v(30)),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: v(18),
-              height: v(18),
-              child: const CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.green,
-              ),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: v(18), vertical: v(16)),
+          decoration: BoxDecoration(
+            color: AppColors.chatGrey,
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(v(24)),
+              topRight: Radius.circular(v(24)),
+              bottomRight: Radius.circular(v(24)),
+              bottomLeft: Radius.circular(v(6)),
             ),
-            SizedBox(width: v(12)),
-            Expanded(
-              child: Text(
-                'Preparing a reply…',
-                style: TextStyle(
+          ),
+          child: const AiTypingDots(),
+        ),
+      ),
+    );
+  }
+}
+
+/// Three dots that rise in turn, like "typing…"; still when the system turns
+/// animations off.
+class AiTypingDots extends StatefulWidget {
+  const AiTypingDots({super.key});
+
+  @override
+  State<AiTypingDots> createState() => _AiTypingDotsState();
+}
+
+class _AiTypingDotsState extends State<AiTypingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < 3; i++) ...[
+            if (i > 0) SizedBox(width: v(5)),
+            Transform.translate(
+              offset: Offset(0, -v(3) * _lift(_controller.value, i)),
+              child: Container(
+                width: v(8),
+                height: v(8),
+                decoration: const BoxDecoration(
                   color: AppColors.mutedGreen,
-                  fontSize: AppResponsive.font(context, 15),
+                  shape: BoxShape.circle,
                 ),
               ),
             ),
           ],
-        ),
+        ],
       ),
     );
+  }
+
+  /// 0–1 lift of dot [index] at [t], each dot a third of a cycle later.
+  static double _lift(double t, int index) {
+    final phase = (t - index / 3) % 1;
+    return phase < .5 ? (phase < .25 ? phase * 4 : (0.5 - phase) * 4) : 0;
   }
 }
 

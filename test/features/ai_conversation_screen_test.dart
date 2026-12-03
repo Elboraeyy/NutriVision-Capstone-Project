@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:nutrivision_capstone_project/core/theme/app_colors.dart';
 import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
 import 'package:nutrivision_capstone_project/features/ai_assistant/data/repositories/in_memory_ai_assistant_repository.dart';
 import 'package:nutrivision_capstone_project/features/ai_assistant/domain/entities/ai_chat_message.dart';
@@ -12,6 +15,7 @@ import 'package:nutrivision_capstone_project/features/ai_assistant/domain/usecas
 import 'package:nutrivision_capstone_project/features/ai_assistant/domain/usecases/send_ai_message.dart';
 import 'package:nutrivision_capstone_project/features/ai_assistant/presentation/bloc/ai_assistant_bloc.dart';
 import 'package:nutrivision_capstone_project/features/ai_assistant/presentation/screens/ai_conversation_screen.dart';
+import 'package:nutrivision_capstone_project/features/ai_assistant/presentation/widgets/ai_conversation_widgets.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/repositories/in_memory_meals_repository.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/delete_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/get_recent_meals.dart';
@@ -57,6 +61,9 @@ class _AssistantRepository extends InMemoryAiAssistantRepository {
   bool failSend = false;
   final List<String> sent = [];
 
+  /// When set, replies wait for it, keeping one "in flight".
+  Completer<void>? replyGate;
+
   @override
   Future<List<AiChatMessage>> getHistory() {
     if (failLoad) throw Exception('storage offline');
@@ -67,6 +74,10 @@ class _AssistantRepository extends InMemoryAiAssistantRepository {
   Future<AiChatMessage> sendMessage(String prompt) {
     sent.add(prompt);
     if (failSend) throw Exception('model offline');
+    final gate = replyGate;
+    if (gate != null) {
+      return gate.future.then((_) => super.sendMessage(prompt));
+    }
     return super.sendMessage(prompt);
   }
 }
@@ -228,7 +239,6 @@ void main() {
     expect(find.text('NutriVision AI'), findsOneWidget);
     expect(find.text('Let’s talk dinner.'), findsOneWidget);
     expect(find.text('AI assistant · Ideas that fit your day'), findsOneWidget);
-    expect(find.text('NUTRIVISION AI'), findsOneWidget);
     expect(find.textContaining('Hi! I’m your NutriVision AI.'), findsOneWidget);
     // No onboarding state in this harness.
     expect(find.text('Your saved preferences'), findsOneWidget);
@@ -258,11 +268,14 @@ void main() {
 
     final messages = harness.bloc.state.messages;
     expect(messages.length, 2);
-    // The list scrolled to the reply; scroll back up to the question.
-    await _scrollTo(tester, find.text('YOU'), delta: -200);
-    expect(find.text('YOU'), findsOneWidget);
+    // The list scrolled to the reply; scroll back up to the question (a
+    // green bubble without a "You" label since 2026-12-03).
+    await _scrollTo(
+      tester,
+      find.bySemanticsLabel(RegExp('^You said')),
+      delta: -200,
+    );
     expect(find.text("What's for dinner?"), findsWidgets);
-    expect(find.text('NUTRIVISION AI'), findsWidgets);
     // The day label no longer claims to read the food log.
     expect(find.textContaining('food log'), findsNothing);
     await _scrollTo(tester, find.text(messages.last.text));
@@ -274,6 +287,102 @@ void main() {
     expect(find.bySemanticsLabel('Suggest another dinner'), findsOneWidget);
     await _scrollTo(tester, find.text('Start a new chat'));
     expect(find.text('Start a new chat'), findsOneWidget);
+  });
+
+  // Owner request, 2026-12-03: a chat layout like messaging apps.
+  group('chat layout', () {
+    Finder bubbleColored(Finder text, Color color) => find.ancestor(
+      of: text,
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration! as BoxDecoration).color == color,
+      ),
+    );
+
+    Future<void> send(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await _flushUi(tester);
+      await _flushUi(tester);
+    }
+
+    testWidgets('your message is green on the right, the reply grey on the '
+        'left', (tester) async {
+      final harness = await _open(tester);
+      await send(tester, 'How much water today?');
+
+      final mine = find.text('How much water today?');
+      expect(bubbleColored(mine, AppColors.green), findsOneWidget);
+      expect(tester.getRect(mine).right, greaterThan(300));
+      expect(tester.widget<Text>(mine).textSpan?.style?.color, AppColors.cream);
+
+      final reply = harness.bloc.state.messages.last.text;
+      final replyText = find.textContaining(
+        reply.substring(0, 12),
+        findRichText: true,
+      );
+      await _scrollTo(tester, replyText);
+      expect(bubbleColored(replyText.last, AppColors.chatGrey), findsOneWidget);
+      expect(tester.getRect(replyText.last).left, lessThan(60));
+    });
+
+    testWidgets('a grey typing bubble shows on the left until the reply', (
+      tester,
+    ) async {
+      final harness = await _open(tester);
+      harness.repository.replyGate = Completer<void>();
+
+      await tester.enterText(find.byType(TextField), 'Dinner ideas?');
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final pending = find.byType(AiReplyPendingBubble);
+      expect(pending, findsOneWidget);
+      expect(find.byType(AiTypingDots), findsOneWidget);
+      final rect = tester.getRect(
+        find.descendant(of: pending, matching: find.byType(Container)).first,
+      );
+      expect(rect.left, lessThan(60));
+      expect(rect.width, lessThan(200));
+
+      harness.repository.replyGate!.complete();
+      await _flushUi(tester);
+      await _flushUi(tester);
+      expect(pending, findsNothing);
+    });
+
+    testWidgets('reopening the chat shows the latest message', (tester) async {
+      final harness = await _open(tester);
+      for (var i = 0; i < 5; i++) {
+        await send(tester, 'Question number $i about protein');
+      }
+      expect(harness.bloc.state.messages.length, 10);
+
+      final router = GoRouter.of(
+        tester.element(find.byType(AiConversationScreen)),
+      );
+      router.pop();
+      await _flushUi(tester);
+      router.pushNamed('ai-chat');
+      await _flushUi(tester);
+      await _flushUi(tester);
+
+      final position = tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(AiConversationScreen),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      expect(position.pixels, closeTo(position.maxScrollExtent, 1));
+    });
   });
 
   testWidgets('typing and sending clears the field', (tester) async {
@@ -347,6 +456,7 @@ void main() {
     final harness = await _open(tester);
     await _ask(tester, 'Hit my protein goal');
 
+    await _scrollTo(tester, find.text('Start a new chat'));
     await _tapVisible(tester, find.text('Start a new chat'));
     await _flushUi(tester);
 

@@ -99,3 +99,19 @@ behavior).
 
 Manual check: send an Arabic and an English message; each bubble reads in its
 own direction; a Gemini reply with bullets shows bullets with no `*` or `**`.
+
+## Chat layout and reopening (owner request, 2026-12-03)
+
+- The user's message is a green bubble on the right with cream text, no
+  "You" label; it hugs short messages (up to 78 % of the width).
+- The assistant's reply is a light grey (`AppColors.chatGrey`) bubble on the
+  left (up to 88 %), no "NutriVision AI" label.
+- While a reply is prepared, a small grey bubble on the left shows three
+  dots that rise in turn (`AiTypingDots`, still when animations are off),
+  then the reply replaces it.
+- Opening the chat again lands on the latest message; a new chat still starts
+  at its suggestions.
+
+Executable tests: `test/features/ai_conversation_screen_test.dart`, group
+chat layout (bubble colours and sides, the typing bubble, reopening at the
+latest message; all failed first).
