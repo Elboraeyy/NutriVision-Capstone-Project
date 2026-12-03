@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../nutrition/domain/entities/food_nutrition_item.dart';
+import '../../domain/entities/logged_meal.dart';
 
 // Sections of the food entry screen ("Your food entry"), matching the Figma
 // "Add Manually" frame (206:7112) at the 390 reference width. See
@@ -128,15 +129,19 @@ class AddFoodSearchField extends StatelessWidget {
 }
 
 /// "Meals" | "Favorites" segmented control.
+/// Where Add food lists from: the food database, starred foods, or meals
+/// logged before.
+enum AddFoodSource { meals, favorites, eatenBefore }
+
 class AddFoodSourceTabs extends StatelessWidget {
   const AddFoodSourceTabs({
     super.key,
-    required this.showFavorites,
+    required this.source,
     required this.onChanged,
   });
 
-  final bool showFavorites;
-  final ValueChanged<bool> onChanged;
+  final AddFoodSource source;
+  final ValueChanged<AddFoodSource> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -148,20 +153,18 @@ class AddFoodSourceTabs extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: _SourceTab(
-              label: 'Meals',
-              selected: !showFavorites,
-              onTap: () => onChanged(false),
+          for (final (value, label) in const [
+            (AddFoodSource.meals, 'Meals'),
+            (AddFoodSource.favorites, 'Favorites'),
+            (AddFoodSource.eatenBefore, 'Eaten before'),
+          ])
+            Expanded(
+              child: _SourceTab(
+                label: label,
+                selected: source == value,
+                onTap: () => onChanged(value),
+              ),
             ),
-          ),
-          Expanded(
-            child: _SourceTab(
-              label: 'Favorites',
-              selected: showFavorites,
-              onTap: () => onChanged(true),
-            ),
-          ),
         ],
       ),
     );
@@ -906,6 +909,123 @@ class AddFoodSecondaryButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "Eaten before": meals logged before, each with a "+" that logs it again.
+class AddFoodEatenBeforeList extends StatelessWidget {
+  const AddFoodEatenBeforeList({
+    super.key,
+    required this.meals,
+    required this.onLogAgain,
+  });
+
+  final List<LoggedMeal> meals;
+
+  /// Null while a save is running.
+  final ValueChanged<LoggedMeal>? onLogAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    if (meals.isEmpty) {
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: v(12)),
+        child: Text(
+          'Meals you log show here, so you can log them again.',
+          style: TextStyle(
+            color: AppColors.mutedGreen,
+            fontSize: AppResponsive.font(context, 13),
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final meal in meals) ...[
+          _EatenBeforeRow(
+            meal: meal,
+            onLogAgain: onLogAgain == null ? null : () => onLogAgain!(meal),
+          ),
+          SizedBox(height: v(8)),
+        ],
+      ],
+    );
+  }
+}
+
+class _EatenBeforeRow extends StatelessWidget {
+  const _EatenBeforeRow({required this.meal, required this.onLogAgain});
+
+  final LoggedMeal meal;
+  final VoidCallback? onLogAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    return Container(
+      padding: EdgeInsets.fromLTRB(v(16), v(10), v(8), v(10)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(v(_kRowRadius)),
+        border: Border.all(color: AppColors.borderGreen),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  meal.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.darkGreen,
+                    fontSize: AppResponsive.font(context, 15),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: v(3)),
+                Text(
+                  '${meal.category} · ${meal.nutrition.calories} kcal · '
+                  '${meal.nutrition.proteinGrams} g protein',
+                  style: TextStyle(
+                    color: AppColors.mutedGreen,
+                    fontSize: AppResponsive.font(context, 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Semantics(
+            button: true,
+            enabled: onLogAgain != null,
+            label: 'Log ${meal.name} again',
+            excludeSemantics: true,
+            child: IconButton(
+              onPressed: onLogAgain,
+              tooltip: 'Log again',
+              constraints: BoxConstraints.tight(Size.square(v(48))),
+              icon: Container(
+                width: v(36),
+                height: v(36),
+                decoration: const BoxDecoration(
+                  color: AppColors.green,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.add_rounded,
+                  color: AppColors.lime,
+                  size: v(22),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

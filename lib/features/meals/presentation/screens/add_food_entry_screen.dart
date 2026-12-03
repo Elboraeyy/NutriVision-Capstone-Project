@@ -16,6 +16,7 @@ import '../../../nutrition/domain/entities/food_nutrition_item.dart';
 import '../../../nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../../nutrition/presentation/cubit/food_check_cubit.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../domain/entities/logged_meal.dart';
 import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../bloc/meals_bloc.dart';
@@ -65,7 +66,9 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
   /// until the next search.
   List<FoodNutritionItem> _customFoods = const [];
   FoodNutritionItem? _selectedFood;
-  bool _showFavoritesOnly = false;
+  AddFoodSource _source = AddFoodSource.meals;
+  bool get _showFavoritesOnly => _source == AddFoodSource.favorites;
+  bool get _showEatenBefore => _source == AddFoodSource.eatenBefore;
   late String _selectedCategory;
   late DateTime _selectedDateTime;
   String _selectedUnit = 'g';
@@ -114,6 +117,8 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
 
   void _search([String query = '']) {
     if (_customFoods.isNotEmpty) setState(() => _customFoods = const []);
+    // Typing searches the food database.
+    if (_showEatenBefore) setState(() => _source = AddFoodSource.meals);
     context.read<FoodCatalogBloc>().add(FoodCatalogSearched(query));
   }
 
@@ -502,6 +507,37 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
       );
       return;
     }
+    _watchSave(mealsBloc, failure: 'Couldn’t save this food. Try again.');
+    mealsBloc
+      ..add(
+        MealManualDraftStarted(
+          category: _selectedCategory,
+          loggedAt: _selectedDateTime,
+        ),
+      )
+      ..add(MealDraftFoodAdded(foodItem))
+      ..add(const MealDraftConfirmed());
+  }
+
+  /// "Eaten before": logs [meal] again at the meal and time chosen below,
+  /// with one tap (audit improvement, 2026-12-03).
+  void _logAgain(LoggedMeal meal) {
+    if (_stateAtConfirmStart != null) return;
+    final mealsBloc = _maybeMealsBloc();
+    if (mealsBloc == null) return;
+    _watchSave(mealsBloc, failure: 'Couldn’t log this meal. Try again.');
+    mealsBloc.add(
+      MealLogAgainRequested(
+        meal,
+        category: _selectedCategory,
+        loggedAt: _selectedDateTime,
+      ),
+    );
+  }
+
+  /// Follows the next save: shows "Meal saved to diary" on success and
+  /// [failure] otherwise. Saving actions stay disabled meanwhile.
+  void _watchSave(MealsBloc mealsBloc, {required String failure}) {
     final start = mealsBloc.state;
     setState(() => _stateAtConfirmStart = start);
     _confirmSub?.cancel();
@@ -515,23 +551,23 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
         }
       } else if (state.status == MealsStatus.failure) {
         _endConfirm();
-        AppToast.show(
-          context,
-          message: 'Couldn’t save this food. Try again.',
-          type: AppToastType.error,
-        );
+        AppToast.show(context, message: failure, type: AppToastType.error);
       }
     });
-    mealsBloc
-      ..add(
-        MealManualDraftStarted(
-          category: _selectedCategory,
-          loggedAt: _selectedDateTime,
-        ),
-      )
-      ..add(MealDraftFoodAdded(foodItem))
-      ..add(const MealDraftConfirmed());
   }
+
+  /// Meals logged before, each name once, newest first.
+  static List<LoggedMeal> _eatenBefore(List<LoggedMeal> meals) {
+    final sorted = [...meals]
+      ..sort((a, b) => b.effectiveLoggedAt.compareTo(a.effectiveLoggedAt));
+    final seen = <String>{};
+    return [
+      for (final meal in sorted)
+        if (seen.add(meal.name.trim().toLowerCase())) meal,
+    ].take(_eatenBeforeLimit).toList();
+  }
+
+  static const _eatenBeforeLimit = 10;
 
   void _endConfirm() {
     _confirmSub?.cancel();
@@ -562,6 +598,19 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
 
   /// Inline results: the first few (with the selected food kept visible),
   /// then "Show all N results" and, in Meals only, "Create custom food".
+  Widget _buildEatenBefore() {
+    final mealsBloc = _maybeMealsBloc();
+    if (mealsBloc == null) return const SizedBox.shrink();
+    return BlocBuilder<MealsBloc, MealsState>(
+      bloc: mealsBloc,
+      buildWhen: (previous, current) => previous.meals != current.meals,
+      builder: (context, state) => AddFoodEatenBeforeList(
+        meals: _eatenBefore(state.meals),
+        onLogAgain: _stateAtConfirmStart == null ? _logAgain : null,
+      ),
+    );
+  }
+
   List<Widget> _buildResults(
     BuildContext context,
     List<FoodNutritionItem> displayed,
@@ -672,19 +721,23 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
           ),
           SizedBox(height: v(13)),
           AddFoodSourceTabs(
-            showFavorites: _showFavoritesOnly,
-            onChanged: (favorites) =>
-                setState(() => _showFavoritesOnly = favorites),
+            source: _source,
+            onChanged: (source) => setState(() => _source = source),
           ),
           SizedBox(height: v(10)),
-          AddFoodCaption(
-            _showFavoritesOnly
-                ? 'Your starred foods · Estimates per 100 g'
-                : 'Food database · Estimates per 100 g',
-          ),
+          AddFoodCaption(switch (_source) {
+            AddFoodSource.meals => 'Food database · Estimates per 100 g',
+            AddFoodSource.favorites =>
+              'Your starred foods · Estimates per 100 g',
+            AddFoodSource.eatenBefore =>
+              'Tap + to log a meal again at the meal and time below',
+          }),
           SizedBox(height: v(12)),
-          ..._buildResults(context, displayed, selected, favoriteIds),
-          if (selected != null) ...[
+          if (_showEatenBefore)
+            _buildEatenBefore()
+          else
+            ..._buildResults(context, displayed, selected, favoriteIds),
+          if (selected != null && !_showEatenBefore) ...[
             SizedBox(height: v(12)),
             AddFoodPortionCard(
               food: selected,
