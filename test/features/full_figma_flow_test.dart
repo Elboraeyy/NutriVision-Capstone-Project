@@ -13,7 +13,6 @@ import 'package:nutrivision_capstone_project/features/meal_plan/presentation/scr
 import 'package:nutrivision_capstone_project/core/widgets/app_meal_suggestion_card.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/add_food_entry_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/food_diary_screen.dart';
-import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_details_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_screen.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/allergies_screen.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/presentation/screens/daily_targets_screen.dart';
@@ -155,13 +154,9 @@ void main() {
     await _flushUi(tester);
 
     expect(find.byType(MealScreen), findsOneWidget);
-    await tester.ensureVisible(find.text('Review meal details'));
-    await tester.tap(find.text('Review meal details'));
-    await _flushUi(tester);
-
-    expect(find.byType(MealDetailsScreen), findsOneWidget);
-    await tester.ensureVisible(find.text('Confirm & save'));
-    await tester.tap(find.text('Confirm & save'));
+    // Add food underneath has its own Confirm; this one is on top.
+    await tester.ensureVisible(find.text('Confirm').last);
+    await tester.tap(find.text('Confirm').last);
     await _flushUi(tester);
 
     expect(find.text('Meal saved to diary'), findsOneWidget);
@@ -306,16 +301,8 @@ void main() {
       await _flushUi(tester);
 
       expect(find.byType(MealScreen), findsOneWidget);
-      await tester.ensureVisible(find.text('Review meal details'));
-      await tester.tap(find.text('Review meal details'));
-      await _flushUi(tester);
-
-      expect(find.byType(MealDetailsScreen), findsOneWidget);
-      expect(find.text('Confirm & save'), findsOneWidget);
-      expect(find.text('Delete meal'), findsOneWidget);
-
-      await tester.ensureVisible(find.text('Confirm & save'));
-      await tester.tap(find.text('Confirm & save'));
+      await tester.ensureVisible(find.text('Confirm'));
+      await tester.tap(find.text('Confirm'));
       await _flushUi(tester);
 
       expect(find.text('Meal saved to diary'), findsOneWidget);

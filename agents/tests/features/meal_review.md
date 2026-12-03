@@ -106,3 +106,18 @@ letter (`capitalizeFirst`: "penne pasta" → "Penne pasta"), like recipe
 ingredients; a scanned meal's name too. Meals saved earlier keep their
 names. Test: `test/features/food_name_case_test.dart` (failed first: lower
 case); `typed_food_check_test.dart` now expects "Koshary".
+
+## Confirm on Make it your meal (owner request, 2026-12-03)
+
+"Review meal details" is now **Confirm** (check icon) for new meals, scanned
+or manual: it saves the draft at once (`MealDraftConfirmed`) and the "Meal
+saved to diary" popup follows; Meal details is no longer a step. The popup
+returns true when "View in diary" or "Return home" is chosen; closed any other
+way, the screen goes Home instead of leaving an empty form. Editing a diary
+meal still says "Update meal". An empty draft or a zero portion shows the same
+warnings as before.
+
+Executable tests: `test/features/meal_review_test.dart` (Confirm saves once
+and shows the popup; the warnings), `meal_details_test.dart` (scan flow saves
+one meal; closing the popup returns Home), and the scan and Figma flow tests
+(all failed first: the button said "Review meal details").
