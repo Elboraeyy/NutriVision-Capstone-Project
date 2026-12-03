@@ -14,6 +14,7 @@ Supabase Edge Function, minimal context). Read with
 | Proxy | `backend/supabase/functions/ai-chat/`. It forwards the request and stores nothing. This is the only added backend use: Supabase Edge Functions as a stateless proxy; Supabase still holds no user data. |
 | Who may call it | Only signed-in users: the app sends the Firebase ID token in `x-firebase-token`; the function verifies it against Google's public keys and the Firebase project id. |
 | Photos | Only for the meal photo scan, section 2b. |
+| Typed foods | Only the typed food name, for the typed food check, section 2d. |
 | Data sent (minimal context) | The question, the last 6 messages, and, only when Privacy & data → "Use goals & intake in AI assistant" is on: goal, diet, allergies, daily targets, today's totals and water, and up to 8 candidate recipes (id, title, calories, protein) that are already safe for the allergies. Never the name, email, account id, or photos. |
 | "AI context" setting | Off by default. Until the user turns it on (Privacy & data, or the "Turn on personalized answers" button in the chat), only the question and the chat are sent: no context, no candidate recipes, no recipe suggestion cards. Stored values are kept. |
 | Chat history | Stays on the device (`ai_chat_v1_{uid}`), as before. Each question is sent to the proxy to be answered and is not stored there. |
@@ -130,6 +131,33 @@ reduced to at most 1280 px, JPEG quality 80, and kept in memory only)
   free quota used up, photo unreadable, camera or library not allowed. Each
   has its own message and the user can log food manually.
 - The Edge Function's model (`GEMINI_MODEL`) must accept images.
+
+## 2d. Typed food check (2026-12-03)
+
+A third mode, `food`, checks a food name the user typed (approved by the
+owner on 2026-12-03). Phase 1 covers the meal review ("Add a missed food"
+and renaming a food); phase 2 adds custom favorite foods (onboarding and
+profile) and "Create custom food".
+
+```text
+typed name → exact catalog name? → use the catalog
+           → otherwise Edge Function (mode "food": the name only)
+             → corrected English name + nutrition per 100 g
+           → AI unavailable: closest catalog match, marked "check"
+```
+
+- Sent: only the typed name (80 characters at most). Never allergies,
+  goals, meals, name, email, or account id. Nothing is stored.
+- Reply: `isFood`, a short English name with the spelling corrected (local
+  dishes such as Koshari keep their name), and typical calories, protein,
+  carbs, and fat per 100 g. A non-food is `not_food` (HTTP 422).
+- Checks (proxy and app): calories 0–900 and each macro 0–100 g per 100 g,
+  macros at most 100 g in total, a non-empty name; otherwise the answer is
+  rejected (`gemini_bad_reply` with `drop=<field>`).
+- App: answers are kept in memory for the session, so a repeated name is
+  not asked again. While waiting, the add button reads "Checking food…".
+  A non-food is not added; an unavailable service or spent quota adds the
+  food as a rough estimate with a warning toast.
 
 ## 3. Checks on the answer
 

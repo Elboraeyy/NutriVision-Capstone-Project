@@ -169,6 +169,7 @@ class _MealScreenState extends State<MealScreen> {
             headerHeight: MealScreen._headerHeight,
             draft: fallbackDraft,
             userAllergies: const {},
+            checkingFood: false,
             onAddFood: widget.onAddFood,
             onConfirm:
                 widget.onConfirm ??
@@ -184,86 +185,98 @@ class _MealScreenState extends State<MealScreen> {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
-      child: BlocConsumer<MealsBloc, MealsState>(
-        listener: (context, state) {
-          // Only saves started here (editing a diary meal) are handled here;
-          // new meals are saved and confirmed on Meal details.
-          final startedHere = _stateAtConfirmStart != null;
-          if (_settleSaveInFlight(state)) return;
-          // Meal details on top reports its own save failures.
-          final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
-          if (state.status == MealsStatus.failure &&
-              state.message != null &&
-              isCurrent) {
-            AppToast.show(
-              context,
-              message: state.message!,
-              type: AppToastType.error,
-            );
-          } else if (startedHere &&
-              _handledSaveCounter != null &&
-              state.saveCounter > _handledSaveCounter!) {
-            _handledSaveCounter = state.saveCounter;
-            final router = GoRouter.maybeOf(context);
-            final saved = state.lastSavedMeal;
-            if (router != null) {
-              if (widget.mode == 'edit') {
-                AppToast.show(
-                  context,
-                  message: 'Meal updated in your diary.',
-                  type: AppToastType.success,
-                );
-                // Back to Home, where the updated totals show.
-                router.go('/home');
-              } else if (saved != null) {
-                showMealSavedConfirmation(context, savedMeal: saved);
+      child: BlocListener<MealsBloc, MealsState>(
+        // Feedback about a typed food the AI checked (or could not check).
+        listenWhen: (previous, current) =>
+            current.noticeCounter > previous.noticeCounter &&
+            current.notice != null,
+        listener: (context, state) => AppToast.show(
+          context,
+          message: state.notice!,
+          type: AppToastType.warning,
+        ),
+        child: BlocConsumer<MealsBloc, MealsState>(
+          listener: (context, state) {
+            // Only saves started here (editing a diary meal) are handled here;
+            // new meals are saved and confirmed on Meal details.
+            final startedHere = _stateAtConfirmStart != null;
+            if (_settleSaveInFlight(state)) return;
+            // Meal details on top reports its own save failures.
+            final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+            if (state.status == MealsStatus.failure &&
+                state.message != null &&
+                isCurrent) {
+              AppToast.show(
+                context,
+                message: state.message!,
+                type: AppToastType.error,
+              );
+            } else if (startedHere &&
+                _handledSaveCounter != null &&
+                state.saveCounter > _handledSaveCounter!) {
+              _handledSaveCounter = state.saveCounter;
+              final router = GoRouter.maybeOf(context);
+              final saved = state.lastSavedMeal;
+              if (router != null) {
+                if (widget.mode == 'edit') {
+                  AppToast.show(
+                    context,
+                    message: 'Meal updated in your diary.',
+                    type: AppToastType.success,
+                  );
+                  // Back to Home, where the updated totals show.
+                  router.go('/home');
+                } else if (saved != null) {
+                  showMealSavedConfirmation(context, savedMeal: saved);
+                } else {
+                  AppToast.show(
+                    context,
+                    message: 'Saved to your diary. Home & Progress updated.',
+                    type: AppToastType.success,
+                  );
+                  router.go('/home');
+                }
               } else {
                 AppToast.show(
                   context,
                   message: 'Saved to your diary. Home & Progress updated.',
                   type: AppToastType.success,
                 );
-                router.go('/home');
+                Navigator.maybePop(context);
               }
-            } else {
-              AppToast.show(
-                context,
-                message: 'Saved to your diary. Home & Progress updated.',
-                type: AppToastType.success,
-              );
-              Navigator.maybePop(context);
             }
-          }
-        },
-        builder: (context, state) {
-          final draft =
-              state.draft ??
-              MealDraft(
-                name: 'New meal',
-                category: MealDraft.inferCategoryForTime(DateTime.now()),
-                loggedAt: DateTime.now(),
-                imageUrl: '',
-                foods: const [],
-              );
-          final allergies = _userAllergies(context);
-          final saving = _stateAtConfirmStart != null;
+          },
+          builder: (context, state) {
+            final draft =
+                state.draft ??
+                MealDraft(
+                  name: 'New meal',
+                  category: MealDraft.inferCategoryForTime(DateTime.now()),
+                  loggedAt: DateTime.now(),
+                  imageUrl: '',
+                  foods: const [],
+                );
+            final allergies = _userAllergies(context);
+            final saving = _stateAtConfirmStart != null;
 
-          return AppOverlayScaffold(
-            header: _header(
-              isEditing: draft.isEditing,
-              isScan: draft.source == 'scan',
-            ),
-            body: _MealReviewBody(
-              headerHeight: MealScreen._headerHeight,
-              draft: draft,
-              userAllergies: allergies,
-              onAddFood: widget.onAddFood,
-              onConfirm:
-                  widget.onConfirm ??
-                  (saving ? null : () => _confirmSave(draft)),
-            ),
-          );
-        },
+            return AppOverlayScaffold(
+              header: _header(
+                isEditing: draft.isEditing,
+                isScan: draft.source == 'scan',
+              ),
+              body: _MealReviewBody(
+                headerHeight: MealScreen._headerHeight,
+                draft: draft,
+                userAllergies: allergies,
+                checkingFood: state.checkingFood,
+                onAddFood: widget.onAddFood,
+                onConfirm:
+                    widget.onConfirm ??
+                    (saving ? null : () => _confirmSave(draft)),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -274,6 +287,7 @@ class _MealReviewBody extends StatelessWidget {
     required this.headerHeight,
     required this.draft,
     required this.userAllergies,
+    required this.checkingFood,
     required this.onAddFood,
     required this.onConfirm,
   });
@@ -281,6 +295,9 @@ class _MealReviewBody extends StatelessWidget {
   final double headerHeight;
   final MealDraft draft;
   final Set<String> userAllergies;
+
+  /// A typed food name is being checked; adding another waits.
+  final bool checkingFood;
   final VoidCallback? onAddFood;
 
   /// Saves the draft; null disables the action (a save is in progress).
@@ -423,24 +440,37 @@ class _MealReviewBody extends StatelessWidget {
             width: double.infinity,
             height: AppResponsive.value(context, 43),
             child: OutlinedButton.icon(
-              onPressed:
-                  onAddFood ??
-                  () {
-                    final router = GoRouter.maybeOf(context);
-                    if (router != null) {
-                      // An ingredient the scan or entry missed, added as a
-                      // new row in place (not another meal).
-                      _addMissedFood(context);
-                    } else {
-                      _showFoodPickerSheet(context);
-                    }
-                  },
-              icon: Icon(
-                Icons.add_rounded,
-                size: AppResponsive.value(context, 22),
-              ),
+              onPressed: checkingFood
+                  ? null
+                  : onAddFood ??
+                        () {
+                          final router = GoRouter.maybeOf(context);
+                          if (router != null) {
+                            // An ingredient the scan or entry missed, added as a
+                            // new row in place (not another meal).
+                            _addMissedFood(context);
+                          } else {
+                            _showFoodPickerSheet(context);
+                          }
+                        },
+              icon: checkingFood
+                  ? SizedBox.square(
+                      dimension: AppResponsive.value(context, 18),
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.darkGreen,
+                      ),
+                    )
+                  : Icon(
+                      Icons.add_rounded,
+                      size: AppResponsive.value(context, 22),
+                    ),
               label: Text(
-                draft.foods.isEmpty ? 'Add a food' : 'Add a missed food',
+                checkingFood
+                    ? 'Checking food…'
+                    : draft.foods.isEmpty
+                    ? 'Add a food'
+                    : 'Add a missed food',
                 style: TextStyle(
                   fontSize: AppResponsive.font(context, 15),
                   fontWeight: FontWeight.w700,
@@ -449,6 +479,8 @@ class _MealReviewBody extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 backgroundColor: AppColors.cream,
                 foregroundColor: AppColors.darkGreen,
+                // Stays readable while a typed food is being checked.
+                disabledForegroundColor: AppColors.mutedGreen,
                 side: const BorderSide(color: AppColors.borderGreen),
                 shape: const StadiumBorder(),
               ),

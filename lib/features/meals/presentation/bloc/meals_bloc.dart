@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/utils/allergens.dart';
+import '../../../nutrition/domain/entities/food_estimate_exception.dart';
 import '../../../nutrition/domain/entities/food_nutrition_item.dart';
+import '../../../nutrition/domain/usecases/estimate_food_nutrition.dart';
 import '../../../nutrition/domain/usecases/find_best_food_match.dart';
 import '../../domain/entities/logged_meal.dart';
 import '../../domain/entities/meal_draft.dart';
@@ -122,6 +124,9 @@ class MealsState {
     this.saveCounter = 0,
     this.deleteCounter = 0,
     this.message,
+    this.checkingFood = false,
+    this.notice,
+    this.noticeCounter = 0,
   });
 
   final MealsStatus status;
@@ -133,6 +138,14 @@ class MealsState {
   final int saveCounter;
   final int deleteCounter;
   final String? message;
+
+  /// A typed food name is being checked with the AI service.
+  final bool checkingFood;
+
+  /// Short feedback about the last typed food check (not a failure); shown
+  /// once each time [noticeCounter] grows.
+  final String? notice;
+  final int noticeCounter;
 
   List<LoggedMeal> get todayMeals {
     final now = DateTime.now();
@@ -160,6 +173,9 @@ class MealsState {
     int? deleteCounter,
     String? message,
     bool clearMessage = false,
+    bool? checkingFood,
+    String? notice,
+    int? noticeCounter,
   }) {
     return MealsState(
       status: status ?? this.status,
@@ -175,6 +191,9 @@ class MealsState {
       saveCounter: saveCounter ?? this.saveCounter,
       deleteCounter: deleteCounter ?? this.deleteCounter,
       message: clearMessage ? null : (message ?? this.message),
+      checkingFood: checkingFood ?? this.checkingFood,
+      notice: notice ?? this.notice,
+      noticeCounter: noticeCounter ?? this.noticeCounter,
     );
   }
 }
@@ -186,8 +205,10 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     required this.deleteMeal,
     MealsRepository? mealsRepository,
     FindBestFoodMatch? findBestFoodMatch,
+    EstimateFoodNutrition? estimateFoodNutrition,
   }) : _mealsRepository = mealsRepository,
        _findBestFoodMatch = findBestFoodMatch,
+       _estimateFoodNutrition = estimateFoodNutrition,
        super(const MealsState()) {
     on<MealsStarted>(_onStarted);
     on<MealSelected>(_onMealSelected);
@@ -220,6 +241,10 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
   /// Matches food names to reference nutrition; without it, names stay
   /// unmatched.
   final FindBestFoodMatch? _findBestFoodMatch;
+
+  /// Checks typed food names with the AI service; without it, typed names
+  /// use the closest catalog match.
+  final EstimateFoodNutrition? _estimateFoodNutrition;
   StreamSubscription<void>? _changesSub;
 
   Future<void> _onStarted(MealsStarted event, Emitter<MealsState> emit) async {
@@ -397,7 +422,7 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     MealDraftFoodAdded event,
     Emitter<MealsState> emit,
   ) async {
-    final current =
+    var current =
         state.draft ??
         MealDraft(
           name: '${MealDraft.inferCategoryForTime(DateTime.now())} meal',
@@ -408,19 +433,31 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
         );
 
     var resolved = event.item;
+    // A typed name (from "Add a missed food") still has the default values;
+    // a food picked from the catalog already has its own.
     if (resolved.caloriesPer100g == 130 &&
         resolved.proteinPer100g == 10 &&
         resolved.carbsPer100g == 15 &&
         resolved.fatPer100g == 4) {
-      final ref = await _findBestFoodMatch?.call(resolved.name);
+      final lookup = await _lookUpTypedFood(resolved.name, emit);
+      if (lookup.notFood) return;
+      final ref = lookup.food;
       if (ref != null) {
         resolved = _itemFromReference(
           ref,
           amount: resolved.amount,
           unit: resolved.unit,
-          warning: resolved.warning,
+          warning: resolved.warning || lookup.unchecked,
         );
+        // Without the AI check, keep the name the user typed.
+        if (lookup.unchecked) {
+          resolved = resolved.copyWith(name: event.item.name.trim());
+        }
+      } else if (lookup.unchecked) {
+        resolved = resolved.copyWith(warning: true);
       }
+      // The draft may have changed while the name was being checked.
+      current = state.draft ?? current;
     }
 
     final updatedFoods = List<MealFoodItem>.of(current.foods)..add(resolved);
@@ -442,7 +479,7 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     MealDraftFoodUpdated event,
     Emitter<MealsState> emit,
   ) async {
-    final current = state.draft;
+    var current = state.draft;
     if (current == null ||
         event.index < 0 ||
         event.index >= current.foods.length) {
@@ -458,15 +495,28 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     );
 
     if (event.name != null && event.name!.trim() != existing.name.trim()) {
-      final ref = await _findBestFoodMatch?.call(event.name!);
+      final lookup = await _lookUpTypedFood(event.name!, emit);
+      // Not a food: keep the food as it was.
+      if (lookup.notFood) return;
+      final ref = lookup.food;
       if (ref != null) {
         updated = _itemFromReference(
           ref,
           amount: updated.amount,
           unit: updated.unit,
-          warning: updated.warning,
-        ).copyWith(name: event.name!.trim());
+          warning: updated.warning || lookup.unchecked,
+        );
+        // The AI check corrects the name; otherwise keep the typed one.
+        if (!lookup.checked) {
+          updated = updated.copyWith(name: event.name!.trim());
+        }
+      } else if (lookup.unchecked) {
+        updated = updated.copyWith(warning: true);
       }
+      // The draft may have changed while the name was being checked.
+      final latest = state.draft;
+      if (latest == null || event.index >= latest.foods.length) return;
+      current = latest;
     }
 
     final nextFoods = List<MealFoodItem>.of(current.foods);
@@ -656,6 +706,55 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     return meals.first;
   }
 
+  /// Finds nutrition for a food name the user typed: an exact catalog name
+  /// first, then the AI check, then (when the AI cannot answer) the closest
+  /// catalog match. Emits [MealsState.checkingFood] while the AI answers and
+  /// a [MealsState.notice] when the user should know about the result.
+  Future<_TypedFoodLookup> _lookUpTypedFood(
+    String name,
+    Emitter<MealsState> emit,
+  ) async {
+    final typed = name.trim();
+    final match = await _findBestFoodMatch?.call(typed);
+    final estimate = _estimateFoodNutrition;
+    if (estimate == null ||
+        (match != null && match.name.toLowerCase() == typed.toLowerCase())) {
+      return _TypedFoodLookup(food: match);
+    }
+
+    emit(state.copyWith(checkingFood: true, clearMessage: true));
+    try {
+      final food = await estimate(typed);
+      if (food == null) {
+        emit(
+          state.copyWith(
+            checkingFood: false,
+            notice:
+                '“$typed” doesn’t look like a food. Check the '
+                'name and try again.',
+            noticeCounter: state.noticeCounter + 1,
+          ),
+        );
+        return const _TypedFoodLookup(notFood: true);
+      }
+      emit(state.copyWith(checkingFood: false));
+      return _TypedFoodLookup(food: food, checked: true);
+    } on FoodEstimateException catch (error) {
+      emit(
+        state.copyWith(
+          checkingFood: false,
+          notice: error.failure == FoodEstimateFailure.quota
+              ? 'The AI usage limit is reached for now, so “$typed” '
+                    'has a rough estimate. Check its portion.'
+              : 'Couldn’t check “$typed” right now, so its '
+                    'nutrition is a rough estimate. Check its portion.',
+          noticeCounter: state.noticeCounter + 1,
+        ),
+      );
+      return _TypedFoodLookup(food: match, unchecked: true);
+    }
+  }
+
   MealFoodItem _itemFromReference(
     FoodNutritionItem ref, {
     required String amount,
@@ -682,4 +781,26 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     _changesSub?.cancel();
     return super.close();
   }
+}
+
+/// The result of looking up a typed food name.
+class _TypedFoodLookup {
+  const _TypedFoodLookup({
+    this.food,
+    this.checked = false,
+    this.unchecked = false,
+    this.notFood = false,
+  });
+
+  /// The reference nutrition to use, if any.
+  final FoodNutritionItem? food;
+
+  /// [food] comes from the AI check (with a corrected name).
+  final bool checked;
+
+  /// The AI check was needed but could not answer.
+  final bool unchecked;
+
+  /// The AI check says the name is not a food or drink.
+  final bool notFood;
 }
