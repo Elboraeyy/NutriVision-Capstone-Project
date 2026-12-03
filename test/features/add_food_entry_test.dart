@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,9 +75,21 @@ class _FlakyMealsRepository extends InMemoryMealsRepository {
 
   int saveAttempts = 0;
 
+  /// The next save throws when true.
+  bool failNextSave = false;
+
+  /// When set, saves wait for it, keeping a save "in flight".
+  Completer<void>? gate;
+
   @override
   Future<void> saveMeal(LoggedMeal meal) async {
     saveAttempts++;
+    final pending = gate;
+    if (pending != null) await pending.future;
+    if (failNextSave) {
+      failNextSave = false;
+      throw Exception('storage unavailable');
+    }
     return super.saveMeal(meal);
   }
 }
@@ -319,6 +333,79 @@ void main() {
     // Nothing is in the diary until Meal details "Confirm & save".
     expect(repository.saveAttempts, 0);
     expect(bloc.state.meals, isEmpty);
+  });
+
+  // Owner request, 2026-12-03: Confirm saves the food straight to the diary,
+  // next to Edit entry.
+  group('Confirm', () {
+    testWidgets('saves the selected food once and shows Meal saved', (
+      tester,
+    ) async {
+      final repository = _FlakyMealsRepository();
+      final bloc = await _openFoodEntry(tester, repository);
+      final gate = repository.gate = Completer<void>();
+
+      await _tapVisible(tester, find.text('Confirm'));
+      await tester.pump();
+      // A second tap while saving does not log the food twice.
+      await tester.tap(find.text('Confirm'), warnIfMissed: false);
+      await tester.pump();
+      gate.complete();
+      repository.gate = null;
+      await _flushUi(tester);
+      await _settleRoute(tester);
+
+      expect(repository.saveAttempts, 1);
+      final saved = bloc.state.meals.single;
+      expect(saved.name, 'Grilled chicken');
+      expect(saved.category, 'Lunch');
+      expect(saved.foods.single.amount, '120');
+      expect(find.text('Meal saved to diary'), findsOneWidget);
+      expect(find.textContaining('review-route'), findsNothing);
+    });
+
+    testWidgets('a failed save stays here with an error and can retry', (
+      tester,
+    ) async {
+      final repository = _FlakyMealsRepository()..failNextSave = true;
+      final bloc = await _openFoodEntry(tester, repository);
+
+      await _tapVisible(tester, find.text('Confirm'));
+      await _flushUi(tester);
+
+      expect(find.text('Couldn’t save this food. Try again.'), findsOneWidget);
+      expect(find.byType(AddFoodEntryScreen), findsOneWidget);
+      expect(bloc.state.meals, isEmpty);
+      await _dismissToasts(tester);
+
+      await _tapVisible(tester, find.text('Confirm'));
+      await _flushUi(tester);
+      await _settleRoute(tester);
+      expect(repository.saveAttempts, 2);
+      expect(bloc.state.meals, hasLength(1));
+    });
+
+    testWidgets('needs a valid amount like Edit entry', (tester) async {
+      final repository = _FlakyMealsRepository();
+      await _openFoodEntry(tester, repository);
+
+      await tester.enterText(
+        find.descendant(
+          of: find
+              .ancestor(of: find.text('Amount'), matching: find.byType(Column))
+              .first,
+          matching: find.byType(TextField),
+        ),
+        '0',
+      );
+      await tester.pump();
+      await _tapVisible(tester, find.text('Confirm'));
+      await _flushUi(tester);
+
+      expect(find.text('Enter a valid amount greater than 0.'), findsOneWidget);
+      expect(repository.saveAttempts, 0);
+      await _dismissToasts(tester);
+    });
   });
 
   testWidgets('Edit entry needs a selected food with a valid amount', (

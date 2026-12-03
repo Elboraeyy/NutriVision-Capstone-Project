@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,6 +20,7 @@ import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../bloc/meals_bloc.dart';
 import '../widgets/add_food_entry_widgets.dart';
+import '../widgets/meal_saved_sheet.dart';
 import '../../../../core/widgets/app_primary_pill_button.dart';
 import '../../../../core/widgets/app_flow_header.dart';
 import 'food_search_results_screen.dart';
@@ -67,6 +70,10 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
   late DateTime _selectedDateTime;
   String _selectedUnit = 'g';
 
+  /// Meals state when Confirm was tapped; non-null while that save runs.
+  MealsState? _stateAtConfirmStart;
+  StreamSubscription<MealsState>? _confirmSub;
+
   @override
   void initState() {
     super.initState();
@@ -91,6 +98,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
 
   @override
   void dispose() {
+    _confirmSub?.cancel();
     _searchCtrl.dispose();
     _amountCtrl.dispose();
     super.dispose();
@@ -410,7 +418,9 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     );
   }
 
-  void _saveEntry() {
+  /// The selected food at the entered portion, or null (with a toast)
+  /// when no food is selected or the amount is not valid.
+  MealFoodItem? _entryFoodItem() {
     final food = _selectedFood;
     if (food == null) {
       AppToast.show(
@@ -418,7 +428,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
         message: 'Select or create a food item first.',
         type: AppToastType.warning,
       );
-      return;
+      return null;
     }
 
     final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0;
@@ -428,10 +438,10 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
         message: 'Enter a valid amount greater than 0.',
         type: AppToastType.warning,
       );
-      return;
+      return null;
     }
 
-    final foodItem = MealFoodItem(
+    return MealFoodItem(
       name: food.name,
       amount: amount.toStringAsFixed(
         amount.truncateToDouble() == amount ? 0 : 1,
@@ -445,7 +455,13 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
       gramsPerPiece: food.gramsPerPiece,
       allergens: food.allergens,
     );
+  }
 
+  /// "Edit entry": starts a manual draft with the food and opens Make it
+  /// your meal, where more foods can be added before saving.
+  void _saveEntry() {
+    final foodItem = _entryFoodItem();
+    if (foodItem == null) return;
     final mealsBloc = _maybeMealsBloc();
 
     // Figma flow: Add Manually → "Edit entry" → Make it your meal → Meal
@@ -469,6 +485,58 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     GoRouter.maybeOf(
       context,
     )?.pushNamed('meal-review', queryParameters: const {'mode': 'manual'});
+  }
+
+  /// "Confirm": saves the food straight to the diary as one meal, through
+  /// the same draft save as Meal details (owner request, 2026-12-03).
+  void _confirmEntry() {
+    if (_stateAtConfirmStart != null) return;
+    final foodItem = _entryFoodItem();
+    if (foodItem == null) return;
+    final mealsBloc = _maybeMealsBloc();
+    if (mealsBloc == null) {
+      AppToast.show(
+        context,
+        message: 'Saving is unavailable right now.',
+        type: AppToastType.info,
+      );
+      return;
+    }
+    final start = mealsBloc.state;
+    setState(() => _stateAtConfirmStart = start);
+    _confirmSub?.cancel();
+    _confirmSub = mealsBloc.stream.listen((state) {
+      if (!mounted) return;
+      if (state.saveCounter > start.saveCounter) {
+        _endConfirm();
+        final saved = state.lastSavedMeal;
+        if (saved != null && (ModalRoute.of(context)?.isCurrent ?? true)) {
+          showMealSavedConfirmation(context, savedMeal: saved);
+        }
+      } else if (state.status == MealsStatus.failure) {
+        _endConfirm();
+        AppToast.show(
+          context,
+          message: 'Couldn’t save this food. Try again.',
+          type: AppToastType.error,
+        );
+      }
+    });
+    mealsBloc
+      ..add(
+        MealManualDraftStarted(
+          category: _selectedCategory,
+          loggedAt: _selectedDateTime,
+        ),
+      )
+      ..add(MealDraftFoodAdded(foodItem))
+      ..add(const MealDraftConfirmed());
+  }
+
+  void _endConfirm() {
+    _confirmSub?.cancel();
+    _confirmSub = null;
+    setState(() => _stateAtConfirmStart = null);
   }
 
   @override
@@ -661,10 +729,25 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
             ],
           ),
           SizedBox(height: v(25)),
-          AppPrimaryPillButton(
-            label: 'Edit entry',
-            icon: Icons.arrow_outward_rounded,
-            onPressed: _saveEntry,
+          Row(
+            children: [
+              Expanded(
+                child: AddFoodSecondaryButton(
+                  label: 'Edit entry',
+                  onPressed: _saveEntry,
+                ),
+              ),
+              SizedBox(width: v(10)),
+              Expanded(
+                child: AppPrimaryPillButton(
+                  label: 'Confirm',
+                  icon: Icons.check_rounded,
+                  onPressed: _stateAtConfirmStart == null
+                      ? _confirmEntry
+                      : null,
+                ),
+              ),
+            ],
           ),
           SizedBox(height: v(14)),
           const AddFoodCaption(

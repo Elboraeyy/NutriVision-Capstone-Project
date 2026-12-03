@@ -858,3 +858,55 @@ InputDecoration addFoodDialogInputDecoration(
     focusedErrorBorder: border(Colors.red.shade700, 1.5),
   );
 }
+
+/// Light pill beside the main action ("Edit entry" next to "Confirm"): the
+/// same 52 height as [AppPrimaryPillButton], surface green with a border.
+class AddFoodSecondaryButton extends StatelessWidget {
+  const AddFoodSecondaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.surfaceGreen,
+        shape: const StadiumBorder(
+          side: BorderSide(color: AppColors.borderGreen),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            height: AppResponsive.value(context, 52),
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: AppResponsive.value(context, 12),
+                ),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.darkGreen,
+                    fontSize: AppResponsive.font(context, 15),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

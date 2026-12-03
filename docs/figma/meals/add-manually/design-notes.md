@@ -136,3 +136,19 @@ cached frames for the buttons and the flow order:
 - Owner decision: keep the extra controls not in the screenshot (portion
   card, "Show all results", "Create custom food", unit menu, portion
   warning card).
+
+## Confirm next to Edit entry (owner request, 2026-12-03)
+
+The action row now holds two buttons: a light **Edit entry** (unchanged: it
+starts a manual draft and opens Make it your meal) and the main **Confirm**
+(green pill, lime check). Confirm saves the selected food at the entered
+portion, meal, and time straight to the diary through the same draft save as
+Meal details (`MealManualDraftStarted`, `MealDraftFoodAdded`,
+`MealDraftConfirmed`), then shows the "Meal saved to diary" sheet. It is
+disabled while saving, so a double tap logs the food once; a failed save shows
+"Couldn’t save this food. Try again." and stays on the screen. No food or an
+amount of 0 shows the same warnings as Edit entry.
+
+Executable tests: `test/features/add_food_entry_test.dart`, group Confirm
+(saved once and the sheet shown, a failed save retried, the amount check; all
+failed first: there was no Confirm button).
