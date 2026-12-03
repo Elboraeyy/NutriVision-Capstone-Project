@@ -36,6 +36,9 @@ import '../features/meal_plan/presentation/bloc/meal_plan_bloc.dart';
 import '../features/meals/data/datasources/meal_logs_remote_data_source.dart';
 import '../features/meals/data/datasources/meal_scan_remote_data_source.dart';
 import '../features/meals/data/repositories/ai_meal_scan_repository.dart';
+import '../features/nutrition/data/datasources/food_estimate_remote_data_source.dart';
+import '../features/nutrition/data/repositories/ai_food_estimate_repository.dart';
+import '../features/nutrition/domain/repositories/food_estimate_repository.dart';
 import '../features/meals/data/repositories/in_memory_meals_repository.dart';
 import '../features/meals/data/repositories/no_meal_photo_picker.dart';
 import '../features/meals/domain/repositories/meals_repository.dart';
@@ -52,6 +55,7 @@ import '../features/meals/presentation/bloc/meals_bloc.dart';
 import '../features/nutrition/data/datasources/favorite_foods_remote_data_source.dart';
 import '../features/nutrition/data/repositories/in_memory_nutrition_repository.dart';
 import '../features/nutrition/domain/repositories/nutrition_repository.dart';
+import '../features/nutrition/domain/usecases/estimate_food_nutrition.dart';
 import '../features/nutrition/domain/usecases/find_best_food_match.dart';
 import '../features/nutrition/domain/usecases/get_favorite_foods.dart';
 import '../features/nutrition/domain/usecases/search_foods.dart';
@@ -114,6 +118,7 @@ class NutriVisionApp extends StatelessWidget {
     this.accountDataRemoteDataSource,
     this.aiChatRemoteDataSource,
     this.mealScanRemoteDataSource,
+    this.foodEstimateRemoteDataSource,
     this.mealPhotoPicker,
     this.mealPlansRemoteDataSource,
   });
@@ -166,6 +171,11 @@ class NutriVisionApp extends StatelessWidget {
   /// The AI service that recognizes the meal in a photo; without it a photo
   /// scan reports that the service is unavailable.
   final MealScanRemoteDataSource? mealScanRemoteDataSource;
+
+  /// The AI service that checks a typed food name (corrects it and
+  /// estimates its nutrition); without it typed foods use the closest
+  /// catalog match.
+  final FoodEstimateRemoteDataSource? foodEstimateRemoteDataSource;
 
   /// The device camera and photo library; without it (tests) picking is
   /// cancelled.
@@ -291,6 +301,10 @@ class NutriVisionApp extends StatelessWidget {
             store: context.read<LocalKeyValueStore>(),
           ),
         ),
+        RepositoryProvider<FoodEstimateRepository>(
+          create: (_) =>
+              AiFoodEstimateRepository(remote: foodEstimateRemoteDataSource),
+        ),
         RepositoryProvider<MealPhotoPicker>(
           create: (_) => mealPhotoPicker ?? const NoMealPhotoPicker(),
         ),
@@ -363,6 +377,13 @@ class NutriVisionApp extends StatelessWidget {
                 findBestFoodMatch: FindBestFoodMatch(
                   context.read<NutritionRepository>(),
                 ),
+                // Only with the AI service: without it (tests) typed foods
+                // keep the closest catalog match.
+                estimateFoodNutrition: foodEstimateRemoteDataSource == null
+                    ? null
+                    : EstimateFoodNutrition(
+                        context.read<FoodEstimateRepository>(),
+                      ),
               )..add(const MealsStarted());
             },
           ),

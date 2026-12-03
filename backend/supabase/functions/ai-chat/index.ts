@@ -5,6 +5,8 @@
 //   (default)  chat: a question, recent messages, optional nutrition context
 //   "scan"     meal photo: one reduced photo, answered with the meal's name
 //              and foods with estimated nutrition
+//   "food"     typed food: only the name the user typed, answered with a
+//              corrected English name and typical nutrition per 100 g
 //
 // Secrets (set by the owner, never committed):
 //   GEMINI_API_KEY      key from Google AI Studio
@@ -17,8 +19,11 @@
 
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
 import {
+  buildFoodBody,
   buildGeminiBody,
   buildScanBody,
+  parseFoodReply,
+  parseFoodRequest,
   parseGeminiReply,
   parseRequest,
   parseScanReply,
@@ -33,6 +38,7 @@ const FIREBASE_JWKS = createRemoteJWKSet(
 );
 const CHAT_TIMEOUT_MS = 20_000;
 const SCAN_TIMEOUT_MS = 30_000;
+const FOOD_TIMEOUT_MS = 12_000;
 
 function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), {
@@ -170,6 +176,23 @@ async function handleScan(raw: unknown, apiKey: string, model: string): Promise<
   return json(200, { scan });
 }
 
+async function handleFood(raw: unknown, apiKey: string, model: string): Promise<Response> {
+  const request = parseFoodRequest(raw);
+  if (typeof request === "string") return json(400, { error: request });
+
+  const result = await callGemini(apiKey, model, buildFoodBody(request, model), FOOD_TIMEOUT_MS);
+  if ("failure" in result) return result.failure;
+
+  const reasons: string[] = [];
+  const food = parseFoodReply(result.data, reasons);
+  if (food === "not_food") return json(422, { error: "not_food" });
+  if (food === null) {
+    logBadReply(result.data, reasons);
+    return json(502, { error: "bad_reply" });
+  }
+  return json(200, { food });
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
 
@@ -187,5 +210,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json(400, { error: "invalid_json" });
   }
   const mode = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>).mode : undefined;
-  return mode === "scan" ? await handleScan(raw, apiKey, model) : await handleChat(raw, apiKey, model);
+  if (mode === "scan") return await handleScan(raw, apiKey, model);
+  if (mode === "food") return await handleFood(raw, apiKey, model);
+  return await handleChat(raw, apiKey, model);
 });
