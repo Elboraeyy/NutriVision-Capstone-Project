@@ -603,3 +603,10 @@ Deno.test("keeps today's carbs and fat and asks to close gaps within them", () =
   assertEquals(body.includes("remainingCarbs"), true);
   assertEquals(/close a gap/i.test(SYSTEM_PROMPT), true);
 });
+
+Deno.test("generated recipes use the catalog's unit words", () => {
+  for (const word of ["small spoon", "large spoon", "cup", "clove", "piece"]) {
+    assertEquals(SYSTEM_PROMPT.includes(word), true, word);
+  }
+  assertEquals(/never .*tbsp/i.test(SYSTEM_PROMPT), true);
+});

@@ -94,8 +94,11 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
         RecipeIngredient(name: 'Broccoli florets', amount: '160 g'),
         RecipeIngredient(name: 'Cherry tomatoes', amount: '100 g'),
         RecipeIngredient(name: 'Lemon', amount: '1 · zest & juice'),
-        RecipeIngredient(name: 'Olive oil', amount: '2 tsp'),
-        RecipeIngredient(name: 'Salt & black pepper', amount: '¼ tsp each'),
+        RecipeIngredient(name: 'Olive oil', amount: '2 small spoon'),
+        RecipeIngredient(
+          name: 'Salt & black pepper',
+          amount: '¼ small spoon each',
+        ),
         RecipeIngredient(name: 'Boiling water', amount: '120 ml'),
       ],
       steps: [
@@ -112,8 +115,8 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
           title: 'Season & roast',
           description:
               'Place salmon, broccoli and tomatoes on a lined tray. '
-              'Toss with 2 tsp olive oil, half the lemon juice, all the zest, '
-              '¼ tsp salt and ¼ tsp pepper. Roast for 12–15 min, until salmon '
+              'Toss with 2 small spoon olive oil, half the lemon juice, all the zest, '
+              '¼ small spoon salt and ¼ small spoon pepper. Roast for 12–15 min, until salmon '
               'reaches 63°C in the thickest part and vegetables are tender.',
         ),
         RecipeStep(
@@ -163,7 +166,7 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
         RecipeIngredient(name: 'Cucumber', amount: '1 medium'),
         RecipeIngredient(name: 'Cherry tomatoes', amount: '80 g'),
         RecipeIngredient(name: 'Avocado', amount: '½ sliced'),
-        RecipeIngredient(name: 'Olive oil', amount: '1 tbsp'),
+        RecipeIngredient(name: 'Olive oil', amount: '1 large spoon'),
       ],
       steps: [
         RecipeStep(
@@ -212,10 +215,10 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
       ingredients: [
         RecipeIngredient(name: 'Chickpeas', amount: '240 g rinsed'),
         RecipeIngredient(name: 'Baby spinach', amount: '100 g'),
-        RecipeIngredient(name: 'Tahini', amount: '2 tbsp'),
-        RecipeIngredient(name: 'Lemon juice', amount: '1 tbsp'),
-        RecipeIngredient(name: 'Cumin & paprika', amount: '½ tsp each'),
-        RecipeIngredient(name: 'Olive oil', amount: '1 tsp'),
+        RecipeIngredient(name: 'Tahini', amount: '2 large spoon'),
+        RecipeIngredient(name: 'Lemon juice', amount: '1 large spoon'),
+        RecipeIngredient(name: 'Cumin & paprika', amount: '½ small spoon each'),
+        RecipeIngredient(name: 'Olive oil', amount: '1 small spoon'),
       ],
       steps: [
         RecipeStep(
@@ -309,7 +312,7 @@ class InMemoryRecommendationsRepository implements RecommendationsRepository {
         RecipeIngredient(name: 'Brown rice', amount: '150 g'),
         RecipeIngredient(name: 'Baby spinach', amount: '80 g'),
         RecipeIngredient(name: 'Avocado', amount: '40 g'),
-        RecipeIngredient(name: 'Olive oil & lemon', amount: '1 tbsp'),
+        RecipeIngredient(name: 'Olive oil & lemon', amount: '1 large spoon'),
       ],
       steps: [
         RecipeStep(

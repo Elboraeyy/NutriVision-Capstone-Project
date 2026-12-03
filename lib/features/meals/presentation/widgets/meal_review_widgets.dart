@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../../domain/entities/meal_nutrition.dart';
+import '../../../../core/utils/kitchen_units.dart';
 
 // Sections of the meal review screen ("Make it your meal"), matching the Figma
 // "Edit Entry" frame (206:7560) at the 390 reference width. See
@@ -357,7 +358,7 @@ class FoodItemCard extends StatelessWidget {
               SizedBox(width: AppResponsive.value(context, 8)),
               _ReviewField(
                 semanticsLabel:
-                    'Portion of ${item.name}, ${item.amount} ${item.unit}. '
+                    'Portion of ${item.name}, ${item.amount} ${unitLabel(item.unit)}. '
                     'Edit',
                 minHeight: boxHeight,
                 radius: fieldRadius,
@@ -378,7 +379,8 @@ class FoodItemCard extends StatelessWidget {
               ),
               SizedBox(width: AppResponsive.value(context, 9)),
               _ReviewField(
-                semanticsLabel: 'Unit for ${item.name}, ${item.unit}. Change',
+                semanticsLabel:
+                    'Unit for ${item.name}, ${unitLabel(item.unit)}. Change',
                 minHeight: boxHeight,
                 radius: fieldRadius,
                 onTap: onSelectUnit,
@@ -395,7 +397,7 @@ class FoodItemCard extends StatelessWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            item.unit,
+                            unitLabel(item.unit),
                             style: valueStyle.copyWith(
                               fontWeight: FontWeight.w600,
                             ),

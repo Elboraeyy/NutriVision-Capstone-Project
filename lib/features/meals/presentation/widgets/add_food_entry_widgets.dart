@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../nutrition/domain/entities/food_nutrition_item.dart';
 import '../../domain/entities/logged_meal.dart';
+import '../../../../core/utils/kitchen_units.dart';
 
 // Sections of the food entry screen ("Your food entry"), matching the Figma
 // "Add Manually" frame (206:7112) at the 390 reference width. See
@@ -573,7 +574,10 @@ class AddFoodSelectField extends StatelessWidget {
                 ),
                 items: [
                   for (final option in options)
-                    DropdownMenuItem(value: option, child: Text(option)),
+                    DropdownMenuItem(
+                      value: option,
+                      child: Text(unitLabel(option)),
+                    ),
                 ],
                 onChanged: (selected) {
                   if (selected != null) onChanged(selected);

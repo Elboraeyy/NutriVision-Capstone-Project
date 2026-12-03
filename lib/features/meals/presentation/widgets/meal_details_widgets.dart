@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_primary_pill_button.dart';
 import '../../domain/entities/logged_meal.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../../domain/entities/meal_nutrition.dart';
+import '../../../../core/utils/kitchen_units.dart';
 
 // Sections of the Meal Details screen, matching the Figma "Meal Details" frame
 // (206:6964) at the 390 reference width. See
@@ -429,7 +430,7 @@ class _IngredientRow extends StatelessWidget {
         '${item.calculatedProtein.round()} g P · '
         '${item.calculatedCarbs.round()} g C · '
         '${item.calculatedFat.round()} g F';
-    final amount = '${item.amount} ${item.unit}';
+    final amount = '${item.amount} ${unitLabel(item.unit)}';
     return Semantics(
       label: '${item.name}, $amount, $details',
       excludeSemantics: true,
