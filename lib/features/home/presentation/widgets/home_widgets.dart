@@ -1074,6 +1074,9 @@ class _WaterCard extends StatelessWidget {
         final consumedMl = state.water.consumedMl;
         final goalMl = state.water.goalMl;
         final filledSegments = (state.water.progress * 8).round();
+        // The same colours as calories (owner request, 2026-12-03).
+        final barColor = AppProgressColors.of(consumedMl, goalMl);
+        final labelColor = AppProgressColors.textOf(consumedMl, goalMl);
         final radius = BorderRadius.circular(
           AppResponsive.value(context, _kHomeCardRadius),
         );
@@ -1128,7 +1131,7 @@ class _WaterCard extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: AppColors.green,
+                                    color: labelColor,
                                     fontSize: AppResponsive.font(context, 12),
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -1149,7 +1152,7 @@ class _WaterCard extends StatelessWidget {
                                     height: AppResponsive.value(context, 5),
                                     decoration: BoxDecoration(
                                       color: index < filledSegments
-                                          ? AppColors.green
+                                          ? barColor
                                           : AppColors.trackGreen,
                                       borderRadius: BorderRadius.circular(100),
                                     ),

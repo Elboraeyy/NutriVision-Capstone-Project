@@ -23,8 +23,8 @@ Owner request: bars and rings show how close the day is to its goal.
 screen's usual colour under 60 %, amber from 60 %, orange from 85 % up to the
 goal, and red over it. Used by the Home calorie ring and macro tiles, the
 Food diary macro tiles, the Progress nutrient bars, the planned / draft daily
-totals, and the meal saved sheet. Water keeps its own colour (reaching the
-water goal is good). The value and goal stay written next to every bar, so
+totals, and the meal saved sheet. Water follows the same colours since
+2026-12-03 (owner request; it kept its own colour before). The value and goal stay written next to every bar, so
 colour is never the only sign.
 
 Executable tests: `test/features/progress_colors_test.dart` (thresholds, and
@@ -77,3 +77,14 @@ turns animations off. Home, which has its own controller, passes
 Executable tests: `test/features/nav_reselect_test.dart` (Home, Meal Plan,
 Discover, Progress, and Profile return to the top; all failed first: the
 pages stayed scrolled).
+
+### Water (owner request, 2026-12-03)
+
+The Home water card (bars and "x / y ml") and the Water tracker card (bars and
+the big consumed number) now follow `AppProgressColors` like calories: bars
+use `of`, numbers `textOf`. At the goal they are orange and over it red, as
+the owner chose after being told that reaching the water goal is good.
+
+Executable tests: `test/features/progress_colors_test.dart` (3,000 of 3,000
+ml is orange) and `test/features/home_screen_test.dart` (over the goal is
+red); both failed first: green.

@@ -7,6 +7,8 @@ import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/entities/plan_nutrition.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/widgets/meal_plan_widgets.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/widgets/food_diary_widgets.dart';
+import 'package:nutrivision_capstone_project/features/water_tracker/domain/entities/water_intake.dart';
+import 'package:nutrivision_capstone_project/features/water_tracker/presentation/widgets/water_progress_card.dart';
 
 // Progress colours by how close the value is to its goal (owner request,
 // 2026-12-03). Plan: agents/tests/features/shared-ui.md.
@@ -130,5 +132,41 @@ void main() {
       find.byType(CircularProgressIndicator),
     );
     expect(ring.color, AppProgressColors.over);
+  });
+
+  // Owner request, 2026-12-03: water follows the same colours.
+  testWidgets('the water tracker card colours its number and bar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              height: 260,
+              child: WaterProgressCard(
+                water: WaterIntake(
+                  consumedMl: 3000,
+                  goalMl: 3000,
+                  date: '2026-12-03',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      tester.widget<Text>(find.text('3,000')).style?.color,
+      AppProgressColors.orangeText,
+    );
+    final filled = tester
+        .widgetList<Container>(find.byType(Container))
+        .map((c) => c.decoration)
+        .whereType<BoxDecoration>()
+        .where((d) => d.color == AppProgressColors.orange);
+    expect(filled, hasLength(8));
   });
 }

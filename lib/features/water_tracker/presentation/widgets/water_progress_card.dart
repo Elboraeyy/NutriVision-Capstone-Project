@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_progress_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../domain/entities/water_intake.dart';
 
@@ -28,6 +29,12 @@ class WaterProgressCard extends StatelessWidget {
         : '${water.percentage.toStringAsFixed(1)}%';
 
     final filledSegments = (water.progress * _segmentCount).round();
+    // The same colours as calories (owner request, 2026-12-03).
+    final barColor = AppProgressColors.of(water.consumedMl, water.goalMl);
+    final numberColor = AppProgressColors.textOf(
+      water.consumedMl,
+      water.goalMl,
+    );
 
     // Fixed-height floating card: text scales up to 1.15 and the gaps between
     // rows shrink instead of overflowing.
@@ -62,7 +69,7 @@ class WaterProgressCard extends StatelessWidget {
                     Text(
                       formattedConsumed,
                       style: TextStyle(
-                        color: AppColors.green,
+                        color: numberColor,
                         fontSize: AppResponsive.font(context, 44),
                         fontWeight: FontWeight.w800,
                         height: 1.1,
@@ -71,7 +78,7 @@ class WaterProgressCard extends StatelessWidget {
                     Text(
                       ' ml',
                       style: TextStyle(
-                        color: AppColors.green,
+                        color: numberColor,
                         fontSize: AppResponsive.font(context, 16),
                         fontWeight: FontWeight.w500,
                         height: 1.1,
@@ -100,7 +107,7 @@ class WaterProgressCard extends StatelessWidget {
                         height: AppResponsive.value(context, 8),
                         decoration: BoxDecoration(
                           color: index < filledSegments
-                              ? AppColors.green
+                              ? barColor
                               : AppColors.trackGreen,
                           borderRadius: BorderRadius.circular(100),
                         ),
