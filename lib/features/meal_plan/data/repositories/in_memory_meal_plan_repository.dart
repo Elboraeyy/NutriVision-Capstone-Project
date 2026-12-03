@@ -311,21 +311,23 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     final targets = _targets;
     final slots = CatalogPlanBuilder.slotsFor(mealPattern);
     final dayKey = _dateKey(date);
-    final used = {...usedRecipeIds};
+    // The day is chosen as one combination so its total approaches every
+    // target, not slot by slot (owner request, 2026-12-03).
+    final picks = CatalogPlanBuilder.pickDay(
+      recipes,
+      slots: slots,
+      targetCalories: targets.calories,
+      targetProtein: targets.proteinGrams,
+      targetCarbs: targets.carbsGrams,
+      targetFat: targets.fatGrams,
+      usedIds: usedRecipeIds,
+      preferredFoods: preferredFoods,
+      variant: variant,
+    );
     final meals = <PlannedMeal>[];
     for (var i = 0; i < slots.length; i++) {
-      final recipe = CatalogPlanBuilder.pick(
-        recipes,
-        slot: slots[i],
-        slots: slots,
-        targetCalories: targets.calories,
-        targetProtein: targets.proteinGrams,
-        usedIds: used,
-        preferredFoods: preferredFoods,
-        variant: variant,
-      );
+      final recipe = picks[i];
       if (recipe == null) continue;
-      used.add(recipe.id);
       final base = CatalogPlanBuilder.plannedMeal(
         recipe,
         slot: slots[i],

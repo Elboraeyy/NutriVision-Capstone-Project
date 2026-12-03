@@ -2,7 +2,7 @@ import '../../../recommendations/domain/entities/recipe.dart';
 import '../../domain/entities/planned_meal.dart';
 
 /// Picks real catalog recipes for the slots of a draft day so the day
-/// approaches the user's calorie and protein targets without repeating a
+/// approaches the user's calorie and macro targets without repeating a
 /// recipe. Pure and deterministic.
 abstract final class CatalogPlanBuilder {
   /// Share of the day's targets each slot should carry.
@@ -84,13 +84,7 @@ abstract final class CatalogPlanBuilder {
         final short = wantProtein - r.proteinGrams;
         if (short > 0) points -= short / wantProtein * 30;
       }
-      if (foods.isNotEmpty) {
-        final text = [
-          r.title,
-          for (final i in r.ingredients) i.name,
-        ].join(' ').toLowerCase();
-        if (foods.any(text.contains)) points += 15;
-      }
+      if (foods.isNotEmpty && _mentionsAny(r, foods)) points += 15;
       if (usedIds.contains(r.id)) points -= 300;
       return points;
     }
@@ -136,6 +130,115 @@ abstract final class CatalogPlanBuilder {
     // plans does not repeat the same meal every day.
     final window = fresh.take(3).toList();
     return window[variant.abs() % window.length];
+  }
+
+  /// Recipes for every slot of [slots], chosen together so the day's total
+  /// approaches the calorie target first, then protein, carbs, and fat
+  /// (owner request, 2026-12-03). Over and under both count. A slot the
+  /// catalog has no recipe for is `null`.
+  ///
+  /// Each slot offers its leading candidates from [rank]; every
+  /// combination of them is scored and near-equal best days rotate with
+  /// [variant], so neighbouring days differ. Recipes are fixed portions, so
+  /// the result is the closest combination, not an exact match.
+  static List<Recipe?> pickDay(
+    List<Recipe> recipes, {
+    required List<String> slots,
+    required int targetCalories,
+    required int targetProtein,
+    int targetCarbs = 0,
+    int targetFat = 0,
+    Set<String> usedIds = const {},
+    Set<String> preferredFoods = const {},
+    int variant = 0,
+  }) {
+    final foods = preferredFoods.map((f) => f.toLowerCase()).toSet();
+    final candidates = <List<Recipe>>[];
+    for (final slot in slots) {
+      final ranked = rank(
+        recipes,
+        slot: slot,
+        slots: slots,
+        targetCalories: targetCalories,
+        targetProtein: targetProtein,
+        usedIds: usedIds,
+        preferredFoods: preferredFoods,
+      );
+      // Unused recipes rank first; used ones stay as a last resort.
+      candidates.add(ranked.take(_candidatesPerSlot).toList());
+    }
+
+    double deviation(int value, int target) =>
+        target <= 0 ? 0 : (value - target).abs() / target * 100;
+
+    double score(List<Recipe?> day) {
+      var calories = 0, protein = 0, carbs = 0, fat = 0;
+      var points = 0.0;
+      final ids = <String>{};
+      for (final r in day) {
+        if (r == null) continue;
+        calories += r.calories;
+        protein += r.proteinGrams;
+        carbs += r.carbsGrams;
+        fat += r.fatGrams;
+        // A recipe from an earlier day, or twice in one day, only when
+        // nothing else is left.
+        if (usedIds.contains(r.id)) points += 200;
+        if (!ids.add(r.id)) points += 300;
+        if (foods.isNotEmpty && _mentionsAny(r, foods)) points -= 3;
+      }
+      return points +
+          3 * deviation(calories, targetCalories) +
+          deviation(protein, targetProtein) +
+          deviation(carbs, targetCarbs) +
+          deviation(fat, targetFat);
+    }
+
+    final scored = <(List<Recipe?>, double)>[];
+    void build(int slot, List<Recipe?> day) {
+      if (slot == slots.length) {
+        scored.add((List.of(day), score(day)));
+        return;
+      }
+      final options = candidates[slot];
+      if (options.isEmpty) {
+        build(slot + 1, [...day, null]);
+        return;
+      }
+      for (final r in options) {
+        build(slot + 1, [...day, r]);
+      }
+    }
+
+    build(0, const []);
+    // A stable sort keeps the rank order between equal scores.
+    final ordered =
+        [
+          for (var i = 0; i < scored.length; i++)
+            (scored[i].$1, scored[i].$2, i),
+        ]..sort(
+          (a, b) => a.$2 != b.$2 ? a.$2.compareTo(b.$2) : a.$3.compareTo(b.$3),
+        );
+    final best = ordered.first.$2;
+    final window = [
+      for (final day in ordered.take(3))
+        if (day.$2 - best <= _nearBestPoints) day.$1,
+    ];
+    return window[variant.abs() % window.length];
+  }
+
+  /// Candidates per slot that [pickDay] combines.
+  static const _candidatesPerSlot = 6;
+
+  /// Days within this many points of the best one rotate with the variant.
+  static const _nearBestPoints = 5.0;
+
+  static bool _mentionsAny(Recipe r, Set<String> foods) {
+    final text = [
+      r.title,
+      for (final i in r.ingredients) i.name,
+    ].join(' ').toLowerCase();
+    return foods.any(text.contains);
   }
 
   /// A planned meal for [slot] backed by [recipe].
