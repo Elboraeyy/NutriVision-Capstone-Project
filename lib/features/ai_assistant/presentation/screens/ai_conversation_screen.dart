@@ -66,7 +66,30 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
     if (prompt != null && prompt.isNotEmpty) _inputController.text = prompt;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _bloc.add(const AiAssistantStarted());
+      // Opening the chat again shows the latest message, not the top (owner
+      // request, 2026-12-03). A new chat starts at its suggestions.
+      if (mounted && _bloc.state.messages.isNotEmpty) _jumpToEnd();
     });
+  }
+
+  /// Jumps to the latest message once the list is laid out; the lazy list
+  /// may grow as it builds, so it checks again on the next frames.
+  void _jumpToEnd([int framesLeft = 3]) {
+    if (!mounted || !_scrollController.hasClients) {
+      if (framesLeft > 0) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _jumpToEnd(framesLeft - 1),
+        );
+      }
+      return;
+    }
+    final position = _scrollController.position;
+    position.jumpTo(position.maxScrollExtent);
+    if (framesLeft > 0) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _jumpToEnd(framesLeft - 1),
+      );
+    }
   }
 
   @override

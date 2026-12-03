@@ -18,4 +18,7 @@ abstract final class AppColors {
   /// Unfilled segment or track on soft green surfaces.
   static const trackGreen = Color(0xFFCAD5BF);
   static const errorRed = Color(0xFFC64F45);
+
+  /// Light grey of the assistant's chat bubbles.
+  static const chatGrey = Color(0xFFEBECE7);
 }
