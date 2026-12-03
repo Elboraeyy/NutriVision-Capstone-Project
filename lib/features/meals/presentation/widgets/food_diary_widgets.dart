@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -425,9 +426,13 @@ class DiaryMealCard extends StatelessWidget {
     required this.fallbackIcon,
     required this.color,
     required this.onTap,
+    this.onDelete,
   });
 
   final String name;
+
+  /// Deletes the meal; offered to screen readers, which cannot swipe.
+  final VoidCallback? onDelete;
 
   /// For example "Eaten · 8:15 AM".
   final String statusLabel;
@@ -453,6 +458,9 @@ class DiaryMealCard extends StatelessWidget {
           '$name, $statusLabel, estimated ${formatDiaryNumber(calories)} '
           'kilocalories, $macros. Open meal details',
       excludeSemantics: true,
+      customSemanticsActions: onDelete == null
+          ? null
+          : {const CustomSemanticsAction(label: 'Delete'): onDelete!},
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -610,6 +618,44 @@ class DiaryFootnote extends StatelessWidget {
         color: AppColors.mutedGreen,
         fontSize: AppResponsive.font(context, 12),
         height: 1.45,
+      ),
+    );
+  }
+}
+
+/// Red background revealed while a diary meal is swiped away to delete it.
+class DiaryDeleteBackground extends StatelessWidget {
+  const DiaryDeleteBackground({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      alignment: Alignment.centerRight,
+      padding: EdgeInsets.only(right: AppResponsive.value(context, 24)),
+      decoration: BoxDecoration(
+        color: AppColors.errorRed,
+        borderRadius: BorderRadius.circular(
+          AppResponsive.value(context, _kDiaryCardRadius),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Delete',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: AppResponsive.font(context, 14),
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          SizedBox(width: AppResponsive.value(context, 8)),
+          Icon(
+            Icons.delete_outline_rounded,
+            color: Colors.white,
+            size: AppResponsive.value(context, 22),
+          ),
+        ],
       ),
     );
   }

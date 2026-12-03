@@ -16,15 +16,26 @@ enum AppToastType { success, error, warning, info }
 abstract final class AppToast {
   static OverlayEntry? _activeEntry;
 
+  /// Shows [message]. With [actionLabel] and [onAction], a button such as
+  /// "Undo" runs [onAction] and closes the toast.
   static void show(
     BuildContext context, {
     required String message,
     AppToastType type = AppToastType.info,
     Duration duration = const Duration(milliseconds: 2600),
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
-    showIn(overlay, message: message, type: type, duration: duration);
+    showIn(
+      overlay,
+      message: message,
+      type: type,
+      duration: duration,
+      actionLabel: actionLabel,
+      onAction: onAction,
+    );
   }
 
   /// Shows a toast in [overlay] directly, for callers above the navigator
@@ -34,6 +45,8 @@ abstract final class AppToast {
     required String message,
     AppToastType type = AppToastType.info,
     Duration duration = const Duration(milliseconds: 2600),
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
     if (!overlay.mounted || message.trim().isEmpty) return;
 
@@ -45,6 +58,8 @@ abstract final class AppToast {
         message: message,
         type: type,
         duration: duration,
+        actionLabel: actionLabel,
+        onAction: onAction,
         onDismissed: () {
           if (identical(_activeEntry, entry)) {
             _activeEntry = null;
@@ -70,12 +85,16 @@ class _AppToastOverlay extends StatefulWidget {
     required this.type,
     required this.duration,
     required this.onDismissed,
+    this.actionLabel,
+    this.onAction,
   });
 
   final String message;
   final AppToastType type;
   final Duration duration;
   final VoidCallback onDismissed;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   State<_AppToastOverlay> createState() => _AppToastOverlayState();
@@ -196,6 +215,28 @@ class _AppToastOverlayState extends State<_AppToastOverlay>
                                   ),
                                 ),
                               ),
+                              if (widget.actionLabel != null &&
+                                  widget.onAction != null)
+                                TextButton(
+                                  onPressed: () {
+                                    widget.onAction!();
+                                    _dismiss();
+                                  },
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: visual.accent,
+                                    minimumSize: Size(
+                                      0,
+                                      AppResponsive.value(context, 44),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    widget.actionLabel!,
+                                    style: TextStyle(
+                                      fontSize: AppResponsive.font(context, 13),
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
                               SizedBox(width: AppResponsive.value(context, 8)),
                               Icon(
                                 Icons.close_rounded,
