@@ -95,3 +95,27 @@ optional action button (`actionLabel`, `onAction`) for this.
 Executable tests: `test/features/food_diary_test.dart`, group swipe to delete
 (swipe deletes and Undo restores; the card offers a screen-reader action;
 both failed first).
+
+## Meals tab: Plan | Diary (owner request, 2026-12-03)
+
+The Diary was reachable only from a small Home link and looked like the Meal
+Plan, so users could not tell them apart. The "Meal Plan" tab is now
+**Meals**, with a **Plan | Diary** switch (`AppSegmentedTabs`) at the top of
+both screens, one tap apart and on the same day:
+
+- Plan: the meal plan as before (Generate plan, Edit plan, Copy this day).
+  Caption: "What you plan to eat. Tick a meal when you eat it, and it is added
+  to your Diary."
+- Diary: everything eaten from any source. Caption: "Everything you ate:
+  scans, added food, and ticked plan meals." It now has the tab header and the
+  navigation bar (Meals selected) instead of a back button, and its route uses
+  the tab transition.
+- Home: "Recently logged" is "Today’s diary"; its Diary link and a tap on the
+  full nutrition card open the Diary.
+
+No data, storage, or Firestore change.
+
+Executable tests: `test/features/meals_tab_test.dart` (the tab is Meals; Plan
+and Diary switch both ways with the right selection; switching keeps the day;
+Home opens the Diary from its card and link; all failed first). Local
+renders: `build/visual_review/meals/plan.png`, `diary.png`, `home.png`.

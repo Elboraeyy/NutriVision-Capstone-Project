@@ -52,15 +52,9 @@ void main() {
     expect(find.text('Log food manually'), findsOneWidget);
     expect(find.text('Water'), findsOneWidget);
     expect(find.text('+250 ml'), findsOneWidget);
-    expect(find.text('Recently logged'), findsOneWidget);
+    expect(find.text('Today’s diary'), findsOneWidget);
     expect(find.text('No meals logged yet today'), findsOneWidget);
-    for (final label in [
-      'Home',
-      'Meal Plan',
-      'Discover',
-      'Progress',
-      'Profile',
-    ]) {
+    for (final label in ['Home', 'Meals', 'Discover', 'Progress', 'Profile']) {
       expect(find.text(label), findsOneWidget);
     }
   });
@@ -135,13 +129,13 @@ void main() {
   testWidgets('respects the system text size up to 1.3', (tester) async {
     await _launchHome(tester, textScale: 1.2);
     var scaler = MediaQuery.textScalerOf(
-      tester.element(find.text('Recently logged')),
+      tester.element(find.text('Today’s diary')),
     );
     expect(scaler.scale(10), closeTo(12, .001));
 
     await _launchHome(tester, textScale: 2);
     scaler = MediaQuery.textScalerOf(
-      tester.element(find.text('Recently logged')),
+      tester.element(find.text('Today’s diary')),
     );
     expect(scaler.scale(10), closeTo(13, .001));
   });

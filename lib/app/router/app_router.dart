@@ -153,8 +153,10 @@ abstract final class AppRouter {
       GoRoute(
         path: '/meals/diary',
         name: 'food-diary',
-        pageBuilder: (context, state) => _smoothPage(
+        // The Diary is a section of the Meals tab.
+        pageBuilder: (context, state) => _tabTransitionPage(
           key: state.pageKey,
+          tabIndex: 1,
           child: FoodDiaryScreen(
             initialDateIso: state.uri.queryParameters['date'],
           ),

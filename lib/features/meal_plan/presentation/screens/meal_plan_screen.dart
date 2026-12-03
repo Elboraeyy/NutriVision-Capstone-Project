@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
+import '../../../../core/widgets/app_segmented_tabs.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../meals/domain/entities/logged_meal.dart';
 import '../../../meals/presentation/bloc/meals_bloc.dart';
@@ -195,6 +196,12 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
 
   void _push(String name) => GoRouter.maybeOf(context)?.pushNamed(name);
 
+  /// "Diary" in the Meals tab: everything eaten on the same day.
+  void _openDiary(DateTime date) => GoRouter.maybeOf(context)?.goNamed(
+    'food-diary',
+    queryParameters: {'date': DateFormat('yyyy-MM-dd').format(date)},
+  );
+
   /// Copies the shown day to the next days the user picks.
   Future<void> _copyDay(DateTime date) async {
     final bloc = context.read<MealPlanBloc>();
@@ -282,6 +289,12 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          AppSegmentedTabs(
+            labels: const ['Plan', 'Diary'],
+            selected: 0,
+            onSelected: (_) => _openDiary(selectedDate),
+          ),
+          SizedBox(height: v(14)),
           AppDateSwitcher(
             date: selectedDate,
             isToday: DateUtils.isSameDay(selectedDate, today),
@@ -298,8 +311,8 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
           ),
           SizedBox(height: v(10)),
           Text(
-            'This is what you plan to eat. Tick a meal when you eat it, and '
-            'it is added to your Food Diary.',
+            'What you plan to eat. Tick a meal when you eat it, and it is '
+            'added to your Diary.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.mutedGreen,

@@ -10,7 +10,11 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
+import '../../../../core/widgets/app_floating_navigation_bar.dart';
+import '../../../../core/widgets/app_segmented_tabs.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../meal_plan/presentation/bloc/meal_plan_bloc.dart';
+import '../../../meal_plan/presentation/widgets/meal_plan_widgets.dart';
 import '../../../home/domain/entities/home_dashboard.dart';
 import '../../../home/presentation/bloc/home_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -22,7 +26,6 @@ import '../../domain/entities/meal_nutrition.dart';
 import '../bloc/meals_bloc.dart';
 import '../widgets/food_diary_widgets.dart';
 import '../../../../core/widgets/app_date_switcher.dart';
-import '../../../../core/widgets/app_flow_header.dart';
 import '../../../../core/widgets/app_meal_suggestion_card.dart';
 import '../widgets/meal_saved_sheet.dart';
 
@@ -110,12 +113,14 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
     });
   }
 
-  void _goBack() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go('/home');
+  /// "Plan" in the Meals tab, on the same day.
+  void _openPlan() {
+    try {
+      context.read<MealPlanBloc>().add(MealPlanDateChanged(_selectedDate));
+    } on Object {
+      // No meal plan state above (isolated tests).
     }
+    context.go('/meal-plan');
   }
 
   void _openAddFood(String category) {
@@ -364,13 +369,34 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
-        header: AppFlowHeader(
+        // The Diary is the second section of the Meals tab (owner request,
+        // 2026-12-03), so it has the tab's header and navigation.
+        header: const MealPlanTabHeader(
           title: 'Your food diary',
           subtitle: 'A little more clarity, meal by meal.',
-          backLabel: 'Home',
-          bodyHeight: FoodDiaryScreen.headerHeight,
-          onBack: _goBack,
         ),
+        foregrounds: [
+          Positioned(
+            left: AppResponsive.value(context, 14),
+            right: AppResponsive.value(context, 14),
+            bottom: AppFloatingNavigationBar.bottomOffset(context),
+            child: AppFloatingNavigationBar(
+              selectedIndex: 1,
+              onSelected: (index) {
+                switch (index) {
+                  case 0:
+                    context.go('/home');
+                  case 2:
+                    context.go('/discover');
+                  case 3:
+                    context.go('/progress');
+                  case 4:
+                    context.go('/profile');
+                }
+              },
+            ),
+          ),
+        ],
         body: BlocConsumer<MealsBloc, MealsState>(
           listenWhen: _listenForSaveResult,
           listener: _onMealsChanged,
@@ -403,14 +429,31 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
       physics: const BouncingScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
         side,
-        AppOverlayScaffold.contentTop(context, FoodDiaryScreen.headerHeight) +
-            AppResponsive.value(context, 14),
+        AppOverlayScaffold.contentTop(context, MealPlanTabHeader.height) +
+            AppResponsive.value(context, 19),
         side,
-        MediaQuery.paddingOf(context).bottom + AppResponsive.value(context, 32),
+        AppFloatingNavigationBar.bottomOffset(context) +
+            AppResponsive.value(context, 96),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          AppSegmentedTabs(
+            labels: const ['Plan', 'Diary'],
+            selected: 1,
+            onSelected: (_) => _openPlan(),
+          ),
+          SizedBox(height: AppResponsive.value(context, 8)),
+          Text(
+            'Everything you ate: scans, added food, and ticked plan meals.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.mutedGreen,
+              fontSize: AppResponsive.font(context, 12.5),
+              height: 1.35,
+            ),
+          ),
+          SizedBox(height: AppResponsive.value(context, 14)),
           AppDateSwitcher(
             date: _selectedDate,
             isToday: _isToday,
