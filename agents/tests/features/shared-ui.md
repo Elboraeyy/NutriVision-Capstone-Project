@@ -57,3 +57,10 @@ Executable tests: `test/core/calendar_days_test.dart` (calendar stepping, and
 a guard that no code in `lib/` steps days by 24-hour durations; failed first
 with every site listed). Daylight saving itself cannot be simulated in a test
 on every machine, so the guard keeps the rule.
+
+### Diary ring (owner report, 2026-12-03)
+
+The Food Diary "Daily intake" ring and its calories number stayed green over
+the goal. They now follow `AppProgressColors` like Home: the ring uses `of`
+and the number `textOf`. Test: `test/features/progress_colors_test.dart`
+(2,247 of 2,000 kcal is red; failed first: green).
