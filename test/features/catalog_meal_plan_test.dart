@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/data/repositories/in_memory_meal_plan_repository.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/data/services/catalog_plan_builder.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/data/repositories/in_memory_onboarding_repository.dart';
+import 'package:nutrivision_capstone_project/features/meal_plan/domain/entities/planned_meal.dart';
+import 'package:nutrivision_capstone_project/features/onboarding/domain/entities/nutrition_targets.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/domain/entities/onboarding_profile.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/data/repositories/in_memory_recommendations_repository.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/domain/entities/recipe.dart';
@@ -15,6 +17,8 @@ void main() {
     String slot, {
     int calories = 500,
     int protein = 30,
+    int carbs = 40,
+    int fat = 10,
     Set<String> allergens = const {},
   }) => Recipe(
     id: id,
@@ -25,8 +29,8 @@ void main() {
     proteinPerServing: '$protein g protein',
     calories: calories,
     protein: '$protein g',
-    carbs: '40 g',
-    fat: '10 g',
+    carbs: '$carbs g',
+    fat: '$fat g',
     imageUrl: '',
     ingredients: const [],
     steps: const [],
@@ -94,6 +98,23 @@ void main() {
       );
 
       expect(picked?.id, 'only');
+    });
+
+    test('a day never repeats a recipe while another one fits', () {
+      // Every snack was used on earlier days; the two snacks of this day
+      // still differ.
+      final day = CatalogPlanBuilder.pickDay(
+        [
+          recipe('s1', 'Snack', calories: 200),
+          recipe('s2', 'Snack', calories: 260),
+        ],
+        slots: const ['Snack', 'Snack'],
+        targetCalories: 400,
+        targetProtein: 30,
+        usedIds: {'s1', 's2'},
+      );
+
+      expect(day.map((r) => r?.id).toSet(), {'s1', 's2'});
     });
   });
 
@@ -183,6 +204,98 @@ void main() {
       ];
       expect(ids, isNot(contains('eggy')));
     });
+
+    test(
+      'the day as a whole approaches every target (owner, 2026-12-03)',
+      () async {
+        // Taking the closest recipe for each meal on its own gives 1,930 kcal
+        // with 280 g carbs (target 200) and 35 g fat (target 67); a better
+        // combination of the same recipes exists.
+        await onboarding.saveDraft(
+          const OnboardingProfile(
+            customTargets: NutritionTargets(
+              calories: 2000,
+              proteinGrams: 150,
+              carbsGrams: 200,
+              fatGrams: 67,
+              waterMl: 2500,
+            ),
+          ),
+        );
+        final plans = planWith([
+          recipe(
+            'b1',
+            'Breakfast',
+            calories: 480,
+            protein: 40,
+            carbs: 70,
+            fat: 10,
+          ),
+          recipe(
+            'b2',
+            'Breakfast',
+            calories: 540,
+            protein: 40,
+            carbs: 45,
+            fat: 20,
+          ),
+          recipe('l1', 'Lunch', calories: 680, protein: 55, carbs: 95, fat: 12),
+          recipe('l2', 'Lunch', calories: 760, protein: 55, carbs: 60, fat: 30),
+          recipe(
+            'd1',
+            'Dinner',
+            calories: 580,
+            protein: 45,
+            carbs: 85,
+            fat: 10,
+          ),
+          recipe(
+            'd2',
+            'Dinner',
+            calories: 640,
+            protein: 45,
+            carbs: 50,
+            fat: 25,
+          ),
+          recipe('s1', 'Snack', calories: 190, protein: 15, carbs: 30, fat: 3),
+          recipe('s2', 'Snack', calories: 230, protein: 15, carbs: 15, fat: 10),
+        ]);
+        addTearDown(plans.dispose);
+
+        final days = await plans.generateAiPlan(
+          goal: 'Maintain',
+          startDate: DateTime(2026, 12, 3),
+          durationDays: 1,
+          availableFoods: const [],
+          mealPattern: '3 meals + 1 snack',
+        );
+
+        final meals = days.single.meals;
+        int total(int Function(PlannedMeal m) of) =>
+            meals.map(of).reduce((a, b) => a + b);
+        final calories = total((m) => m.calories);
+        final protein = total((m) => m.proteinGrams);
+        final carbs = total((m) => m.carbsGrams);
+        final fat = total((m) => m.fatGrams);
+        expect(meals, hasLength(4));
+        expect(
+          (calories - 2000).abs(),
+          lessThanOrEqualTo(100),
+          reason: '$calories kcal',
+        );
+        expect(
+          (protein - 150).abs(),
+          lessThanOrEqualTo(23),
+          reason: '$protein g protein',
+        );
+        expect(
+          (carbs - 200).abs(),
+          lessThanOrEqualTo(30),
+          reason: '$carbs g carbs',
+        );
+        expect((fat - 67).abs(), lessThanOrEqualTo(10), reason: '$fat g fat');
+      },
+    );
 
     test('without a catalog no draft is made up', () async {
       final plans = InMemoryMealPlanRepository(

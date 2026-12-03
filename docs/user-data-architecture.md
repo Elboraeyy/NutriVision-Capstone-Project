@@ -606,7 +606,8 @@ Phase 7 part A as implemented:
 - Meal plans used built-in template meals that were not in the recipe
   catalog. Fixed on 2026-12-02: the templates are removed. Every planned meal,
   default day, AI draft, or alternative, is a catalog recipe chosen by
-  `CatalogPlanBuilder` (allergy-safe, closest to the slot's calorie share).
+  `CatalogPlanBuilder` (allergy-safe; since 2026-12-03 the day is chosen as one
+  combination closest to the calorie, protein, carbs, and fat targets).
   Without a reachable catalog a day is empty, a draft fails with the usual
   error, and no alternative is offered; nothing is made up. Plans saved
   earlier keep their stored meals until the day is regenerated or edited.
