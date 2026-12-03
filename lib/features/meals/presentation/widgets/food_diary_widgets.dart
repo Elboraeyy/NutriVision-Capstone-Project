@@ -445,11 +445,13 @@ class DiaryMealCard extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
 
+  /// The card's corner radius, shared by the swipe-to-delete clip.
+  static BorderRadius borderRadius(BuildContext context) =>
+      BorderRadius.circular(AppResponsive.value(context, _kDiaryCardRadius));
+
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(
-      AppResponsive.value(context, _kDiaryCardRadius),
-    );
+    final radius = borderRadius(context);
     final macros =
         '$proteinGrams g protein · $carbsGrams g carbs · $fatGrams g fat';
     return Semantics(
@@ -629,15 +631,11 @@ class DiaryDeleteBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The swipe clips it to the card's shape.
     return Container(
       alignment: Alignment.centerRight,
       padding: EdgeInsets.only(right: AppResponsive.value(context, 24)),
-      decoration: BoxDecoration(
-        color: AppColors.errorRed,
-        borderRadius: BorderRadius.circular(
-          AppResponsive.value(context, _kDiaryCardRadius),
-        ),
-      ),
+      color: AppColors.errorRed,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

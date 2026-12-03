@@ -119,3 +119,11 @@ Executable tests: `test/features/meals_tab_test.dart` (the tab is Meals; Plan
 and Diary switch both ways with the right selection; switching keeps the day;
 Home opens the Diary from its card and link; all failed first). Local
 renders: `build/visual_review/meals/plan.png`, `diary.png`, `home.png`.
+
+### Swipe shape (owner report, 2026-12-03)
+
+The swiping card and its red background had different corners (one square,
+one rounded). The `Dismissible` is now inside one `ClipRRect` with the card's
+radius (`DiaryMealCard.borderRadius`), and the background has no radius of its
+own. Test: the card and its background share one rounded clip (failed
+first: no clip).
