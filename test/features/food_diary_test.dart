@@ -20,6 +20,7 @@ import 'package:nutrivision_capstone_project/features/meals/domain/usecases/save
 import 'package:nutrivision_capstone_project/features/meals/presentation/bloc/meals_bloc.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/add_food_entry_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/food_diary_screen.dart';
+import 'package:nutrivision_capstone_project/features/meals/presentation/widgets/food_diary_widgets.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_details_screen.dart';
 import 'package:nutrivision_capstone_project/core/widgets/app_meal_suggestion_card.dart';
 import 'package:nutrivision_capstone_project/main.dart';
@@ -332,6 +333,27 @@ void main() {
         isTrue,
       );
       expect(find.text(_seededMealName), findsOneWidget);
+    });
+
+    // Owner report, 2026-12-03: one shape was square and the other rounded.
+    testWidgets('the card and its red background share one rounded shape', (
+      tester,
+    ) async {
+      await _openDiary(tester);
+
+      final clip = tester.widget<ClipRRect>(
+        find
+            .ancestor(
+              of: find.byType(Dismissible),
+              matching: find.byType(ClipRRect),
+            )
+            .first,
+      );
+      expect(clip.borderRadius, isNot(BorderRadius.zero));
+      final background = tester
+          .widget<Dismissible>(find.byType(Dismissible))
+          .background!;
+      expect(background, isA<DiaryDeleteBackground>());
     });
 
     testWidgets('screen readers can delete without swiping', (tester) async {

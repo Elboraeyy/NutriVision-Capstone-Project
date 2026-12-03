@@ -533,23 +533,28 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
       final meal = meals[i];
       if (i > 0) widgets.add(gap);
       widgets.add(
-        Dismissible(
-          key: ValueKey('diary-meal-${meal.id}'),
-          direction: DismissDirection.endToStart,
-          background: const DiaryDeleteBackground(),
-          onDismissed: (_) => _deleteMeal(meal),
-          child: DiaryMealCard(
-            onDelete: () => _deleteMeal(meal),
-            name: meal.name,
-            statusLabel: _statusLabel(meal),
-            calories: meal.nutrition.calories,
-            proteinGrams: meal.nutrition.proteinGrams,
-            carbsGrams: meal.nutrition.carbsGrams,
-            fatGrams: meal.nutrition.fatGrams,
-            imageUrl: meal.imageUrl,
-            fallbackIcon: slot.icon,
-            color: slot.color,
-            onTap: () => _openMeal(meal),
+        // One rounded clip for the card and the red background, so both
+        // keep the card's shape while swiping (owner report, 2026-12-03).
+        ClipRRect(
+          borderRadius: DiaryMealCard.borderRadius(context),
+          child: Dismissible(
+            key: ValueKey('diary-meal-${meal.id}'),
+            direction: DismissDirection.endToStart,
+            background: const DiaryDeleteBackground(),
+            onDismissed: (_) => _deleteMeal(meal),
+            child: DiaryMealCard(
+              onDelete: () => _deleteMeal(meal),
+              name: meal.name,
+              statusLabel: _statusLabel(meal),
+              calories: meal.nutrition.calories,
+              proteinGrams: meal.nutrition.proteinGrams,
+              carbsGrams: meal.nutrition.carbsGrams,
+              fatGrams: meal.nutrition.fatGrams,
+              imageUrl: meal.imageUrl,
+              fallbackIcon: slot.icon,
+              color: slot.color,
+              onTap: () => _openMeal(meal),
+            ),
           ),
         ),
       );
