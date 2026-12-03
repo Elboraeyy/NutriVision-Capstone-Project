@@ -12,6 +12,7 @@ import '../../domain/entities/nutrient_comparison.dart';
 import '../../domain/entities/progress_snapshot.dart';
 import '../bloc/progress_bloc.dart';
 import '../widgets/progress_widgets.dart';
+import '../../../../core/utils/calendar_days.dart';
 
 /// Insights (Figma "Insights", 206:6202, route `insights`): today's (or the
 /// period's average) nutrition against the targets, a next-meal idea, the
@@ -37,7 +38,7 @@ class InsightsScreen extends StatelessWidget {
 
   /// "Nov 23–29 · Last 7 days".
   static String periodLabel(ProgressRange range, DateTime today) {
-    final start = today.subtract(Duration(days: _days(range) - 1));
+    final start = CalendarDays.add(today, -(_days(range) - 1));
     return '${progressDateSpan(start, today)} · ${_rangeName(range)}';
   }
 
@@ -268,9 +269,9 @@ class InsightsScreen extends StatelessWidget {
     double v(double base) => AppResponsive.value(context, base);
     final isToday = snapshot.range == ProgressRange.today;
     final days = _days(snapshot.range);
-    final windowStart = today.subtract(Duration(days: days - 1));
+    final windowStart = CalendarDays.add(today, -(days - 1));
     final patternSpan = progressDateSpan(
-      today.subtract(Duration(days: isToday ? 6 : days - 1)),
+      CalendarDays.add(today, -(isToday ? 6 : days - 1)),
       today,
     );
     final pattern = snapshot.pattern;

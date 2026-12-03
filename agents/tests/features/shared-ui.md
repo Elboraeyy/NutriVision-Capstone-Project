@@ -42,3 +42,18 @@ too light for text). "kcal consumed" stays muted green.
 Executable tests: `test/features/progress_colors_test.dart` (steps and
 contrast) and `test/features/home_screen_test.dart` (the number turns red
 over the goal; failed first: it stayed green).
+
+## Calendar-day arithmetic (audit, 2026-12-03)
+
+Day stepping used 24-hour `Duration`s, which is wrong on daylight-saving days.
+Egypt changes the clock at midnight: 24 hours before Apr 25, 2026 is Apr 23
+(the meal plan's previous day skipped Apr 24 and Progress showed a day twice),
+and 24 hours after Oct 29, 2026 is still Oct 29 ("Tomorrow" in Add to plan was
+today). `CalendarDays` (`lib/core/utils/calendar_days.dart`) steps the day
+number instead; Progress, Insights, the meal plan date switcher, Add to plan,
+and the assistant's "Yesterday" use it.
+
+Executable tests: `test/core/calendar_days_test.dart` (calendar stepping, and
+a guard that no code in `lib/` steps days by 24-hour durations; failed first
+with every site listed). Daylight saving itself cannot be simulated in a test
+on every machine, so the guard keeps the rule.

@@ -8,6 +8,7 @@ import '../../domain/entities/insight_summary.dart';
 import '../../domain/entities/nutrient_comparison.dart';
 import '../../domain/entities/nutrition_tip.dart';
 import '../../domain/entities/weekly_nutrient_day.dart';
+import '../../../../core/utils/calendar_days.dart';
 
 // Progress tab sections, matching the Figma "Progress" frame (206:6306) at
 // the 390 reference width. See docs/figma/progress/progress/design-notes.md.
@@ -475,7 +476,7 @@ class WeeklyProgressCard extends StatelessWidget {
   };
 
   String get _rangeLabel =>
-      progressDateSpan(today.subtract(Duration(days: days.length - 1)), today);
+      progressDateSpan(CalendarDays.add(today, -(days.length - 1)), today);
 
   @override
   Widget build(BuildContext context) {
@@ -490,8 +491,7 @@ class WeeklyProgressCard extends StatelessWidget {
       ),
     );
     final dates = [
-      for (var i = earlier.length; i >= 1; i--)
-        today.subtract(Duration(days: i)),
+      for (var i = earlier.length; i >= 1; i--) CalendarDays.add(today, -i),
     ];
     final anyEarlierData = earlier.any((d) => d.hasData);
     final mutedStyle = TextStyle(

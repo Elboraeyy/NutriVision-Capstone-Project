@@ -13,6 +13,7 @@ import '../../../meal_plan/domain/entities/planned_meal.dart';
 import '../../../meal_plan/presentation/bloc/meal_plan_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/recipe.dart';
+import '../../../../core/utils/calendar_days.dart';
 
 // "Add to Meal Plan" sheet, matching the Figma "Popup Confirmation 2" frame
 // (206:8301) at the 390 reference width. See
@@ -97,10 +98,10 @@ class _RecipeAddToPlanSheetState extends State<RecipeAddToPlanSheet> {
   List<({String label, DateTime date})> get _days {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final dayAfter = today.add(const Duration(days: 2));
+    final dayAfter = CalendarDays.add(today, 2);
     return [
       (label: 'Today', date: today),
-      (label: 'Tomorrow', date: today.add(const Duration(days: 1))),
+      (label: 'Tomorrow', date: CalendarDays.add(today, 1)),
       (label: DateFormat('EEE, MMM d').format(dayAfter), date: dayAfter),
     ];
   }
