@@ -12,6 +12,7 @@ import '../../../auth/presentation/bloc/auth_session_bloc.dart';
 import '../bloc/profile_bloc.dart';
 import '../widgets/profile_widgets.dart';
 import '../widgets/sign_out_dialog.dart';
+import '../../../../core/utils/display_name.dart';
 
 /// Profile & Settings tab (Figma "Profile & Settings", 206:6091): the
 /// profile card and the account settings entries, including sign out.
@@ -136,7 +137,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               top: cardTop,
               left: v(20),
               right: v(20),
-              child: ProfileSummaryCard(name: name.isEmpty ? 'Guest' : name),
+              child: ProfileSummaryCard(
+                name: name.isEmpty ? 'Guest' : displayName(name),
+              ),
             ),
             const ProfileFloatingNavBar(isProfileRoot: true),
           ],

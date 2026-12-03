@@ -88,3 +88,11 @@ the owner chose after being told that reaching the water goal is good.
 Executable tests: `test/features/progress_colors_test.dart` (3,000 of 3,000
 ml is orange) and `test/features/home_screen_test.dart` (over the goal is
 red); both failed first: green.
+
+### Names with capitals (owner request, 2026-12-03)
+
+A name typed in lower case ("ahmed") showed as typed in the Home greeting.
+`displayName` (`lib/core/utils/display_name.dart`) trims it and capitalizes
+the first letter of each word for display on Home and the Profile card; the
+stored name is unchanged. Test: `test/core/display_name_test.dart` (failed
+first: no helper).
