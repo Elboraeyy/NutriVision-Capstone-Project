@@ -64,3 +64,16 @@ The Food Diary "Daily intake" ring and its calories number stayed green over
 the goal. They now follow `AppProgressColors` like Home: the ring uses `of`
 and the number `textOf`. Test: `test/features/progress_colors_test.dart`
 (2,247 of 2,000 kcal is red; failed first: green).
+
+### Tapping the current tab (owner request, 2026-12-03)
+
+Tapping the tab already shown in `AppFloatingNavigationBar` did nothing. It
+now returns the page to the top: by default the bar animates every scroll
+view on the route's `PrimaryScrollController` to 0 (vertical scroll views
+without their own controller use it on phones), instantly when the system
+turns animations off. Home, which has its own controller, passes
+`onReselected` and also expands its nutrition card.
+
+Executable tests: `test/features/nav_reselect_test.dart` (Home, Meal Plan,
+Discover, Progress, and Profile return to the top; all failed first: the
+pages stayed scrolled).
