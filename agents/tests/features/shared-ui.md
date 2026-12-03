@@ -96,3 +96,16 @@ A name typed in lower case ("ahmed") showed as typed in the Home greeting.
 the first letter of each word for display on Home and the Profile card; the
 stored name is unchanged. Test: `test/core/display_name_test.dart` (failed
 first: no helper).
+
+### What is left (owner request, 2026-12-03)
+
+The macro tiles showed "120 / 200 g" and the user had to subtract. Under each
+Home and Diary macro tile a line now says "80 g left", "Goal reached", or
+"25 g over" (`amountLeftLabel`, `lib/core/utils/amount_left.dart`); screen
+readers hear it too. Progress rows already said "… remaining" and now say
+"… over" past the target instead of "0 g".
+
+Executable tests: `test/core/amount_left_test.dart`, `progress_colors_test.dart`
+(the Diary tiles), and `home_screen_test.dart` (three "… g left" lines); the
+widget tests failed first. A local sweep found no overflow on Home, Diary,
+and Progress at 320 and 390 wide with text scale 1.0 and 1.3.

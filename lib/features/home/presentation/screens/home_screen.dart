@@ -8,6 +8,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_progress_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
+import '../../../../core/utils/amount_left.dart';
 import '../../../../core/utils/display_name.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_network_image.dart';

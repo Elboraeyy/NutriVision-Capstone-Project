@@ -128,6 +128,11 @@ void main() {
       tester.widget<Text>(find.text('2,247')).style?.color,
       AppProgressColors.overText,
     );
+    // What is left or over shows under each macro (owner request,
+    // 2026-12-03).
+    expect(find.text('1 g left'), findsOneWidget);
+    expect(find.text('104 g left'), findsOneWidget);
+    expect(find.text('69 g over'), findsOneWidget);
     final ring = tester.widget<CircularProgressIndicator>(
       find.byType(CircularProgressIndicator),
     );
