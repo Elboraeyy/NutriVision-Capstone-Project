@@ -17,6 +17,7 @@ import 'package:nutrivision_capstone_project/features/meal_plan/presentation/scr
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/meal_plan_screen.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/data/repositories/in_memory_onboarding_repository.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/domain/entities/onboarding_profile.dart';
+import 'fakes/meal_plan_fixtures.dart';
 
 void main() {
   group('InMemoryMealPlanRepository', () {
@@ -38,18 +39,28 @@ void main() {
       repository.dispose();
     });
 
-    test('getMealPlanForDate returns personalized active plan', () async {
+    // A new account had a full plan it never made: days without a saved plan
+    // were filled from the catalog automatically (owner request, 2026-12-03).
+    test('a day without a saved plan is empty', () async {
       final now = DateTime.now();
       final plan = await repository.getMealPlanForDate(now);
 
-      expect(plan.meals.length, 4);
+      expect(plan.meals, isEmpty);
       expect(plan.isToday, isTrue);
-      expect(plan.nutrition.calories, greaterThan(0));
+      expect(plan.statusNote, 'No planned meals');
+      expect(plan.nutrition.calories, 0);
       expect(
         plan.nutrition.targetCalories,
         onboarding.effectiveTargets.calories,
       );
-      expect(plan.meals.first.title, 'Greek yogurt & berry parfait');
+    });
+
+    test('an approved day keeps its personalized meals', () async {
+      final plan = await approveCatalogDay(repository, DateTime.now());
+
+      expect(plan.meals.length, 4);
+      expect(plan.nutrition.calories, greaterThan(0));
+      expect(plan.statusNote, contains('Approved'));
     });
 
     test(
@@ -136,8 +147,8 @@ void main() {
       () async {
         final day1 = DateTime(2026, 6, 1);
         final day2 = DateTime(2026, 6, 2);
-        final plan1 = await repository.getMealPlanForDate(day1);
-        final plan2 = await repository.getMealPlanForDate(day2);
+        final plan1 = await approveCatalogDay(repository, day1);
+        final plan2 = await approveCatalogDay(repository, day2);
         final target = plan1.meals[1];
         final replacement = target.copyWith(title: 'Replacement bowl');
 
@@ -158,22 +169,21 @@ void main() {
     );
 
     test('planned meal ids are unique per day and slot', () async {
-      final a = await repository.getMealPlanForDate(DateTime(2026, 6, 1));
-      final b = await repository.getMealPlanForDate(DateTime(2026, 6, 4));
+      final a = await approveCatalogDay(repository, DateTime(2026, 6, 1));
+      final b = await approveCatalogDay(repository, DateTime(2026, 6, 4));
       final ids = [...a.meals.map((m) => m.id), ...b.meals.map((m) => m.id)];
       expect(ids.toSet(), hasLength(ids.length));
     });
 
     test('cycleAlternativeMeal cycles to a safe alternative option', () async {
-      final initial = await repository.getMealPlanForDate(DateTime.now());
+      final initial = await approveCatalogDay(repository, DateTime.now());
       final alt = await repository.cycleAlternativeMeal(initial.meals.first.id);
 
       expect(alt.type, initial.meals.first.type);
     });
 
     test('approvePlan persists plan across reloads', () async {
-      final plan = await repository.getMealPlanForDate(DateTime.now());
-      await repository.approvePlan([plan]);
+      await approveCatalogDay(repository, DateTime.now());
 
       final reinitialized = InMemoryMealPlanRepository(
         recommendationsRepository: InMemoryRecommendationsRepository(),
@@ -216,7 +226,7 @@ void main() {
       expect(bloc.state.draftPlan, isNull);
     });
 
-    test('emits success when MealPlanStarted is dispatched', () async {
+    test('a new account starts with an empty plan', () async {
       bloc.add(const MealPlanStarted());
 
       await expectLater(
@@ -227,7 +237,7 @@ void main() {
             (s) =>
                 s.status == MealPlanStatus.success &&
                 s.activePlan != null &&
-                s.activePlan!.meals.length == 4,
+                s.activePlan!.meals.isEmpty,
           ),
         ]),
       );
@@ -344,6 +354,8 @@ void main() {
       repository = InMemoryMealPlanRepository(
         recommendationsRepository: InMemoryRecommendationsRepository(),
       );
+      // The screens show a plan the user made; a new account has none.
+      await approveCatalogDay(repository, DateTime.now());
       bloc = MealPlanBloc(
         getMealPlan: GetMealPlan(repository),
         generateAiMealPlan: GenerateAiMealPlan(repository),
@@ -371,14 +383,57 @@ void main() {
     testWidgets('MealPlanScreen renders nutrition card and meals', (
       tester,
     ) async {
+      // Read the approved meals from the bloc instead of hard-coding titles.
+      final meals = bloc.state.activePlan!.meals;
+      expect(meals, hasLength(greaterThanOrEqualTo(2)));
+
       await tester.pumpWidget(createTestApp(const MealPlanScreen()));
       await tester.pumpAndSettle();
 
       expect(find.text('Planned nutrition'), findsOneWidget);
-      expect(find.text('Greek yogurt & berry parfait'), findsOneWidget);
-      expect(find.text('Mediterranean lentil & rice bowl'), findsOneWidget);
+      expect(find.text(meals[0].title), findsOneWidget);
+      expect(find.text(meals[1].title), findsOneWidget);
       expect(find.text('Generate plan'), findsOneWidget);
       expect(find.text('Edit plan'), findsOneWidget);
+    });
+
+    testWidgets('MealPlanScreen shows the empty day for a new account', (
+      tester,
+    ) async {
+      final fresh = InMemoryMealPlanRepository(
+        recommendationsRepository: InMemoryRecommendationsRepository(),
+      );
+      final freshBloc = MealPlanBloc(
+        getMealPlan: GetMealPlan(fresh),
+        generateAiMealPlan: GenerateAiMealPlan(fresh),
+        cycleAlternativeMeal: CycleAlternativeMeal(fresh),
+        approveMealPlan: ApproveMealPlan(fresh),
+        addMealToPlan: AddMealToPlan(fresh),
+        repository: fresh,
+      )..add(const MealPlanStarted());
+      addTearDown(() {
+        freshBloc.close();
+        fresh.dispose();
+      });
+      await tester.runAsync(
+        () => freshBloc.stream.firstWhere(
+          (s) => s.status == MealPlanStatus.success,
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: BlocProvider<MealPlanBloc>.value(
+            value: freshBloc,
+            child: const MealPlanScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('No meals planned for this day'), findsOneWidget);
+      expect(find.text('Generate plan'), findsOneWidget);
     });
 
     testWidgets('AiPlanGenerateScreen renders Start with you section', (

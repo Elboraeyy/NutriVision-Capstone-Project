@@ -112,9 +112,16 @@ void main() {
 
     test('approving goes to the signed-in account, not the device', () async {
       await _signIn(auth, 'a@test.com');
-      final draft = await plans.getMealPlanForDate(today);
+      // A day nobody planned is empty; approve a generated draft instead.
+      final draft = await plans.generateAiPlan(
+        goal: 'Eat healthier',
+        startDate: today,
+        durationDays: 1,
+        availableFoods: const [],
+        mealPattern: '3 meals + 1 snack',
+      );
 
-      await plans.approvePlan([draft]);
+      await plans.approvePlan(draft);
 
       expect(remote.writes, ['a@test.com $todayKey']);
       expect(remote.plansOf('a@test.com').keys, [todayKey]);

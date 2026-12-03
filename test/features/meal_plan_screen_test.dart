@@ -26,6 +26,8 @@ import 'package:nutrivision_capstone_project/features/meals/domain/usecases/get_
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/save_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/bloc/meals_bloc.dart';
 
+import 'fakes/meal_plan_fixtures.dart';
+
 // Meal Plan tab (route `meal-plan`). Plan: agents/tests/features/meal_plan.md.
 
 Future<void> _flushUi(WidgetTester tester) async {
@@ -154,6 +156,8 @@ Future<({MealPlanBloc plan, MealsBloc meals})> _openMealPlan(
     planRepository.dispose();
   });
   await tester.runAsync(() async {
+    // Today shows a plan the user made; a day nobody planned is empty.
+    await approveCatalogDay(planRepository, DateTime.now());
     planBloc.add(const MealPlanStarted());
     mealsBloc.add(const MealsStarted());
     await Future<void>.delayed(const Duration(milliseconds: 200));

@@ -22,6 +22,8 @@ import 'package:nutrivision_capstone_project/features/recommendations/domain/use
 import 'package:nutrivision_capstone_project/features/recommendations/presentation/bloc/recommendations_bloc.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/presentation/screens/recipe_search_screen.dart';
 
+import 'fakes/meal_plan_fixtures.dart';
+
 // Recipe Search & Filters (route `recipe-search`).
 // Plan: agents/tests/features/recipe_search.md.
 
@@ -95,8 +97,9 @@ Future<_Harness> _open(
   addTearDown(bloc.close);
 
   MealPlanBloc? planBloc;
+  InMemoryMealPlanRepository? plannedRepository;
   if (withMealPlan) {
-    final planRepository = InMemoryMealPlanRepository(
+    final planRepository = plannedRepository = InMemoryMealPlanRepository(
       recommendationsRepository: InMemoryRecommendationsRepository(),
     );
     planBloc = MealPlanBloc(
@@ -115,6 +118,9 @@ Future<_Harness> _open(
 
   await tester.runAsync(() async {
     bloc.add(const RecommendationsStarted());
+    // Replacing needs a plan the user made; a day nobody planned is empty.
+    final plans = plannedRepository;
+    if (plans != null) await approveCatalogDay(plans, DateTime.now());
     planBloc?.add(const MealPlanStarted());
     await Future<void>.delayed(const Duration(milliseconds: 200));
   });

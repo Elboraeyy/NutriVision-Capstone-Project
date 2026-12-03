@@ -19,6 +19,8 @@ import 'package:nutrivision_capstone_project/features/meal_plan/domain/usecases/
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/bloc/meal_plan_bloc.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/screens/edit_meal_plan_screen.dart';
 
+import 'fakes/meal_plan_fixtures.dart';
+
 // Edit Meal Plan (route `edit-meal-plan`). Plan:
 // agents/tests/features/edit_meal_plan.md.
 
@@ -94,6 +96,8 @@ Future<MealPlanBloc> _openEditPlan(
     planRepository.dispose();
   });
   await tester.runAsync(() async {
+    // Editing needs a plan the user made; a day nobody planned is empty.
+    await approveCatalogDay(planRepository, DateTime.now());
     bloc.add(const MealPlanStarted());
     await Future<void>.delayed(const Duration(milliseconds: 200));
   });
