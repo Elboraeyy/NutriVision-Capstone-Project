@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_progress_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../domain/entities/insight_summary.dart';
 import '../../domain/entities/nutrient_comparison.dart';
@@ -230,11 +231,17 @@ TextStyle _cardTitleStyle(BuildContext context) => TextStyle(
   fontWeight: FontWeight.w800,
 );
 
-/// Rounded progress bar: dark green fill on the light track.
+/// Rounded progress bar on the light track: dark green while far from the
+/// target, then amber, orange, and red over it ([AppProgressColors]).
 class _NutrientBar extends StatelessWidget {
-  const _NutrientBar({required this.progress, this.height = 8});
+  const _NutrientBar({
+    required this.value,
+    required this.target,
+    this.height = 8,
+  });
 
-  final double progress;
+  final num value;
+  final num target;
   final double height;
 
   @override
@@ -242,10 +249,12 @@ class _NutrientBar extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppResponsive.value(context, 8)),
       child: LinearProgressIndicator(
-        value: progress.clamp(0.0, 1.0),
+        value: target <= 0 ? 0 : (value / target).clamp(0.0, 1.0).toDouble(),
         minHeight: AppResponsive.value(context, height),
         backgroundColor: AppColors.trackGreen,
-        valueColor: const AlwaysStoppedAnimation(AppColors.darkGreen),
+        valueColor: AlwaysStoppedAnimation(
+          AppProgressColors.of(value, target, base: AppColors.darkGreen),
+        ),
       ),
     );
   }
@@ -419,7 +428,7 @@ class _TodayNutrientRow extends StatelessWidget {
             ],
           ),
           SizedBox(height: v(10)),
-          _NutrientBar(progress: comparison.progress),
+          _NutrientBar(value: comparison.consumed, target: comparison.target),
           SizedBox(height: v(10)),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -705,10 +714,7 @@ class _WeeklyNutrientRow extends StatelessWidget {
               ),
             ),
             SizedBox(height: v(8)),
-            _NutrientBar(
-              progress: target <= 0 ? 0 : todayValue / target,
-              height: 5,
-            ),
+            _NutrientBar(value: todayValue, target: target, height: 5),
           ],
         ),
       ),

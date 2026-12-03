@@ -380,6 +380,10 @@ class _NutritionCard extends StatelessWidget {
                   _CaloriesRing(
                     consumedCalories: summary.consumedCalories,
                     progress: summary.caloriesProgress,
+                    color: AppProgressColors.of(
+                      summary.consumedCalories,
+                      summary.goalCalories,
+                    ),
                   ),
                   SizedBox(width: AppResponsive.value(context, 16)),
                   _CalorieBalance(summary: summary),
@@ -417,10 +421,17 @@ class _NutritionCard extends StatelessWidget {
 }
 
 class _CaloriesRing extends StatelessWidget {
-  const _CaloriesRing({required this.consumedCalories, required this.progress});
+  const _CaloriesRing({
+    required this.consumedCalories,
+    required this.progress,
+    required this.color,
+  });
 
   final int consumedCalories;
   final double progress;
+
+  /// The ring colour, by how close the day is to its calorie goal.
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -444,7 +455,7 @@ class _CaloriesRing extends StatelessWidget {
                 strokeWidth: AppResponsive.value(context, 6),
                 strokeCap: StrokeCap.round,
                 backgroundColor: AppColors.trackGreen,
-                color: AppColors.green,
+                color: color,
               ),
             ),
             SizedBox(
@@ -594,7 +605,7 @@ class _MacroTile extends StatelessWidget {
                 value: progress,
                 minHeight: 3,
                 backgroundColor: AppColors.green.withValues(alpha: .13),
-                color: AppColors.green,
+                color: AppProgressColors.of(macro.consumed, macro.goal),
               ),
             ),
           ],
