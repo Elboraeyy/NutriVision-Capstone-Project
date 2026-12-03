@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:nutrivision_capstone_project/core/theme/app_colors.dart';
+import 'package:nutrivision_capstone_project/core/theme/app_progress_colors.dart';
+import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
+import 'package:nutrivision_capstone_project/features/meal_plan/domain/entities/plan_nutrition.dart';
+import 'package:nutrivision_capstone_project/features/meal_plan/presentation/widgets/meal_plan_widgets.dart';
+
+// Progress colours by how close the value is to its goal (owner request,
+// 2026-12-03). Plan: agents/tests/features/shared-ui.md.
+
+void main() {
+  group('AppProgressColors.of', () {
+    test('green, then amber, orange near the goal, red over it', () {
+      expect(AppProgressColors.of(0, 100), AppColors.green);
+      expect(AppProgressColors.of(59, 100), AppColors.green);
+      expect(AppProgressColors.of(60, 100), AppProgressColors.amber);
+      expect(AppProgressColors.of(84, 100), AppProgressColors.amber);
+      expect(AppProgressColors.of(85, 100), AppProgressColors.orange);
+      expect(AppProgressColors.of(100, 100), AppProgressColors.orange);
+      expect(AppProgressColors.of(101, 100), AppProgressColors.over);
+    });
+
+    test('no goal stays in the base colour', () {
+      expect(AppProgressColors.of(50, 0), AppColors.green);
+      expect(
+        AppProgressColors.of(50, 0, base: AppColors.darkGreen),
+        AppColors.darkGreen,
+      );
+    });
+  });
+
+  testWidgets('the draft daily totals colour each macro by its target', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: const Scaffold(
+          body: SingleChildScrollView(
+            child: PlannedNutritionCard(
+              title: 'Draft daily totals',
+              nutrition: PlanNutrition(
+                calories: 1840,
+                targetCalories: 2070,
+                proteinGrams: 91,
+                targetProteinGrams: 155,
+                carbsGrams: 260,
+                targetCarbsGrams: 207,
+                fatGrams: 49,
+                targetFatGrams: 69,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Color? barColor(String label) {
+      final tile = find.ancestor(
+        of: find.text(label),
+        matching: find.bySemanticsLabel(RegExp('^$label ')),
+      );
+      final bar = tester.widget<LinearProgressIndicator>(
+        find.descendant(
+          of: tile.first,
+          matching: find.byType(LinearProgressIndicator),
+        ),
+      );
+      return bar.valueColor?.value ?? bar.color;
+    }
+
+    expect(barColor('Protein'), AppColors.darkGreen); // 59 %: base
+    expect(barColor('Carbs'), AppProgressColors.over); // 126 %
+    expect(barColor('Fat'), AppProgressColors.amber); // 71 %
+  });
+}

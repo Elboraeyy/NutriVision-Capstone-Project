@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_progress_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../domain/entities/plan_nutrition.dart';
 import '../../domain/entities/planned_meal.dart';
@@ -303,7 +304,13 @@ class _MacroProgressTile extends StatelessWidget {
                 value: progress,
                 minHeight: AppResponsive.value(context, 4),
                 backgroundColor: Colors.white.withValues(alpha: .6),
-                valueColor: const AlwaysStoppedAnimation(AppColors.darkGreen),
+                valueColor: AlwaysStoppedAnimation(
+                  AppProgressColors.of(
+                    current,
+                    target,
+                    base: AppColors.darkGreen,
+                  ),
+                ),
               ),
             ),
           ],

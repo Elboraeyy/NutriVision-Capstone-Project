@@ -10,21 +10,20 @@ import 'package:nutrivision_capstone_project/features/meal_plan/presentation/wid
 // the selected goal (owner request, 2026-12-03). Plan:
 // agents/tests/features/meal_plan.md.
 
-PlannedMeal _meal(String id, String type, {bool logged = false}) =>
-    PlannedMeal(
-      id: id,
-      type: type,
-      time: '8:00 AM',
-      title: '$type bowl',
-      calories: 400,
-      protein: '20g',
-      carbs: '40g',
-      fat: '10g',
-      imageUrl: '',
-      allergens: 'No declared allergens',
-      tileColorHex: 0xFFF2D7C8,
-      isLogged: logged,
-    );
+PlannedMeal _meal(String id, String type, {bool logged = false}) => PlannedMeal(
+  id: id,
+  type: type,
+  time: '8:00 AM',
+  title: '$type bowl',
+  calories: 400,
+  protein: '20g',
+  carbs: '40g',
+  fat: '10g',
+  imageUrl: '',
+  allergens: 'No declared allergens',
+  tileColorHex: 0xFFF2D7C8,
+  isLogged: logged,
+);
 
 Future<void> _pumpRows(WidgetTester tester, List<PlannedMeal> meals) async {
   await tester.pumpWidget(

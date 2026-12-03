@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_progress_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/logged_meal.dart';
@@ -465,7 +466,13 @@ class _DayTotalsCard extends StatelessWidget {
                 value: totals.progress,
                 minHeight: v(6),
                 backgroundColor: Colors.white.withValues(alpha: .15),
-                valueColor: const AlwaysStoppedAnimation(AppColors.lime),
+                valueColor: AlwaysStoppedAnimation(
+                  AppProgressColors.of(
+                    totals.calories,
+                    totals.goal,
+                    base: AppColors.lime,
+                  ),
+                ),
               ),
             ),
           ],
