@@ -20,6 +20,7 @@ import '../../domain/entities/progress_snapshot.dart';
 import '../../domain/entities/weekly_nutrient_day.dart';
 import '../../domain/repositories/progress_repository.dart';
 import '../services/nutrition_tip_engine.dart';
+import '../../../../core/utils/calendar_days.dart';
 
 class _DailyTotals {
   const _DailyTotals({
@@ -95,7 +96,7 @@ class InMemoryProgressRepository implements ProgressRepository {
 
     final dailyMap = _groupByDateKey(allMeals);
     final weeklyDays = _buildLast7Days(today, dailyMap);
-    final weekStart = today.subtract(const Duration(days: 6));
+    final weekStart = CalendarDays.add(today, -6);
     final weekRangeLabel = _formatDateSpan(weekStart, today);
 
     final tips = await _buildTips(
@@ -189,7 +190,7 @@ class InMemoryProgressRepository implements ProgressRepository {
 
     final completed = <TipDay>[];
     for (var i = 1; i <= 7; i++) {
-      final day = dayFor(today.subtract(Duration(days: i)));
+      final day = dayFor(CalendarDays.add(today, -i));
       if (day != null) completed.add(day);
     }
     final todayDay = dayFor(today);
@@ -317,7 +318,7 @@ class InMemoryProgressRepository implements ProgressRepository {
     required List<WeeklyNutrientDay> weeklyDays,
     required String weekRangeLabel,
   }) {
-    final start = today.subtract(Duration(days: daysInWindow - 1));
+    final start = CalendarDays.add(today, -(daysInWindow - 1));
     var sumCal = 0;
     var sumProtein = 0;
     var sumCarbs = 0;
@@ -328,7 +329,7 @@ class InMemoryProgressRepository implements ProgressRepository {
     var averagedDays = 0;
 
     for (var i = 0; i < daysInWindow; i++) {
-      final d = start.add(Duration(days: i));
+      final d = CalendarDays.add(start, i);
       final entry = dailyMap[_dateKey(d)];
       if (entry != null && entry.mealsCount > 0) {
         loggedDays++;
@@ -614,7 +615,7 @@ class InMemoryProgressRepository implements ProgressRepository {
     const weekdayShort = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final list = <WeeklyNutrientDay>[];
     for (var i = 6; i >= 0; i--) {
-      final d = today.subtract(Duration(days: i));
+      final d = CalendarDays.add(today, -i);
       final totals = dailyMap[_dateKey(d)];
       final isToday = i == 0;
       list.add(
@@ -639,7 +640,7 @@ class InMemoryProgressRepository implements ProgressRepository {
   ) {
     var count = 0;
     for (var i = 0; i < days; i++) {
-      final d = today.subtract(Duration(days: i));
+      final d = CalendarDays.add(today, -i);
       final entry = dailyMap[_dateKey(d)];
       if (entry != null && entry.mealsCount > 0) count++;
     }
@@ -651,12 +652,12 @@ class InMemoryProgressRepository implements ProgressRepository {
     final todayEntry = dailyMap[_dateKey(today)];
     var cursor = (todayEntry != null && todayEntry.mealsCount > 0)
         ? today
-        : today.subtract(const Duration(days: 1));
+        : CalendarDays.add(today, -1);
     while (true) {
       final entry = dailyMap[_dateKey(cursor)];
       if (entry == null || entry.mealsCount == 0) break;
       streak++;
-      cursor = cursor.subtract(const Duration(days: 1));
+      cursor = CalendarDays.add(cursor, -1);
     }
     return streak;
   }

@@ -24,6 +24,7 @@ import '../../domain/entities/ai_chat_message.dart';
 import '../bloc/ai_assistant_bloc.dart';
 import '../widgets/ai_conversation_widgets.dart';
 import '../widgets/ai_generated_recipe_mapper.dart';
+import '../../../../core/utils/calendar_days.dart';
 
 /// AI Conversation (Figma "AI Conversation", 206:6461, route `ai-chat`).
 ///
@@ -135,7 +136,7 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(date.year, date.month, date.day);
     if (day == today) return 'Today';
-    if (day == today.subtract(const Duration(days: 1))) return 'Yesterday';
+    if (day == CalendarDays.add(today, -1)) return 'Yesterday';
     return DateFormat('EEE, MMM d').format(date);
   }
 

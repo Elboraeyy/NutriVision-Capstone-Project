@@ -17,6 +17,7 @@ import '../../domain/entities/planned_meal.dart';
 import '../bloc/meal_plan_bloc.dart';
 import '../widgets/meal_plan_widgets.dart';
 import '../widgets/planned_meal_preview.dart';
+import '../../../../core/utils/calendar_days.dart';
 
 /// Meal Plan tab (Figma "Meal Plan", 206:5249).
 class MealPlanScreen extends StatefulWidget {
@@ -276,11 +277,9 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
           AppDateSwitcher(
             date: selectedDate,
             isToday: DateUtils.isSameDay(selectedDate, today),
-            onPrevious: () => _changeDate(
-              state.selectedDate.subtract(const Duration(days: 1)),
-            ),
-            onNext: () =>
-                _changeDate(state.selectedDate.add(const Duration(days: 1))),
+            onPrevious: () =>
+                _changeDate(CalendarDays.add(state.selectedDate, -1)),
+            onNext: () => _changeDate(CalendarDays.add(state.selectedDate, 1)),
             onDateTap: () => _pickDate(selectedDate),
           ),
           SizedBox(height: v(21)),
