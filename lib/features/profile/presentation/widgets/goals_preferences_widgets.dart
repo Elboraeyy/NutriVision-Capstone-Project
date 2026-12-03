@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_toast.dart';
+import '../../../nutrition/presentation/cubit/food_check_cubit.dart';
 
 // Goals & Dietary Preferences sections, matching the Figma "Goals & Dietary
 // Preferences" frame (206:5938) at the 390 reference width. See
@@ -836,6 +838,9 @@ Future<int?> showDailyTargetEditDialog(
 }
 
 /// Multi-select chip picker dialog with optional allergy conflict blocking.
+///
+/// [checkFood] checks a custom entry with the AI service before it is added
+/// (foods only: never pass it for allergies or other health data).
 Future<List<String>?> showMultiSelectChipDialog(
   BuildContext context, {
   required String title,
@@ -844,6 +849,7 @@ Future<List<String>?> showMultiSelectChipDialog(
   required List<String> initialSelected,
   required String customHint,
   List<String> blockedItems = const [],
+  Future<FoodCheckResult> Function(String name)? checkFood,
 }) {
   return showDialog<List<String>>(
     context: context,
@@ -854,6 +860,7 @@ Future<List<String>?> showMultiSelectChipDialog(
       initialSelected: initialSelected,
       customHint: customHint,
       blockedItems: blockedItems,
+      checkFood: checkFood,
     ),
   );
 }
@@ -866,6 +873,7 @@ class _MultiSelectChipDialog extends StatefulWidget {
     required this.initialSelected,
     required this.customHint,
     required this.blockedItems,
+    required this.checkFood,
   });
 
   final String title;
@@ -874,6 +882,7 @@ class _MultiSelectChipDialog extends StatefulWidget {
   final List<String> initialSelected;
   final String customHint;
   final List<String> blockedItems;
+  final Future<FoodCheckResult> Function(String name)? checkFood;
 
   @override
   State<_MultiSelectChipDialog> createState() => _MultiSelectChipDialogState();
@@ -884,6 +893,9 @@ class _MultiSelectChipDialogState extends State<_MultiSelectChipDialog> {
   late final List<String> _selected;
   final TextEditingController _customController = TextEditingController();
   String? _warningText;
+
+  /// A custom entry is being checked with the AI service.
+  bool _checking = false;
 
   @override
   void initState() {
@@ -932,15 +944,44 @@ class _MultiSelectChipDialogState extends State<_MultiSelectChipDialog> {
     });
   }
 
-  void _addCustom() {
-    final raw = _customController.text.trim();
-    if (raw.isEmpty) return;
+  Future<void> _addCustom() async {
+    var raw = _customController.text.trim();
+    if (raw.isEmpty || _checking) return;
     if (_isBlocked(raw)) {
       setState(() {
         _warningText =
             '$raw conflicts with your allergy restrictions and cannot be added.';
       });
       return;
+    }
+    final check = widget.checkFood;
+    if (check != null) {
+      setState(() {
+        _checking = true;
+        _warningText = null;
+      });
+      final result = await check(raw);
+      if (!mounted) return;
+      setState(() => _checking = false);
+      if (!result.isFood) {
+        setState(() => _warningText = result.notFoodMessage);
+        return;
+      }
+      raw = result.name;
+      if (_isBlocked(raw)) {
+        setState(() {
+          _warningText =
+              '$raw conflicts with your allergy restrictions and cannot be added.';
+        });
+        return;
+      }
+      if (result.couldNotCheck) {
+        AppToast.show(
+          context,
+          message: result.addedAsTypedMessage,
+          type: AppToastType.warning,
+        );
+      }
     }
     setState(() {
       if (!_options.any((opt) => opt.toLowerCase() == raw.toLowerCase())) {
@@ -1011,6 +1052,7 @@ class _MultiSelectChipDialogState extends State<_MultiSelectChipDialog> {
                 Expanded(
                   child: TextField(
                     controller: _customController,
+                    enabled: !_checking,
                     decoration: InputDecoration(
                       hintText: widget.customHint,
                       isDense: true,
@@ -1028,10 +1070,18 @@ class _MultiSelectChipDialogState extends State<_MultiSelectChipDialog> {
                 ),
                 SizedBox(width: AppResponsive.value(context, 8)),
                 IconButton(
-                  onPressed: _addCustom,
-                  icon: const Icon(Icons.add_circle_rounded),
+                  onPressed: _checking ? null : _addCustom,
+                  icon: _checking
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.green,
+                          ),
+                        )
+                      : const Icon(Icons.add_circle_rounded),
                   color: AppColors.green,
-                  tooltip: 'Add',
+                  tooltip: _checking ? 'Checking food' : 'Add',
                 ),
               ],
             ),

@@ -12,6 +12,7 @@ import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../nutrition/domain/entities/food_nutrition_item.dart';
 import '../../../nutrition/presentation/bloc/food_catalog_bloc.dart';
+import '../../../nutrition/presentation/cubit/food_check_cubit.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
@@ -202,10 +203,59 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
     final fatCtrl = TextEditingController(text: '6');
     String? nameError;
     String? valuesError;
+    var checking = false;
+    final foodCheck = FoodCheckCubit.maybeOf(context);
 
     double? parse(TextEditingController ctrl) {
       final value = double.tryParse(ctrl.text.trim());
       return value == null || value < 0 ? null : value;
+    }
+
+    String show(double value) {
+      final rounded = (value * 10).round() / 10;
+      return rounded == rounded.roundToDouble()
+          ? rounded.toInt().toString()
+          : rounded.toString();
+    }
+
+    // Corrects the name and fills the values per 100 g with the AI (only
+    // the name is sent); the user can still change every value.
+    Future<void> fillInWithAi(
+      BuildContext dialogCtx,
+      StateSetter setDialogState,
+    ) async {
+      final name = nameCtrl.text.trim();
+      if (name.isEmpty) {
+        setDialogState(() => nameError = 'Enter a food name');
+        return;
+      }
+      setDialogState(() {
+        checking = true;
+        nameError = null;
+        valuesError = null;
+      });
+      final result = await foodCheck!.check(name);
+      // The dialog may have been closed while the AI answered.
+      if (!dialogCtx.mounted) return;
+      setDialogState(() {
+        checking = false;
+        final food = result.food;
+        if (!result.isFood) {
+          nameError = result.notFoodMessage;
+        } else if (food != null) {
+          nameCtrl.text = result.name;
+          calCtrl.text = show(food.caloriesPer100g);
+          protCtrl.text = show(food.proteinPer100g);
+          carbsCtrl.text = show(food.carbsPer100g);
+          fatCtrl.text = show(food.fatPer100g);
+        } else {
+          valuesError = result.outcome == FoodCheckOutcome.quota
+              ? 'The AI usage limit is reached for now. Enter the values '
+                    'yourself.'
+              : 'Couldn’t estimate “$name” right now. Enter '
+                    'the values yourself.';
+        }
+      });
     }
 
     showDialog<void>(
@@ -249,6 +299,30 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
                   const AddFoodCaption('Values per 100 g'),
                   const SizedBox(height: 12),
                   field('Food name', nameCtrl, number: false, error: nameError),
+                  if (foodCheck != null && foodCheck.canCheck)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: checking
+                            ? null
+                            : () => fillInWithAi(dialogCtx, setDialogState),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.green,
+                        ),
+                        icon: checking
+                            ? const SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.green,
+                                ),
+                              )
+                            : const Icon(Icons.auto_awesome_rounded, size: 18),
+                        label: Text(
+                          checking ? 'Checking food…' : 'Fill in with AI',
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   Row(
                     children: [

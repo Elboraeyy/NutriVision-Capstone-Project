@@ -61,6 +61,7 @@ import '../features/nutrition/domain/usecases/get_favorite_foods.dart';
 import '../features/nutrition/domain/usecases/search_foods.dart';
 import '../features/nutrition/domain/usecases/toggle_favorite_food.dart';
 import '../features/nutrition/presentation/bloc/food_catalog_bloc.dart';
+import '../features/nutrition/presentation/cubit/food_check_cubit.dart';
 import '../features/onboarding/data/datasources/onboarding_remote_data_source.dart';
 import '../features/onboarding/data/repositories/in_memory_onboarding_repository.dart';
 import '../features/onboarding/domain/repositories/onboarding_repository.dart';
@@ -408,6 +409,17 @@ class NutriVisionApp extends StatelessWidget {
                 repository: repository,
               );
             },
+          ),
+          // Typed food names (custom favorites, custom foods) checked with
+          // the AI service; without it (tests) names stay as typed.
+          BlocProvider(
+            create: (context) => FoodCheckCubit(
+              estimateFoodNutrition: foodEstimateRemoteDataSource == null
+                  ? null
+                  : EstimateFoodNutrition(
+                      context.read<FoodEstimateRepository>(),
+                    ),
+            ),
           ),
           BlocProvider(
             create: (context) {

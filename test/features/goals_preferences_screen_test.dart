@@ -6,12 +6,17 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/data/repositories/ai_food_estimate_repository.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/estimate_food_nutrition.dart';
+import 'package:nutrivision_capstone_project/features/nutrition/presentation/cubit/food_check_cubit.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/data/repositories/in_memory_onboarding_repository.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/domain/entities/onboarding_profile.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/domain/usecases/complete_onboarding.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/domain/usecases/save_onboarding_draft.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:nutrivision_capstone_project/features/profile/presentation/screens/goals_preferences_screen.dart';
+
+import 'fakes/food_estimate_fakes.dart';
 
 // Goals & Dietary Preferences (route `profile-preferences`).
 // Plan: agents/tests/features/goals_preferences.md.
@@ -45,6 +50,7 @@ Future<OnboardingBloc> _open(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   double textScale = 1.0,
+  FakeFoodEstimateRemote? foodRemote,
 }) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = size;
@@ -80,9 +86,20 @@ Future<OnboardingBloc> _open(
     ],
   );
   addTearDown(router.dispose);
+  final foodCheck = foodRemote == null
+      ? null
+      : FoodCheckCubit(
+          estimateFoodNutrition: EstimateFoodNutrition(
+            AiFoodEstimateRepository(remote: foodRemote),
+          ),
+        );
+  if (foodCheck != null) addTearDown(foodCheck.close);
   await tester.pumpWidget(
-    BlocProvider.value(
-      value: bloc,
+    MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: bloc),
+        if (foodCheck != null) BlocProvider.value(value: foodCheck),
+      ],
       child: MaterialApp.router(
         theme: AppTheme.light,
         routerConfig: router,
@@ -261,5 +278,60 @@ void main() {
         });
       }
     }
+  });
+
+  group('custom entries checked with AI', () {
+    Future<void> addCustom(
+      WidgetTester tester,
+      String hint,
+      String name,
+    ) async {
+      await tester.enterText(find.widgetWithText(TextField, hint), name);
+      await tester.tap(find.byTooltip('Add'));
+      await _flushUi(tester);
+    }
+
+    testWidgets('a liked food is added with the corrected name', (
+      tester,
+    ) async {
+      final remote = FakeFoodEstimateRemote({'koshary': koshariJson});
+      await _open(tester, foodRemote: remote);
+
+      await _tapVisible(tester, find.byTooltip('Edit foods you like'));
+      await tester.pumpAndSettle();
+      await addCustom(tester, 'Add a food you like', 'koshary');
+
+      expect(remote.asked, ['koshary']);
+      expect(find.widgetWithText(FilterChip, 'Koshari'), findsOneWidget);
+      expect(find.widgetWithText(FilterChip, 'koshary'), findsNothing);
+    });
+
+    testWidgets('a liked "food" that is not a food is refused in place', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        foodRemote: FakeFoodEstimateRemote({'my table': null}),
+      );
+
+      await _tapVisible(tester, find.byTooltip('Edit foods you like'));
+      await tester.pumpAndSettle();
+      await addCustom(tester, 'Add a food you like', 'my table');
+
+      expect(find.textContaining('doesn’t look like a food'), findsOneWidget);
+      expect(find.widgetWithText(FilterChip, 'my table'), findsNothing);
+    });
+
+    testWidgets('a custom allergy is never sent to the AI', (tester) async {
+      final remote = FakeFoodEstimateRemote(const {});
+      await _open(tester, foodRemote: remote);
+
+      await _tapVisible(tester, find.text('Edit allergies'));
+      await tester.pumpAndSettle();
+      await addCustom(tester, 'Add allergy (e.g. Mustard)', 'Mustard');
+
+      expect(remote.asked, isEmpty);
+      expect(find.widgetWithText(FilterChip, 'Mustard'), findsOneWidget);
+    });
   });
 }

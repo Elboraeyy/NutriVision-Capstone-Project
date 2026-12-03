@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_action_button.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../nutrition/presentation/cubit/food_check_cubit.dart';
 import '../bloc/onboarding_bloc.dart';
 import '../widgets/onboarding_widgets.dart';
 
@@ -23,57 +24,111 @@ class FoodPreferencesScreen extends StatelessWidget {
 
   void _showAddFavoriteDialog(BuildContext context) {
     final ctrl = TextEditingController();
+    final foodCheck = FoodCheckCubit.maybeOf(context);
+    var checking = false;
+    String? error;
     showDialog<void>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: AppColors.cream,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text(
-          'Add favorite food',
-          style: TextStyle(
-            color: AppColors.darkGreen,
-            fontWeight: FontWeight.w800,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          backgroundColor: AppColors.cream,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
           ),
-        ),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            hintText: 'e.g. Avocado, Greek yogurt, Chickpeas',
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: AppColors.mutedGreen),
+          title: const Text(
+            'Add favorite food',
+            style: TextStyle(
+              color: AppColors.darkGreen,
+              fontWeight: FontWeight.w800,
             ),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.green),
-            onPressed: () {
-              final value = ctrl.text.trim();
-              if (value.isEmpty) {
-                AppToast.show(
-                  dialogCtx,
-                  message: 'Enter a food name first.',
-                  type: AppToastType.warning,
-                );
-                return;
-              }
-              context.read<OnboardingBloc>().add(FavoriteFoodToggled(value));
-              Navigator.of(dialogCtx).pop();
-            },
-            child: const Text('Add'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            enabled: !checking,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              hintText: 'e.g. Avocado, Greek yogurt, Chickpeas',
+              errorText: error,
+              errorMaxLines: 3,
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: AppColors.mutedGreen),
+              ),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.green),
+              onPressed: checking
+                  ? null
+                  : () async {
+                      final value = ctrl.text.trim();
+                      if (value.isEmpty) {
+                        AppToast.show(
+                          dialogCtx,
+                          message: 'Enter a food name first.',
+                          type: AppToastType.warning,
+                        );
+                        return;
+                      }
+                      // The AI corrects the name (only the name is sent).
+                      setDialogState(() {
+                        checking = true;
+                        error = null;
+                      });
+                      final result =
+                          await foodCheck?.check(value) ??
+                          FoodCheckResult(
+                            FoodCheckOutcome.notChecked,
+                            name: value,
+                          );
+                      if (!dialogCtx.mounted || !context.mounted) return;
+                      if (!result.isFood) {
+                        setDialogState(() {
+                          checking = false;
+                          error = result.notFoodMessage;
+                        });
+                        return;
+                      }
+                      _addFavorite(context, result.name);
+                      Navigator.of(dialogCtx).pop();
+                      if (result.couldNotCheck) {
+                        AppToast.show(
+                          context,
+                          message: result.addedAsTypedMessage,
+                          type: AppToastType.warning,
+                        );
+                      }
+                    },
+              child: Text(checking ? 'Checking…' : 'Add'),
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  /// Selects [name] as a favorite, reusing the spelling of a listed food; a
+  /// food that is already selected stays selected.
+  void _addFavorite(BuildContext context, String name) {
+    final bloc = context.read<OnboardingBloc>();
+    final favorites = bloc.state.profile.favoriteFoods;
+    final lower = name.toLowerCase();
+    if (favorites.any((f) => f.toLowerCase() == lower)) return;
+    final listed = _baseFavorites.firstWhere(
+      (f) => f.toLowerCase() == lower,
+      orElse: () => name,
+    );
+    bloc.add(FavoriteFoodToggled(listed));
   }
 
   @override
