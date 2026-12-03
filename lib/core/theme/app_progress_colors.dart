@@ -28,4 +28,23 @@ abstract final class AppProgressColors {
     if (ratio >= .6) return amber;
     return base;
   }
+
+  /// Darker [amber] for text: at least 4.5:1 on the cream cards.
+  static const amberText = Color(0xFF8F6200);
+
+  /// Darker [orange] for text.
+  static const orangeText = Color(0xFFA84A18);
+
+  /// Darker [over] for text.
+  static const overText = Color(0xFFA8392F);
+
+  /// The text colour for [value] of [target] (owner request, 2026-12-03):
+  /// the same steps as [of], in shades that stay readable as text.
+  static Color textOf(num value, num target, {Color base = AppColors.green}) {
+    final color = of(value, target, base: base);
+    if (color == amber) return amberText;
+    if (color == orange) return orangeText;
+    if (color == over) return overText;
+    return base;
+  }
 }

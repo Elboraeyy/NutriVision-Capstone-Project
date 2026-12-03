@@ -30,3 +30,15 @@ colour is never the only sign.
 Executable tests: `test/features/progress_colors_test.dart` (thresholds, and
 the draft daily totals from the owner's screenshot: protein 91/155 base,
 carbs 260/207 red, fat 49/69 amber).
+
+### Home ring number (owner request, 2026-12-03)
+
+The calories number inside the Home ring follows the ring's step through
+`AppProgressColors.textOf`: green, then darker amber, orange, and red shades
+(`amberText`, `orangeText`, `overText`) that keep at least 4.5:1 contrast on
+the cream and surface-green cards (the ring colours themselves are 2.5–3.9:1,
+too light for text). "kcal consumed" stays muted green.
+
+Executable tests: `test/features/progress_colors_test.dart` (steps and
+contrast) and `test/features/home_screen_test.dart` (the number turns red
+over the goal; failed first: it stayed green).
