@@ -116,12 +116,12 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.ensureVisible(find.text('Review meal details'));
+        await tester.ensureVisible(find.text('Confirm'));
         await tester.pump();
-        await tester.tap(find.text('Review meal details'));
+        await tester.tap(find.text('Confirm'));
         await _flushUi(tester);
-        expect(find.byType(MealDetailsScreen), findsOneWidget);
-        expect(find.text('Confirm & save'), findsOneWidget);
+        expect(find.byType(MealDetailsScreen), findsNothing);
+        expect(find.text('Meal saved to diary'), findsOneWidget);
       },
     );
   }

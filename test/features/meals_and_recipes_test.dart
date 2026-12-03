@@ -317,10 +317,10 @@ void main() {
 
       expect(find.text('Make it your meal'), findsOneWidget);
       expect(find.text('Grilled chicken'), findsOneWidget);
-      expect(find.text('Review meal details'), findsOneWidget);
+      expect(find.text('Confirm'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Review meal details'));
-      await tester.tap(find.text('Review meal details'));
+      await tester.ensureVisible(find.text('Confirm'));
+      await tester.tap(find.text('Confirm'));
       await tester.pump();
       expect(find.text('Confirmed draft preview.'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));

@@ -205,7 +205,7 @@ void main() {
       find.text('Nutrition values are estimates, not medical advice.'),
       findsOneWidget,
     );
-    expect(find.text('Review meal details'), findsOneWidget);
+    expect(find.text('Confirm'), findsOneWidget);
     expect(find.text('Confirm & save'), findsNothing);
     expect(
       find.text('Saving adds this meal to your daily totals.'),
@@ -362,20 +362,22 @@ void main() {
     await _dismissToasts(tester);
   });
 
-  testWidgets('Review meal details opens Meal details review without saving', (
+  // Owner request, 2026-12-03: "Confirm" saves the scanned meal at once and
+  // shows the Meal saved popup (it used to open Meal details first).
+  testWidgets('Confirm saves the meal once and shows Meal saved', (
     tester,
   ) async {
     final repository = _FlakyMealsRepository();
     final bloc = await _pumpScanReview(tester, repository);
 
-    await _tapVisible(tester, find.text('Review meal details'));
+    await _tapVisible(tester, find.text('Confirm'));
     await _flushUi(tester);
+    await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('meal-details:review'), findsOneWidget);
-    expect(repository.saveAttempts, 0);
-    expect(bloc.state.meals, isEmpty);
-    // The draft stays for Meal details to show and save.
-    expect(bloc.state.draft, isNotNull);
+    expect(find.textContaining('meal-details:'), findsNothing);
+    expect(repository.saveAttempts, 1);
+    expect(bloc.state.meals, hasLength(1));
+    expect(find.text('Meal saved to diary'), findsOneWidget);
   });
 
   testWidgets('a zero portion blocks the review with a warning', (
@@ -404,7 +406,7 @@ void main() {
       },
     );
 
-    await _tapVisible(tester, find.text('Review meal details'));
+    await _tapVisible(tester, find.text('Confirm'));
     await tester.pump();
 
     expect(
@@ -427,7 +429,7 @@ void main() {
     );
 
     expect(find.text('No foods added yet'), findsOneWidget);
-    await _tapVisible(tester, find.text('Review meal details'));
+    await _tapVisible(tester, find.text('Confirm'));
     await tester.pump();
 
     expect(find.text('Add at least one food item first.'), findsOneWidget);

@@ -89,14 +89,16 @@ _DayTotals _dayTotals(BuildContext context, LoggedMeal savedMeal) {
 
 /// Shows the "Meal saved to diary" sheet with the logged meal summary and
 /// today's updated calorie and macro totals. Call it only after the save
-/// succeeded; the sheet itself is the success feedback.
-Future<void> showMealSavedConfirmation(
+/// succeeded; the sheet itself is the success feedback. Resolves to true when
+/// the user chose "View in diary" or "Return home", false when they closed
+/// it otherwise.
+Future<bool> showMealSavedConfirmation(
   BuildContext context, {
   required LoggedMeal savedMeal,
 }) async {
   final totals = _dayTotals(context, savedMeal);
 
-  await showModalBottomSheet<void>(
+  final chose = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.cream,
@@ -110,15 +112,16 @@ Future<void> showMealSavedConfirmation(
       meal: savedMeal,
       totals: totals,
       onViewDiary: () {
-        Navigator.of(sheetContext).pop();
+        Navigator.of(sheetContext).pop(true);
         GoRouter.maybeOf(context)?.goNamed('food-diary');
       },
       onReturnHome: () {
-        Navigator.of(sheetContext).pop();
+        Navigator.of(sheetContext).pop(true);
         GoRouter.maybeOf(context)?.go('/home');
       },
     ),
   );
+  return chose ?? false;
 }
 
 class _MealSavedSheet extends StatelessWidget {

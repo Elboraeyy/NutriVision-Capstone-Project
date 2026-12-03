@@ -21,6 +21,7 @@ import 'package:nutrivision_capstone_project/features/meals/domain/usecases/save
 import 'package:nutrivision_capstone_project/features/meals/presentation/bloc/meals_bloc.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_details_screen.dart';
 import 'package:nutrivision_capstone_project/features/meals/presentation/screens/meal_screen.dart';
+import 'package:nutrivision_capstone_project/features/home/presentation/screens/home_screen.dart';
 import 'package:nutrivision_capstone_project/main.dart';
 
 import 'fakes/meal_scan_fakes.dart';
@@ -240,8 +241,8 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('scan flow: Make it your meal → Meal details review, where '
-      'repeated taps on Confirm & save save one meal', (tester) async {
+  testWidgets('scan flow: Make it your meal → Confirm saves one meal and '
+      'shows Meal saved; closing it returns Home', (tester) async {
     SharedPreferences.setMockInitialValues({});
     _setPhoneViewport(tester);
     AppRouter.router.go('/home');
@@ -262,41 +263,27 @@ void main() {
     );
     await _flushUi(tester);
 
-    // Figma flow: the AI results are corrected first.
+    // The AI results are corrected, then "Confirm" saves (owner request,
+    // 2026-12-03: no Meal details step).
     expect(find.byType(MealScreen), findsOneWidget);
     expect(find.text('Make it your meal'), findsOneWidget);
-    await _tapVisible(tester, find.text('Review meal details'));
-    await _flushUi(tester);
-
-    expect(find.byType(MealDetailsScreen), findsOneWidget);
-    expect(find.text('AI scan review · Not saved yet'), findsNothing);
-    expect(find.text('Delete meal'), findsOneWidget);
-    expect(find.text('Edit meal'), findsNothing);
-    final bloc = tester
-        .element(find.byType(MealDetailsScreen))
-        .read<MealsBloc>();
+    final bloc = tester.element(find.byType(MealScreen)).read<MealsBloc>();
     final before = bloc.state.meals.length;
 
-    final add = find.text('Confirm & save');
-    await _tapVisible(tester, add);
-    await tester.pump();
-    if (add.evaluate().isNotEmpty) {
-      await tester.tap(add, warnIfMissed: false);
-    }
+    await _tapVisible(tester, find.text('Confirm'));
     await _flushUi(tester);
     await _flushUi(tester);
 
+    expect(find.byType(MealDetailsScreen), findsNothing);
     expect(bloc.state.meals.length, before + 1);
-    // One confirmation: Make it your meal underneath does not show another.
     expect(find.text('Meal saved to diary'), findsOneWidget);
 
-    Navigator.of(tester.element(find.text('Meal saved to diary'))).pop();
+    // Closing the popup by tapping outside it leaves the empty form for Home.
+    await tester.tapAt(const Offset(20, 40));
     await _flushUi(tester);
-    expect(find.text('Meal saved to diary'), findsNothing);
-    expect(find.text('Added to diary'), findsOneWidget);
-    await _tapVisible(tester, find.text('Added to diary'));
     await _flushUi(tester);
-    expect(bloc.state.meals.length, before + 1);
+    expect(find.byType(MealScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 
   testWidgets('review: Confirm & save is disabled while a save is in flight', (

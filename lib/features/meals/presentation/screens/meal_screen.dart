@@ -11,6 +11,7 @@ import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../domain/entities/logged_meal.dart';
 import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../bloc/meals_bloc.dart';
@@ -60,18 +61,6 @@ class _MealScreenState extends State<MealScreen> {
       );
       return;
     }
-    if (!draft.isEditing) {
-      _openReview(draft);
-      return;
-    }
-    final bloc = context.read<MealsBloc>();
-    setState(() => _stateAtConfirmStart = bloc.state);
-    bloc.add(const MealDraftConfirmed());
-  }
-
-  /// New meals are saved from Meal details (Figma flow: Make it your meal →
-  /// "Review meal details" → Meal details → "Confirm & save").
-  void _openReview(MealDraft draft) {
     if (!draft.foods.any((f) => f.numericAmount > 0)) {
       AppToast.show(
         context,
@@ -80,9 +69,18 @@ class _MealScreenState extends State<MealScreen> {
       );
       return;
     }
-    GoRouter.maybeOf(
-      context,
-    )?.pushNamed('meal-details', queryParameters: const {'mode': 'review'});
+    // New meals are saved here too: "Confirm" logs the meal and the Meal
+    // saved popup follows (owner request, 2026-12-03).
+    final bloc = context.read<MealsBloc>();
+    setState(() => _stateAtConfirmStart = bloc.state);
+    bloc.add(const MealDraftConfirmed());
+  }
+
+  /// The Meal saved popup. Its buttons open the Diary or Home; closing it
+  /// otherwise returns Home too, instead of an empty review form.
+  Future<void> _showSaved(GoRouter router, LoggedMeal saved) async {
+    final chose = await showMealSavedConfirmation(context, savedMeal: saved);
+    if (!chose && mounted) router.go('/home');
   }
 
   /// Ends an in-flight save. Returns true when [state] was its failure, which
@@ -197,8 +195,8 @@ class _MealScreenState extends State<MealScreen> {
         ),
         child: BlocConsumer<MealsBloc, MealsState>(
           listener: (context, state) {
-            // Only saves started here (editing a diary meal) are handled here;
-            // new meals are saved and confirmed on Meal details.
+            // Saves started here: a diary meal edited, or a new meal confirmed
+            // (owner request, 2026-12-03: no Meal details step).
             final startedHere = _stateAtConfirmStart != null;
             if (_settleSaveInFlight(state)) return;
             // Meal details on top reports its own save failures.
@@ -227,7 +225,7 @@ class _MealScreenState extends State<MealScreen> {
                   // Back to Home, where the updated totals show.
                   router.go('/home');
                 } else if (saved != null) {
-                  showMealSavedConfirmation(context, savedMeal: saved);
+                  _showSaved(router, saved);
                 } else {
                   AppToast.show(
                     context,
@@ -512,10 +510,8 @@ class _MealReviewBody extends StatelessWidget {
           ),
           SizedBox(height: AppResponsive.value(context, 16)),
           AppPrimaryPillButton(
-            label: draft.isEditing ? 'Update meal' : 'Review meal details',
-            icon: draft.isEditing
-                ? Icons.check_rounded
-                : Icons.arrow_outward_rounded,
+            label: draft.isEditing ? 'Update meal' : 'Confirm',
+            icon: Icons.check_rounded,
             onPressed: onConfirm,
           ),
           SizedBox(height: AppResponsive.value(context, 12)),
