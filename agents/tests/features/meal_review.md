@@ -98,3 +98,11 @@ cached frames for the buttons and the flow order:
   with database macros; missed food validation and Cancel; meal name and
   food name edit + Cancel with no exception and unchanged values; food
   rename + Save. The old pattern was checked to reproduce the error.
+
+## Food names with a capital (owner request, 2026-12-03)
+
+Food names from a scan, added by hand, or renamed start with a capital
+letter (`capitalizeFirst`: "penne pasta" → "Penne pasta"), like recipe
+ingredients; a scanned meal's name too. Meals saved earlier keep their
+names. Test: `test/features/food_name_case_test.dart` (failed first: lower
+case); `typed_food_check_test.dart` now expects "Koshary".

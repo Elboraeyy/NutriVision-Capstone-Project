@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/utils/display_name.dart';
+
 import '../../../../core/utils/allergens.dart';
 import '../../../nutrition/domain/entities/food_estimate_exception.dart';
 import '../../../nutrition/domain/entities/food_nutrition_item.dart';
@@ -329,7 +331,7 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
           () {
             final allergens = Allergens.detect([item.name]);
             return MealFoodItem(
-              name: item.name,
+              name: capitalizeFirst(item.name),
               amount: item.grams.round().toString(),
               caloriesPer100g: item.calories / item.grams * 100,
               proteinPer100g: item.protein / item.grams * 100,
@@ -352,7 +354,7 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     emit(
       state.copyWith(
         draft: MealDraft(
-          name: scanned.name,
+          name: capitalizeFirst(scanned.name),
           category: MealDraft.inferCategoryForTime(now),
           loggedAt: now,
           // The photo is not stored with the meal.
@@ -474,6 +476,7 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
       current = state.draft ?? current;
     }
 
+    resolved = resolved.copyWith(name: capitalizeFirst(resolved.name));
     final updatedFoods = List<MealFoodItem>.of(current.foods)..add(resolved);
     final updatedName =
         current.source == 'manual' &&
@@ -534,7 +537,9 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     }
 
     final nextFoods = List<MealFoodItem>.of(current.foods);
-    nextFoods[event.index] = updated;
+    nextFoods[event.index] = updated.copyWith(
+      name: capitalizeFirst(updated.name),
+    );
     emit(
       state.copyWith(
         draft: current.copyWith(foods: nextFoods),

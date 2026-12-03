@@ -208,7 +208,7 @@ void main() {
         final state = await _settled(bloc);
 
         final food = state.draft!.foods.single;
-        expect(food.name, 'koshary');
+        expect(food.name, 'Koshary'); // capital first letter (2026-12-03)
         expect(food.warning, isTrue);
         expect(state.notice, contains('rough estimate'));
         expect(state.noticeCounter, 1);

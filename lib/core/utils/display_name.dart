@@ -7,3 +7,12 @@ String displayName(String name) => name
     .where((word) => word.isNotEmpty)
     .map((word) => word[0].toUpperCase() + word.substring(1))
     .join(' ');
+
+/// [text] trimmed with its first letter in capitals ("penne pasta" →
+/// "Penne pasta"); the rest is unchanged. Used for food names, like recipe
+/// ingredients (owner request, 2026-12-03).
+String capitalizeFirst(String text) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return trimmed;
+  return trimmed[0].toUpperCase() + trimmed.substring(1);
+}
