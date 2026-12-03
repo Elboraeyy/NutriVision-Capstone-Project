@@ -6,6 +6,7 @@ import 'package:nutrivision_capstone_project/core/theme/app_progress_colors.dart
 import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/domain/entities/plan_nutrition.dart';
 import 'package:nutrivision_capstone_project/features/meal_plan/presentation/widgets/meal_plan_widgets.dart';
+import 'package:nutrivision_capstone_project/features/meals/presentation/widgets/food_diary_widgets.dart';
 
 // Progress colours by how close the value is to its goal (owner request,
 // 2026-12-03). Plan: agents/tests/features/shared-ui.md.
@@ -93,5 +94,41 @@ void main() {
     expect(barColor('Protein'), AppColors.darkGreen); // 59 %: base
     expect(barColor('Carbs'), AppProgressColors.over); // 126 %
     expect(barColor('Fat'), AppProgressColors.amber); // 71 %
+  });
+
+  // Owner report, 2026-12-03: the diary ring stayed green over the goal.
+  testWidgets('the diary ring and its number turn red over the goal', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: const Scaffold(
+          body: SingleChildScrollView(
+            child: DiaryIntakeCard(
+              intake: DiaryIntake(
+                consumedCalories: 2247,
+                goalCalories: 2000,
+                protein: 141,
+                proteinGoal: 142,
+                carbs: 96,
+                carbsGoal: 200,
+                fat: 145,
+                fatGoal: 76,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      tester.widget<Text>(find.text('2,247')).style?.color,
+      AppProgressColors.overText,
+    );
+    final ring = tester.widget<CircularProgressIndicator>(
+      find.byType(CircularProgressIndicator),
+    );
+    expect(ring.color, AppProgressColors.over);
   });
 }

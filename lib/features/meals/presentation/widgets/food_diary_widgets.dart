@@ -98,6 +98,14 @@ class DiaryIntakeCard extends StatelessWidget {
                 _DiaryCaloriesRing(
                   consumedCalories: intake.consumedCalories,
                   progress: intake.caloriesProgress,
+                  color: AppProgressColors.of(
+                    intake.consumedCalories,
+                    intake.goalCalories,
+                  ),
+                  textColor: AppProgressColors.textOf(
+                    intake.consumedCalories,
+                    intake.goalCalories,
+                  ),
                 ),
                 SizedBox(width: AppResponsive.value(context, 16)),
                 _DiaryCalorieBalance(intake: intake),
@@ -146,10 +154,17 @@ class _DiaryCaloriesRing extends StatelessWidget {
   const _DiaryCaloriesRing({
     required this.consumedCalories,
     required this.progress,
+    required this.color,
+    required this.textColor,
   });
 
   final int consumedCalories;
   final double progress;
+
+  /// Ring and number colours by how close the day is to its goal (owner
+  /// report, 2026-12-03); the number uses the darker text shade.
+  final Color color;
+  final Color textColor;
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +188,7 @@ class _DiaryCaloriesRing extends StatelessWidget {
                 strokeWidth: AppResponsive.value(context, 6),
                 strokeCap: StrokeCap.round,
                 backgroundColor: AppColors.trackGreen,
-                color: AppColors.green,
+                color: color,
               ),
             ),
             SizedBox(
@@ -186,7 +201,7 @@ class _DiaryCaloriesRing extends StatelessWidget {
                     Text(
                       formatDiaryNumber(consumedCalories),
                       style: TextStyle(
-                        color: AppColors.green,
+                        color: textColor,
                         fontSize: AppResponsive.font(context, 32),
                         fontWeight: FontWeight.w800,
                         height: 1.1,
