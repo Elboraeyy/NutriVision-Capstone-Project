@@ -14,6 +14,7 @@ import 'package:nutrivision_capstone_project/features/recommendations/domain/use
 import 'package:nutrivision_capstone_project/features/recommendations/domain/usecases/toggle_save_recipe.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/presentation/bloc/recommendations_bloc.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/presentation/screens/discover_screen.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/presentation/widgets/discover_widgets.dart';
 
 // Discover tab (route `discover`). Plan: agents/tests/features/discover.md.
 
@@ -209,22 +210,17 @@ void main() {
     expect(find.text('Saved to favorites'), findsNothing);
   });
 
-  testWidgets('a category chip filters the preview and can be reset', (
+  testWidgets('no category chips under the search (owner, 2026-12-03)', (
     tester,
   ) async {
     await _openDiscover(tester);
 
-    await _tapVisible(tester, find.text('Vegan'));
-    await _flushUi(tester);
-    final showAll = find.text('Show all categories');
-    if (showAll.evaluate().isNotEmpty) {
-      await _tapVisible(tester, showAll);
-      await _flushUi(tester);
-    } else {
-      await _tapVisible(tester, find.text('All'));
-      await _flushUi(tester);
+    for (final chip in ['High Protein', 'Quick & Easy', 'Seafood']) {
+      expect(find.widgetWithText(ChoiceChip, chip), findsNothing, reason: chip);
+      expect(find.text(chip), findsNothing, reason: chip);
     }
-
+    // The preference line stays.
+    expect(find.byType(PreferenceNotice), findsOneWidget);
     expect(find.text('See all recipes'), findsOneWidget);
   });
 

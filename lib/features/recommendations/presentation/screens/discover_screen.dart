@@ -25,17 +25,6 @@ class DiscoverScreen extends StatefulWidget {
 }
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
-  static const _categories = [
-    'All',
-    'High Protein',
-    'Quick & Easy',
-    'Vegetarian',
-    'Vegan',
-    'Seafood',
-  ];
-
-  String _selectedCategory = 'All';
-
   /// Floating "Chat with AI" shows its label near the top and while
   /// scrolling up, and collapses to its icon while scrolling down.
   bool _chatExpanded = true;
@@ -58,33 +47,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     }
     if (expanded != _chatExpanded) setState(() => _chatExpanded = expanded);
     return false;
-  }
-
-  bool _matchesCategory(Recipe recipe, String category) {
-    switch (category) {
-      case 'High Protein':
-        return recipe.proteinGrams >= 25 ||
-            recipe.categories.any((c) => c.toLowerCase().contains('protein'));
-      case 'Quick & Easy':
-        return recipe.difficulty.toLowerCase() == 'easy' ||
-            recipe.categories.any(
-              (c) =>
-                  c.toLowerCase().contains('quick') ||
-                  c.toLowerCase().contains('easy'),
-            );
-      case 'Vegetarian':
-        return recipe.dietaryTags.contains('vegetarian') ||
-            recipe.dietaryTags.contains('vegan');
-      case 'Vegan':
-        return recipe.dietaryTags.contains('vegan');
-      case 'Seafood':
-        return recipe.allergens.contains('Fish') ||
-            recipe.allergens.contains('Shellfish') ||
-            recipe.categories.any((c) => c.toLowerCase().contains('seafood')) ||
-            recipe.title.toLowerCase().contains('salmon');
-      default:
-        return true;
-    }
   }
 
   String _preferenceSummary(BuildContext context) {
@@ -186,10 +148,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   Widget _buildBody(BuildContext context, RecommendationsState state) {
     double v(double base) => AppResponsive.value(context, base);
     final featured = state.featuredRecipe;
-    final matching = state.recipes
-        .where((r) => r.id != featured?.id)
-        .where((r) => _matchesCategory(r, _selectedCategory))
-        .toList();
+    final matching = state.recipes.where((r) => r.id != featured?.id).toList();
     final preview = matching.take(DiscoverScreen.previewCount).toList();
     final loading =
         state.recipes.isEmpty &&
@@ -217,13 +176,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           ),
           SizedBox(height: v(18)),
           PreferenceNotice(summary: _preferenceSummary(context)),
-          SizedBox(height: v(16)),
-          DiscoverCategoryChips(
-            categories: _categories,
-            selected: _selectedCategory,
-            onSelected: (category) =>
-                setState(() => _selectedCategory = category),
-          ),
           SizedBox(height: v(22)),
           Semantics(
             header: true,
@@ -265,14 +217,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 onTap: () => _openRecipe(featured),
                 onSaveTap: () => _toggleSaved(featured),
               ),
-            if (preview.isEmpty && _selectedCategory != 'All') ...[
-              SizedBox(height: v(20)),
-              DiscoverStatusMessage(
-                title: 'No more "$_selectedCategory" recipes here',
-                actionLabel: 'Show all categories',
-                onAction: () => setState(() => _selectedCategory = 'All'),
-              ),
-            ],
             for (final recipe in preview) ...[
               SizedBox(
                 height: v(
