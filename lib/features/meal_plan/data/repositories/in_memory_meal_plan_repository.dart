@@ -562,6 +562,40 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
   }
 
   @override
+  Future<void> copyDay(DateTime from, List<DateTime> to) async {
+    final scope = await _ready();
+    final source = _plansByDate[_dateKey(from)];
+    if (source == null || source.meals.isEmpty) {
+      throw StateError('Nothing is planned on that day.');
+    }
+    final keys = <String>[];
+    for (final date in to) {
+      final key = _dateKey(date);
+      // Ids are scoped to the new day, so logging one day never ticks
+      // another.
+      final meals = [
+        for (var i = 0; i < source.meals.length; i++)
+          source.meals[i].copyWith(
+            id: _scopedMealId(source.meals[i].id, key, i),
+            isLogged: false,
+          ),
+      ];
+      _plansByDate[key] = DailyMealPlan(
+        date: DateTime(date.year, date.month, date.day),
+        formattedDate: _formatDate(date),
+        isToday: _sameDay(date, DateTime.now()),
+        nutrition: _nutritionFor(meals),
+        meals: meals,
+        statusNote: '${meals.length} planned meals · Copied',
+      );
+      keys.add(key);
+    }
+    _checkStillLoaded(scope);
+    await _persist(scope, keys);
+    _notifyChanges();
+  }
+
+  @override
   Future<void> approvePlan(List<DailyMealPlan> days) async {
     final scope = await _ready();
     if (days.isEmpty) return;

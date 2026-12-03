@@ -76,6 +76,14 @@ class MealPlanMealAdded extends MealPlanEvent {
   final PlannedMeal meal;
 }
 
+/// Copies the meals planned on [from] to the next [days] days.
+class MealPlanDayCopied extends MealPlanEvent {
+  const MealPlanDayCopied({required this.from, required this.days});
+
+  final DateTime from;
+  final int days;
+}
+
 /// Dispatched when approving and saving every day of the current draft.
 class MealPlanApproved extends MealPlanEvent {
   const MealPlanApproved();

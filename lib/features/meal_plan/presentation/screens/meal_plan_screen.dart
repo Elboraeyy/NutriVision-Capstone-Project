@@ -195,6 +195,14 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
 
   void _push(String name) => GoRouter.maybeOf(context)?.pushNamed(name);
 
+  /// Copies the shown day to the next days the user picks.
+  Future<void> _copyDay(DateTime date) async {
+    final bloc = context.read<MealPlanBloc>();
+    final days = await showCopyPlanDaySheet(context);
+    if (days == null || !mounted) return;
+    bloc.add(MealPlanDayCopied(from: date, days: days));
+  }
+
   void _changeDate(DateTime date) =>
       context.read<MealPlanBloc>().add(MealPlanDateChanged(date));
 
@@ -314,6 +322,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
               title: DateFormat('EEEE, MMM d').format(plan.date),
               summary: plan.effectiveStatusNote,
               onEditPlan: () => _push('edit-meal-plan'),
+              onCopyDay: plan.meals.isEmpty ? null : () => _copyDay(plan.date),
             ),
             SizedBox(height: v(12)),
             if (plan.meals.isEmpty)

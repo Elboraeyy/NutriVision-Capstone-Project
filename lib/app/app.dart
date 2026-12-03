@@ -30,6 +30,7 @@ import '../features/meal_plan/data/repositories/in_memory_meal_plan_repository.d
 import '../features/meal_plan/domain/repositories/meal_plan_repository.dart';
 import '../features/meal_plan/domain/usecases/add_meal_to_plan.dart';
 import '../features/meal_plan/domain/usecases/approve_meal_plan.dart';
+import '../features/meal_plan/domain/usecases/copy_meal_plan_day.dart';
 import '../features/meal_plan/domain/usecases/cycle_alternative_meal.dart';
 import '../features/meal_plan/domain/usecases/generate_ai_meal_plan.dart';
 import '../features/meal_plan/domain/usecases/get_meal_plan.dart';
@@ -443,6 +444,7 @@ class NutriVisionApp extends StatelessWidget {
                 generateAiMealPlan: GenerateAiMealPlan(repository),
                 cycleAlternativeMeal: CycleAlternativeMeal(repository),
                 approveMealPlan: ApproveMealPlan(repository),
+                copyMealPlanDay: CopyMealPlanDay(repository),
                 addMealToPlan: AddMealToPlan(repository),
                 repository: repository,
               )..add(const MealPlanStarted());
