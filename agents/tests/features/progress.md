@@ -92,3 +92,11 @@ the top.
 Executable tests: `test/features/progress_pinned_test.dart` (both pages pin
 and unpin; it fits at 320 and 430 wide with text scale 1.3; all failed
 first).
+
+### Pinned card alone on top (owner report, 2026-12-04)
+
+The page scrolling under the pinned header showed around the compact card. A
+cream backdrop (`pinned-backdrop`) now covers the screen from the top to below
+the card, so only the green header and the card show there. Test: the
+"pins its header" cases in `progress_pinned_test.dart` check the backdrop
+(failed first: no backdrop).

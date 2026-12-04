@@ -52,6 +52,24 @@ void main() {
       // The pinned title (Progress is also the tab's label).
       expect(find.text(title), findsWidgets);
 
+      // Owner report, 2026-12-04: the page showed through around the pinned
+      // card. A cream backdrop covers everything from the top of the screen
+      // to below the card, so only the card shows there.
+      final backdrop = find.byKey(const ValueKey('pinned-backdrop'));
+      expect(backdrop, findsOneWidget);
+      final backdropRect = tester.getRect(backdrop);
+      final cardRect = tester.getRect(pinned());
+      expect(backdropRect.top, 0);
+      expect(backdropRect.left, 0);
+      expect(backdropRect.right, 390);
+      expect(backdropRect.bottom, greaterThan(cardRect.bottom));
+      expect(
+        (tester.widget<Container>(backdrop).decoration as BoxDecoration?)
+                ?.color ??
+            tester.widget<Container>(backdrop).color,
+        const Color(0xFFF7F4EC),
+      );
+
       // Tapping the summary goes back to the top, where the full card is.
       await tester.tap(pinned());
       await settle(tester);

@@ -151,6 +151,14 @@ class _PinnedHeader extends StatelessWidget {
         height: top + v(124),
         child: Stack(
           children: [
+            // Cream behind the header and card, so the page scrolling under
+            // them is hidden and only the compact card shows (owner report,
+            // 2026-12-04).
+            Container(
+              key: const ValueKey('pinned-backdrop'),
+              height: top + v(124),
+              color: AppColors.cream,
+            ),
             Container(
               height: top + v(84),
               padding: EdgeInsets.fromLTRB(v(20), top + v(14), v(20), 0),
