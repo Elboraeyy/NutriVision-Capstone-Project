@@ -41,11 +41,12 @@ void main() {
     ('/progress', 'Your progress.'),
     ('/progress/insights', 'Nutrition insights.'),
   ]) {
-    // Owner request, 2026-12-04 (same as Home): the green header stays still,
-    // the nutrition card rises with the page and, at the top of the screen,
+    // Owner request, 2026-12-04 (same as Home): the green header scrolls up
+    // with the page, and the nutrition card, at the top of the screen,
     // shrinks with an animation into the compact summary.
-    testWidgets('$title keeps its header still and shrinks the card at the '
-        'top', (tester) async {
+    testWidgets('$title scrolls its header and shrinks the card at the top', (
+      tester,
+    ) async {
       await open(tester, route, const Size(390, 844));
       expect(pinned(), findsNothing);
       final headerTop = tester.getRect(find.text(title)).top;
@@ -53,7 +54,10 @@ void main() {
       await tester.dragFrom(const Offset(195, 600), const Offset(0, -60));
       await settle(tester);
       expect(offset(tester), greaterThan(20));
-      expect(tester.getRect(find.text(title)).top, headerTop);
+      expect(
+        headerTop - tester.getRect(find.text(title)).top,
+        closeTo(offset(tester), 1),
+      );
       expect(pinned(), findsNothing);
 
       await tester.dragFrom(const Offset(195, 600), const Offset(0, -400));
@@ -68,8 +72,6 @@ void main() {
       expect(tester.getRect(card).height, closeTo(66, .5));
       expect(tester.getRect(card).height, lessThan(mid));
       expect(tester.getRect(card).top, closeTo(8, .5));
-      // The header did not move.
-      expect(tester.getRect(find.text(title)).top, headerTop);
 
       // Tapping the summary goes back to the top, where the full card is.
       await tester.tap(pinned());

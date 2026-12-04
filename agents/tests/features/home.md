@@ -116,3 +116,12 @@ on a floating card scrolls the page (`AppScrollForwarder`). Tests:
 `home_screen_test.dart` group pinned nutrition summary (header still, card
 moves with the page, mid-animation height then 70 high at the top, back to
 full; the first and third failed first). Renders: `build/visual_review/b/`.
+
+### Header scrolls with the page again (owner request, 2026-12-04, later)
+
+The fixed header did not work for the owner. The green header (Home, Progress,
+Nutrition insights) scrolls up with the page again, with no fading text; the
+status bar strip stays green. The nutrition card still shrinks into the
+compact card when it reaches the top of the screen. Tests: "the green header
+moves up with the page" (`home_screen_test.dart`) and "scrolls its header and
+shrinks the card at the top" (`progress_pinned_test.dart`) failed first.

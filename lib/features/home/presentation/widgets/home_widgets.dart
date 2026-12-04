@@ -21,10 +21,10 @@ String _formatNumber(int value) => _homeNumberFormat.format(value);
 
 /// The Home dashboard: green header, the scrollable content, the floating
 /// navigation, and the nutrition card overlaid on top (owner request,
-/// 2026-12-04). The green header stays still while the page scrolls under
-/// it; the nutrition card moves up with the page, and once it reaches the
-/// top of the screen it shrinks into a compact card that stays there.
-/// Tapping the compact card returns to the top.
+/// 2026-12-04). The green header and the nutrition card move up with the
+/// page (the status bar stays green); once the card reaches the top of the
+/// screen it shrinks into a compact card that stays there. Tapping the
+/// compact card returns to the top.
 class _HomeLayout extends StatefulWidget {
   const _HomeLayout({
     required this.dashboard,
@@ -95,18 +95,19 @@ class _HomeLayoutState extends State<_HomeLayout> {
   Widget build(BuildContext context) {
     final summary = widget.dashboard.nutrition;
     return AppOverlayScaffold(
-      // The header stays still. Its text fades as the card rises over it.
+      // The header scrolls up with the page.
       header: AnimatedBuilder(
         animation: _scroll,
         // Fixed height behind the card: its text scales less than the page.
-        builder: (context, child) => MediaQuery.withClampedTextScaling(
+        child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.15,
           child: _HomeHeader(
             dashboard: widget.dashboard,
             userName: widget.userName,
-            contentOpacity: (1 - _offset / _travel).clamp(0.0, 1.0),
           ),
         ),
+        builder: (context, child) =>
+            Transform.translate(offset: Offset(0, -_offset), child: child),
       ),
       body: Stack(
         children: [
@@ -121,7 +122,7 @@ class _HomeLayoutState extends State<_HomeLayout> {
             ),
           ),
           // While pinned, the rest of the full card keeps scrolling with the
-          // page under the header, so no gap is left where it was.
+          // page, so no gap is left where it was.
           if (_pinned)
             Positioned(
               top: AppOverlayScaffold.contentTop(context, _kNutritionCardTop),
@@ -144,8 +145,8 @@ class _HomeLayoutState extends State<_HomeLayout> {
         ],
       ),
       foregrounds: [
-        // The full card moves up with the page over the header; while
-        // pinned, the shrunk card at the top takes its place.
+        // The full card moves up with the page; while pinned, the shrunk
+        // card at the top takes its place.
         Positioned(
           top: AppOverlayScaffold.contentTop(context, _kNutritionCardTop),
           left: AppResponsive.value(context, _kHomeSidePadding),
@@ -172,6 +173,14 @@ class _HomeLayoutState extends State<_HomeLayout> {
               ),
             ),
           ),
+        ),
+        // The status bar stays green while the header scrolls away.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: MediaQuery.paddingOf(context).top,
+          child: const ColoredBox(color: AppColors.green),
         ),
         Positioned(
           top: 0,
@@ -250,17 +259,10 @@ class _HomeBody extends StatelessWidget {
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({
-    required this.dashboard,
-    required this.userName,
-    this.contentOpacity = 1,
-  });
+  const _HomeHeader({required this.dashboard, required this.userName});
 
   final HomeDashboard dashboard;
   final String? userName;
-
-  /// The text fades out as the nutrition card rises over the header.
-  final double contentOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -287,13 +289,7 @@ class _HomeHeader extends StatelessWidget {
         ),
       ),
       alignment: Alignment.topLeft,
-      child: IgnorePointer(
-        ignoring: contentOpacity < .5,
-        child: Opacity(
-          opacity: contentOpacity,
-          child: _headerContent(context, name),
-        ),
-      ),
+      child: _headerContent(context, name),
     );
   }
 

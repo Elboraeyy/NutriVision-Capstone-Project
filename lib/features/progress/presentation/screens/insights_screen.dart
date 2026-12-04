@@ -153,14 +153,13 @@ class InsightsScreen extends StatelessWidget {
       child: BlocBuilder<ProgressBloc, ProgressState>(
         builder: (context, state) => ProgressScrollFrame(
           comparisons: state.snapshot?.comparisons ?? const [],
-          header: (contentOpacity) => ProgressTabHeader(
+          header: ProgressTabHeader(
             title: 'Nutrition insights.',
             subtitle: 'Small, practical steps. No guesswork.',
             bodyHeight: headerHeight,
             backLabel: 'Progress',
             onBack: () => _goBack(context),
             onProfileTap: () => _onNavSelected(context, 4),
-            contentOpacity: contentOpacity,
             bottom: InsightsPeriodPill(
               label: periodLabel(state.selectedRange, DateTime.now()),
               onTap: () => _openPeriodPicker(context, state.selectedRange),
