@@ -19,6 +19,7 @@ import '../bloc/meal_plan_bloc.dart';
 import '../widgets/meal_plan_widgets.dart';
 import '../widgets/planned_meal_preview.dart';
 import '../../../../core/utils/calendar_days.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 /// Meal Plan tab (Figma "Meal Plan", 206:5249).
 class MealPlanScreen extends StatefulWidget {
@@ -288,7 +289,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+        children: AppEntrance.list([
           AppSegmentedTabs(
             labels: const ['Plan', 'Diary'],
             selected: 0,
@@ -353,7 +354,7 @@ class _MealPlanScreenState extends State<MealPlanScreen> {
                 ),
               ],
           ],
-        ],
+        ]),
       ),
     );
   }

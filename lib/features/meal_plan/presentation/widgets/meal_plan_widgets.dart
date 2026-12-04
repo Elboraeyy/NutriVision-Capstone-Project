@@ -6,6 +6,7 @@ import '../../../../core/theme/app_progress_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../domain/entities/plan_nutrition.dart';
 import '../../domain/entities/planned_meal.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 // Meal Plan tab sections, matching the Figma "Meal Plan" frame (206:5249) at
 // the 390 reference width. See docs/figma/meal_plan/meal-plan/design-notes.md.
@@ -300,15 +301,18 @@ class _MacroProgressTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(
                 AppResponsive.value(context, 4),
               ),
-              child: LinearProgressIndicator(
+              child: AppAnimatedProgress(
                 value: progress,
-                minHeight: AppResponsive.value(context, 4),
-                backgroundColor: Colors.white.withValues(alpha: .6),
-                valueColor: AlwaysStoppedAnimation(
-                  AppProgressColors.of(
-                    current,
-                    target,
-                    base: AppColors.darkGreen,
+                builder: (context, animated) => LinearProgressIndicator(
+                  value: animated,
+                  minHeight: AppResponsive.value(context, 4),
+                  backgroundColor: Colors.white.withValues(alpha: .6),
+                  valueColor: AlwaysStoppedAnimation(
+                    AppProgressColors.of(
+                      current,
+                      target,
+                      base: AppColors.darkGreen,
+                    ),
                   ),
                 ),
               ),
@@ -760,122 +764,125 @@ class PlannedMealCard extends StatelessWidget {
         '${meal.fatGrams} g fat';
     final allergens = _allergenLine;
 
-    return Material(
-      color: color ?? Color(meal.tileColorHex),
-      borderRadius: radius,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(v(14), v(14), v(14), v(16)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                button: onTap != null,
-                label:
-                    '$slot, ${meal.title}, estimated ${meal.calories} '
-                    'kilocalories. $macros.'
-                    '${allergens == null ? '' : ' $allergens.'}'
-                    '${meal.isLogged ? ' Logged.' : ''}'
-                    '${onTap != null && tapLabel != null ? ' $tapLabel.' : ''}',
-                excludeSemantics: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        _PlannedMealPhoto(imageUrl: meal.imageUrl, size: 88),
-                        SizedBox(width: v(14)),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                slot,
-                                style: TextStyle(
-                                  color: AppColors.mutedGreen,
-                                  fontSize: AppResponsive.font(context, 13),
+    return AppPressable(
+      scale: .98,
+      child: Material(
+        color: color ?? Color(meal.tileColorHex),
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(v(14), v(14), v(14), v(16)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  button: onTap != null,
+                  label:
+                      '$slot, ${meal.title}, estimated ${meal.calories} '
+                      'kilocalories. $macros.'
+                      '${allergens == null ? '' : ' $allergens.'}'
+                      '${meal.isLogged ? ' Logged.' : ''}'
+                      '${onTap != null && tapLabel != null ? ' $tapLabel.' : ''}',
+                  excludeSemantics: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          _PlannedMealPhoto(imageUrl: meal.imageUrl, size: 88),
+                          SizedBox(width: v(14)),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  slot,
+                                  style: TextStyle(
+                                    color: AppColors.mutedGreen,
+                                    fontSize: AppResponsive.font(context, 13),
+                                  ),
                                 ),
-                              ),
-                              SizedBox(height: v(4)),
-                              Text(
-                                meal.title,
-                                style: TextStyle(
-                                  color: AppColors.darkGreen,
-                                  fontSize: AppResponsive.font(context, 16),
-                                  fontWeight: FontWeight.w800,
+                                SizedBox(height: v(4)),
+                                Text(
+                                  meal.title,
+                                  style: TextStyle(
+                                    color: AppColors.darkGreen,
+                                    fontSize: AppResponsive.font(context, 16),
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
-                              ),
-                              SizedBox(height: v(4)),
-                              Text(
-                                'Est. ${meal.calories} kcal',
-                                style: TextStyle(
-                                  color: AppColors.darkGreen,
-                                  fontSize: AppResponsive.font(context, 14),
-                                  fontWeight: FontWeight.w600,
+                                SizedBox(height: v(4)),
+                                Text(
+                                  'Est. ${meal.calories} kcal',
+                                  style: TextStyle(
+                                    color: AppColors.darkGreen,
+                                    fontSize: AppResponsive.font(context, 14),
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (!showActions) ...[
-                          SizedBox(width: v(8)),
-                          if (meal.isLogged || onLogMeal != null)
-                            _MealCheckButton(
-                              mealTitle: meal.title,
-                              isLogged: meal.isLogged,
-                              onPressed: onLogMeal,
+                              ],
                             ),
+                          ),
+                          if (!showActions) ...[
+                            SizedBox(width: v(8)),
+                            if (meal.isLogged || onLogMeal != null)
+                              _MealCheckButton(
+                                mealTitle: meal.title,
+                                isLogged: meal.isLogged,
+                                onPressed: onLogMeal,
+                              ),
+                          ],
                         ],
-                      ],
-                    ),
-                    SizedBox(height: v(12)),
-                    Text(
-                      macros,
-                      style: TextStyle(
-                        color: AppColors.darkGreen,
-                        fontSize: AppResponsive.font(context, 14),
                       ),
-                    ),
-                    if (allergens != null) ...[
                       SizedBox(height: v(12)),
                       Text(
-                        allergens,
+                        macros,
                         style: TextStyle(
                           color: AppColors.darkGreen,
-                          fontSize: AppResponsive.font(context, 13),
-                          fontWeight: FontWeight.w700,
+                          fontSize: AppResponsive.font(context, 14),
                         ),
                       ),
+                      if (allergens != null) ...[
+                        SizedBox(height: v(12)),
+                        Text(
+                          allergens,
+                          style: TextStyle(
+                            color: AppColors.darkGreen,
+                            fontSize: AppResponsive.font(context, 13),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              if (showActions) ...[
-                SizedBox(height: v(14)),
-                _CardActionButton(
-                  label: isCycling ? 'Generating…' : 'Generate new meal',
-                  semanticsLabel:
-                      'Generate a new meal instead of ${meal.title}',
-                  icon: Icons.sync_rounded,
-                  busy: isCycling,
-                  onPressed: actionsEnabled && !isCycling
-                      ? onCycleAlternative
-                      : null,
-                ),
-                SizedBox(height: v(12)),
-                _CardActionButton(
-                  label: replaceLabel,
-                  semanticsLabel:
-                      'Replace ${meal.title} with a Discover recipe',
-                  icon: Icons.arrow_outward_rounded,
-                  onPressed: actionsEnabled && !isCycling
-                      ? onReplaceFromDiscover
-                      : null,
-                ),
+                if (showActions) ...[
+                  SizedBox(height: v(14)),
+                  _CardActionButton(
+                    label: isCycling ? 'Generating…' : 'Generate new meal',
+                    semanticsLabel:
+                        'Generate a new meal instead of ${meal.title}',
+                    icon: Icons.sync_rounded,
+                    busy: isCycling,
+                    onPressed: actionsEnabled && !isCycling
+                        ? onCycleAlternative
+                        : null,
+                  ),
+                  SizedBox(height: v(12)),
+                  _CardActionButton(
+                    label: replaceLabel,
+                    semanticsLabel:
+                        'Replace ${meal.title} with a Discover recipe',
+                    icon: Icons.arrow_outward_rounded,
+                    onPressed: actionsEnabled && !isCycling
+                        ? onReplaceFromDiscover
+                        : null,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

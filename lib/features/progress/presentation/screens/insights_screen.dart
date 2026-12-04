@@ -14,6 +14,7 @@ import '../bloc/progress_bloc.dart';
 import '../widgets/progress_scroll_frame.dart';
 import '../widgets/progress_widgets.dart';
 import '../../../../core/utils/calendar_days.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 /// Insights (Figma "Insights", 206:6202, route `insights`): today's (or the
 /// period's average) nutrition against the targets, a next-meal idea, the
@@ -309,40 +310,45 @@ class InsightsScreen extends StatelessWidget {
                       'daily targets. Values are labeled in kcal or g.',
           ),
         ),
-        SizedBox(height: v(20)),
-        NextMealIdeaCard(
-          contextLabel: isToday ? 'Today only' : 'Based on your average',
-          suggestion: suggestion,
-          onAction: router == null
-              ? null
-              : () => router.goNamed(suggestion.targetRouteName),
-        ),
-        SizedBox(height: v(20)),
-        NutritionTipsSection(
-          tips: snapshot.tips,
-          onOpenRecipe: (id) =>
-              router?.pushNamed('recipe-details', queryParameters: {'id': id}),
-          onOpenRoute: (name) =>
-              name == 'home' ? router?.goNamed(name) : router?.pushNamed(name),
-          onAskAi: (prompt) =>
-              router?.pushNamed('ai-chat', queryParameters: {'q': prompt}),
-        ),
-        if (snapshot.tips.isNotEmpty) SizedBox(height: v(8)),
-        InsightsPatternCard(
-          title: pattern.hasEnoughData
-              ? pattern.title
-              : 'Patterns need more time',
-          coverage: '$patternSpan · ${pattern.coverageLabel}',
-          description: pattern.description,
-        ),
-        SizedBox(height: v(24)),
-        InsightsNoteSection(
-          body:
-              'Food nutrition may include estimates. Suggested meals '
-              'aren’t logged food and don’t count toward these totals. '
-              'Targets are your current settings.'
-              '${isToday ? '' : ' ${snapshot.transparencyDescription}'}',
-        ),
+        ...AppEntrance.list(startIndex: 1, [
+          SizedBox(height: v(20)),
+          NextMealIdeaCard(
+            contextLabel: isToday ? 'Today only' : 'Based on your average',
+            suggestion: suggestion,
+            onAction: router == null
+                ? null
+                : () => router.goNamed(suggestion.targetRouteName),
+          ),
+          SizedBox(height: v(20)),
+          NutritionTipsSection(
+            tips: snapshot.tips,
+            onOpenRecipe: (id) => router?.pushNamed(
+              'recipe-details',
+              queryParameters: {'id': id},
+            ),
+            onOpenRoute: (name) => name == 'home'
+                ? router?.goNamed(name)
+                : router?.pushNamed(name),
+            onAskAi: (prompt) =>
+                router?.pushNamed('ai-chat', queryParameters: {'q': prompt}),
+          ),
+          if (snapshot.tips.isNotEmpty) SizedBox(height: v(8)),
+          InsightsPatternCard(
+            title: pattern.hasEnoughData
+                ? pattern.title
+                : 'Patterns need more time',
+            coverage: '$patternSpan · ${pattern.coverageLabel}',
+            description: pattern.description,
+          ),
+          SizedBox(height: v(24)),
+          InsightsNoteSection(
+            body:
+                'Food nutrition may include estimates. Suggested meals '
+                'aren’t logged food and don’t count toward these totals. '
+                'Targets are your current settings.'
+                '${isToday ? '' : ' ${snapshot.transparencyDescription}'}',
+          ),
+        ]),
       ],
     );
   }

@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_scroll_forwarder.dart';
 import '../../../../core/widgets/app_shrinking_pinned_card.dart';
 import '../../domain/entities/nutrient_comparison.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 /// Progress and Nutrition insights frame (owner request, 2026-12-04, same
 /// as Home): the green [header] and the page's nutrition card (wrapped with
@@ -317,16 +318,20 @@ class _CompactSummary extends StatelessWidget {
                           SizedBox(height: v(4)),
                           ClipRRect(
                             borderRadius: BorderRadius.circular(v(4)),
-                            child: LinearProgressIndicator(
+                            child: AppAnimatedProgress(
                               value: macro.progress,
-                              minHeight: 3,
-                              backgroundColor: AppColors.green.withValues(
-                                alpha: .13,
-                              ),
-                              color: AppProgressColors.of(
-                                macro.consumed,
-                                macro.target,
-                              ),
+                              builder: (context, animated) =>
+                                  LinearProgressIndicator(
+                                    value: animated,
+                                    minHeight: 3,
+                                    backgroundColor: AppColors.green.withValues(
+                                      alpha: .13,
+                                    ),
+                                    color: AppProgressColors.of(
+                                      macro.consumed,
+                                      macro.target,
+                                    ),
+                                  ),
                             ),
                           ),
                         ],

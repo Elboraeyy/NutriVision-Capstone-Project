@@ -7,6 +7,7 @@ import '../../../../core/utils/amount_left.dart';
 import '../../../../core/theme/app_progress_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_food_image.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 // Sections of the Food Diary screen, matching the Figma "View In diary" frame
 // (206:7319) at the 390 reference width. See
@@ -185,12 +186,15 @@ class _DiaryCaloriesRing extends StatelessWidget {
             SizedBox(
               width: size,
               height: size,
-              child: CircularProgressIndicator(
+              child: AppAnimatedProgress(
                 value: progress,
-                strokeWidth: AppResponsive.value(context, 6),
-                strokeCap: StrokeCap.round,
-                backgroundColor: AppColors.trackGreen,
-                color: color,
+                builder: (context, animated) => CircularProgressIndicator(
+                  value: animated,
+                  strokeWidth: AppResponsive.value(context, 6),
+                  strokeCap: StrokeCap.round,
+                  backgroundColor: AppColors.trackGreen,
+                  color: color,
+                ),
               ),
             ),
             SizedBox(
@@ -329,11 +333,14 @@ class _DiaryMacroTile extends StatelessWidget {
             SizedBox(height: AppResponsive.value(context, 5)),
             ClipRRect(
               borderRadius: BorderRadius.circular(100),
-              child: LinearProgressIndicator(
+              child: AppAnimatedProgress(
                 value: progress,
-                minHeight: 3,
-                backgroundColor: AppColors.green.withValues(alpha: .13),
-                color: AppProgressColors.of(consumed, goal),
+                builder: (context, animated) => LinearProgressIndicator(
+                  value: animated,
+                  minHeight: 3,
+                  backgroundColor: AppColors.green.withValues(alpha: .13),
+                  color: AppProgressColors.of(consumed, goal),
+                ),
               ),
             ),
             SizedBox(height: AppResponsive.value(context, 4)),
@@ -469,93 +476,96 @@ class DiaryMealCard extends StatelessWidget {
     final radius = borderRadius(context);
     final macros =
         '$proteinGrams g protein · $carbsGrams g carbs · $fatGrams g fat';
-    return Semantics(
-      button: true,
-      label:
-          '$name, $statusLabel, estimated ${formatDiaryNumber(calories)} '
-          'kilocalories, $macros. Open meal details',
-      excludeSemantics: true,
-      customSemanticsActions: onDelete == null
-          ? null
-          : {const CustomSemanticsAction(label: 'Delete'): onDelete!},
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: Ink(
-            padding: EdgeInsets.fromLTRB(
-              AppResponsive.value(context, 16),
-              AppResponsive.value(context, 14),
-              AppResponsive.value(context, 16),
-              AppResponsive.value(context, 12),
-            ),
-            decoration: BoxDecoration(color: color, borderRadius: radius),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    AppFoodImage(
-                      imageUrl: imageUrl,
-                      size: AppResponsive.value(context, 52),
-                      fallbackIcon: fallbackIcon,
-                    ),
-                    SizedBox(width: AppResponsive.value(context, 12)),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            statusLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppColors.mutedGreen,
-                              fontSize: AppResponsive.font(context, 12),
-                            ),
-                          ),
-                          SizedBox(height: AppResponsive.value(context, 3)),
-                          Text(
-                            name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppColors.darkGreen,
-                              fontSize: AppResponsive.font(context, 15),
-                              fontWeight: FontWeight.w800,
-                              height: 1.2,
-                            ),
-                          ),
-                        ],
+    return AppPressable(
+      scale: .98,
+      child: Semantics(
+        button: true,
+        label:
+            '$name, $statusLabel, estimated ${formatDiaryNumber(calories)} '
+            'kilocalories, $macros. Open meal details',
+        excludeSemantics: true,
+        customSemanticsActions: onDelete == null
+            ? null
+            : {const CustomSemanticsAction(label: 'Delete'): onDelete!},
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Ink(
+              padding: EdgeInsets.fromLTRB(
+                AppResponsive.value(context, 16),
+                AppResponsive.value(context, 14),
+                AppResponsive.value(context, 16),
+                AppResponsive.value(context, 12),
+              ),
+              decoration: BoxDecoration(color: color, borderRadius: radius),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      AppFoodImage(
+                        imageUrl: imageUrl,
+                        size: AppResponsive.value(context, 52),
+                        fallbackIcon: fallbackIcon,
                       ),
-                    ),
-                    SizedBox(width: AppResponsive.value(context, 8)),
-                    Icon(
-                      Icons.chevron_right_rounded,
+                      SizedBox(width: AppResponsive.value(context, 12)),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              statusLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.mutedGreen,
+                                fontSize: AppResponsive.font(context, 12),
+                              ),
+                            ),
+                            SizedBox(height: AppResponsive.value(context, 3)),
+                            Text(
+                              name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.darkGreen,
+                                fontSize: AppResponsive.font(context, 15),
+                                fontWeight: FontWeight.w800,
+                                height: 1.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(width: AppResponsive.value(context, 8)),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.darkGreen,
+                        size: AppResponsive.value(context, 22),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: AppResponsive.value(context, 10)),
+                  Text(
+                    'Est. ${formatDiaryNumber(calories)} kcal',
+                    style: TextStyle(
                       color: AppColors.darkGreen,
-                      size: AppResponsive.value(context, 22),
+                      fontSize: AppResponsive.font(context, 15),
+                      fontWeight: FontWeight.w800,
                     ),
-                  ],
-                ),
-                SizedBox(height: AppResponsive.value(context, 10)),
-                Text(
-                  'Est. ${formatDiaryNumber(calories)} kcal',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 15),
-                    fontWeight: FontWeight.w800,
                   ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 10)),
-                Text(
-                  macros,
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 12.5),
+                  SizedBox(height: AppResponsive.value(context, 10)),
+                  Text(
+                    macros,
+                    style: TextStyle(
+                      color: AppColors.darkGreen,
+                      fontSize: AppResponsive.font(context, 12.5),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -10,6 +10,7 @@ import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/recipe.dart';
 import '../bloc/recommendations_bloc.dart';
 import '../widgets/discover_widgets.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 /// Discover tab (Figma "Discover Home", 206:6851). The pushed "Discover"
 /// variant (206:8691, Back and no navigation) is not built until a flow opens
@@ -168,7 +169,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+        children: AppEntrance.list([
           DiscoverSearchBar(
             readOnly: true,
             onTap: () => _push('recipe-search'),
@@ -234,7 +235,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               DiscoverSeeAllLink(onTap: () => _push('recipe-search')),
             ],
           ],
-        ],
+        ]),
       ),
     );
   }

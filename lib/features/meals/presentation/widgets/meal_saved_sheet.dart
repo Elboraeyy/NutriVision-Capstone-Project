@@ -10,6 +10,7 @@ import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/logged_meal.dart';
 import '../bloc/meals_bloc.dart';
 import '../../../../core/widgets/app_primary_pill_button.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 // "Meal saved to diary" sheet, matching the Figma "Popup Confirmation" frame
 // (206:7452) at the 390 reference width. See
@@ -465,15 +466,18 @@ class _DayTotalsCard extends StatelessWidget {
             SizedBox(height: v(12)),
             ClipRRect(
               borderRadius: BorderRadius.circular(v(6)),
-              child: LinearProgressIndicator(
+              child: AppAnimatedProgress(
                 value: totals.progress,
-                minHeight: v(6),
-                backgroundColor: Colors.white.withValues(alpha: .15),
-                valueColor: AlwaysStoppedAnimation(
-                  AppProgressColors.of(
-                    totals.calories,
-                    totals.goal,
-                    base: AppColors.lime,
+                builder: (context, animated) => LinearProgressIndicator(
+                  value: animated,
+                  minHeight: v(6),
+                  backgroundColor: Colors.white.withValues(alpha: .15),
+                  valueColor: AlwaysStoppedAnimation(
+                    AppProgressColors.of(
+                      totals.calories,
+                      totals.goal,
+                      base: AppColors.lime,
+                    ),
                   ),
                 ),
               ),

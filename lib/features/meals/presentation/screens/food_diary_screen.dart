@@ -28,6 +28,7 @@ import '../widgets/food_diary_widgets.dart';
 import '../../../../core/widgets/app_date_switcher.dart';
 import '../../../../core/widgets/app_meal_suggestion_card.dart';
 import '../widgets/meal_saved_sheet.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 /// Meal slot shown as a section of the diary.
 typedef _DiarySlot = ({
@@ -437,7 +438,7 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+        children: AppEntrance.list([
           AppSegmentedTabs(
             labels: const ['Plan', 'Diary'],
             selected: 1,
@@ -468,7 +469,7 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
           ],
           sectionGap,
           DiaryFootnote(text: _footnote(eaten.length)),
-        ],
+        ]),
       ),
     );
   }

@@ -53,20 +53,25 @@ abstract final class AppRouter {
       GoRoute(
         path: '/welcome',
         name: 'welcome',
-        builder: (context, state) => WelcomeScreen(
-          onSignIn: () => context.pushNamed('sign-in'),
-          onSignUp: () => context.pushNamed('sign-up'),
+        pageBuilder: (context, state) => _smoothPage(
+          key: state.pageKey,
+          child: WelcomeScreen(
+            onSignIn: () => context.pushNamed('sign-in'),
+            onSignUp: () => context.pushNamed('sign-up'),
+          ),
         ),
       ),
       GoRoute(
         path: '/sign-in',
         name: 'sign-in',
-        builder: (context, state) => const SignInScreen(),
+        pageBuilder: (context, state) =>
+            _smoothPage(key: state.pageKey, child: const SignInScreen()),
       ),
       GoRoute(
         path: '/sign-up',
         name: 'sign-up',
-        builder: (context, state) => const SignUpScreen(),
+        pageBuilder: (context, state) =>
+            _smoothPage(key: state.pageKey, child: const SignUpScreen()),
       ),
       GoRoute(
         path: '/onboarding/goal',
@@ -188,18 +193,22 @@ abstract final class AppRouter {
       GoRoute(
         path: '/meals/scan',
         name: 'meal-scan',
-        builder: (context, state) => const CameraScannerScreen(),
+        pageBuilder: (context, state) =>
+            _smoothPage(key: state.pageKey, child: const CameraScannerScreen()),
       ),
       GoRoute(
         path: '/meals/analyzing',
         name: 'meal-analyzing',
-        builder: (context, state) => const AnalyzingMealScreen(),
+        pageBuilder: (context, state) =>
+            _smoothPage(key: state.pageKey, child: const AnalyzingMealScreen()),
       ),
       GoRoute(
         path: '/meals/review',
         name: 'meal-review',
-        builder: (context, state) =>
-            MealScreen(mode: state.uri.queryParameters['mode']),
+        pageBuilder: (context, state) => _smoothPage(
+          key: state.pageKey,
+          child: MealScreen(mode: state.uri.queryParameters['mode']),
+        ),
       ),
       GoRoute(
         path: '/meals/details',
@@ -336,14 +345,17 @@ abstract final class AppRouter {
             ? Offset.zero
             : Offset(0.08 * direction, 0);
 
-        return FadeTransition(
-          opacity: curvedAnimation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: slideOffset,
-              end: Offset.zero,
-            ).animate(curvedAnimation),
-            child: child,
+        return _underneath(
+          secondaryAnimation,
+          FadeTransition(
+            opacity: curvedAnimation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: slideOffset,
+                end: Offset.zero,
+              ).animate(curvedAnimation),
+              child: child,
+            ),
           ),
         );
       },
@@ -371,11 +383,37 @@ abstract final class AppRouter {
           end: Offset.zero,
         ).animate(curvedAnimation);
 
-        return FadeTransition(
-          opacity: curvedAnimation,
-          child: SlideTransition(position: slideAnimation, child: child),
+        return _underneath(
+          secondaryAnimation,
+          FadeTransition(
+            opacity: curvedAnimation,
+            child: SlideTransition(position: slideAnimation, child: child),
+          ),
         );
       },
+    );
+  }
+
+  /// A page with another opening over it drifts a little to the left and
+  /// dims, so the new page feels layered on top (owner request, 2026-12-04).
+  static Widget _underneath(
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: Offset.zero,
+        end: const Offset(-.05, 0),
+      ).animate(curved),
+      child: FadeTransition(
+        opacity: Tween<double>(begin: 1, end: .6).animate(curved),
+        child: child,
+      ),
     );
   }
 
