@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_shadows.dart';
 import '../theme/app_responsive.dart';
 
 /// A green header with [title] and a compact [summary] card under it that
@@ -36,11 +37,17 @@ class AppPinnedSummaryHeader extends StatelessWidget {
         : const Duration(milliseconds: 240);
     return AnimatedSwitcher(
       duration: duration,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      // Slides down from the top and back up, fading, so the full card
+      // underneath is revealed smoothly (owner report, 2026-12-04).
       transitionBuilder: (child, animation) => FadeTransition(
         opacity: animation,
-        child: SizeTransition(
-          sizeFactor: animation,
-          axisAlignment: -1,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(0, -.35),
+            end: Offset.zero,
+          ).animate(animation),
           child: child,
         ),
       ),
@@ -73,17 +80,34 @@ class _PinnedHeader extends StatelessWidget {
     double v(double base) => AppResponsive.value(context, base);
     final top = MediaQuery.paddingOf(context).top;
     final radius = Radius.circular(v(32));
-    final height = top + v(52 + summaryHeight + 6);
+    final cardTop = top + v(52);
+    final cardBottom = cardTop + v(summaryHeight);
+    // The backdrop is solid down to the middle of the card, then fades out
+    // below it, so the page is never cut off with a hard edge.
+    final height = cardBottom + v(28);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.15,
       child: SizedBox(
         height: height,
         child: Stack(
           children: [
-            Container(
-              key: const ValueKey('pinned-backdrop'),
-              height: height,
-              color: AppColors.cream,
+            IgnorePointer(
+              child: Container(
+                key: const ValueKey('pinned-backdrop'),
+                height: height,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: [0, (cardTop + cardBottom) / 2 / height, 1],
+                    colors: [
+                      AppColors.cream,
+                      AppColors.cream,
+                      AppColors.cream.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
             ),
             Container(
               height: top + v(84),
@@ -113,18 +137,12 @@ class _PinnedHeader extends StatelessWidget {
             Positioned(
               left: v(20),
               right: v(20),
-              top: top + v(52),
+              top: cardTop,
               height: v(summaryHeight),
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(v(24)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.darkGreen.withValues(alpha: .1),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  boxShadow: AppShadows.floating,
                 ),
                 child: Material(
                   color: AppColors.surfaceGreen,

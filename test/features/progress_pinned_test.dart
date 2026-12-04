@@ -63,12 +63,14 @@ void main() {
       expect(backdropRect.left, 0);
       expect(backdropRect.right, 390);
       expect(backdropRect.bottom, greaterThan(cardRect.bottom));
-      expect(
-        (tester.widget<Container>(backdrop).decoration as BoxDecoration?)
-                ?.color ??
-            tester.widget<Container>(backdrop).color,
-        const Color(0xFFF7F4EC),
-      );
+      // Solid cream at the top, fading out under the card instead of
+      // cutting the page off (owner report, 2026-12-04).
+      final gradient =
+          (tester.widget<Container>(backdrop).decoration! as BoxDecoration)
+                  .gradient!
+              as LinearGradient;
+      expect(gradient.colors.first, const Color(0xFFF7F4EC));
+      expect(gradient.colors.last.a, 0);
 
       // Tapping the summary goes back to the top, where the full card is.
       await tester.tap(pinned());
