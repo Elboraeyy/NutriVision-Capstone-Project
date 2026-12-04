@@ -337,7 +337,12 @@ void main() {
       await tester.enterText(find.byType(TextField), 'Dinner ideas?');
       await tester.tap(find.bySemanticsLabel('Send message'));
       await tester.pump();
+      // The sent message shows at once (owner report, 2026-12-04); the list
+      // then scrolls down to the typing bubble under it.
+      expect(find.text('Dinner ideas?'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
 
       final pending = find.byType(AiReplyPendingBubble);
       expect(pending, findsOneWidget);

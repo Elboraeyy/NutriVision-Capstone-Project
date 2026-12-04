@@ -134,7 +134,17 @@ class AiAssistantBloc extends Bloc<AiAssistantEvent, AiAssistantState> {
       return;
     }
     _sentAt.add(now);
-    emit(state.copyWith(isSending: true));
+    // The user's message shows at once, before the reply (owner report,
+    // 2026-12-04); the stored history replaces it when the reply arrives.
+    final pending = AiChatMessage(
+      id: 'pending-${now.microsecondsSinceEpoch}',
+      sender: AiChatSender.user,
+      text: event.prompt.trim(),
+      timestamp: now,
+    );
+    emit(
+      state.copyWith(isSending: true, messages: [...state.messages, pending]),
+    );
     try {
       await sendMessage(event.prompt);
       final updated = await getHistory();
