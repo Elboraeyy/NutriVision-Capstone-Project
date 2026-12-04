@@ -89,9 +89,10 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
 
   String get _currentScope => _authRepository?.currentScopeId ?? _guestScope;
 
-  /// How many alternatives were already offered for each slot, so repeated
-  /// "generate a new meal" steps through the catalog.
-  final Map<String, int> _alternativeCursor = {};
+  /// Titles each planned meal has shown through "Generate new meal".
+  final Map<String, Set<String>> _shownForMeal = {};
+
+  static String _titleKey(String title) => title.trim().toLowerCase();
 
   /// Presses of "Generate new meal" per slot, to alternate AI and catalog.
   final Map<String, int> _aiAlternativeTurn = {};
@@ -498,7 +499,11 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
 
   /// One AI-written meal for [slot], portioned to the slot's share of the
   /// targets; null when the AI cannot give a safe one.
-  Future<PlannedMeal?> _aiAlternative(String slot, List<Recipe> catalog) async {
+  Future<PlannedMeal?> _aiAlternative(
+    String slot,
+    List<Recipe> catalog, {
+    Set<String> shown = const {},
+  }) async {
     const daySlots = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
     final share = CatalogPlanBuilder.shareOf(slot, daySlots);
     final targets = _targets;
@@ -514,10 +519,16 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
           proteinGrams: (targets.proteinGrams * share).round(),
         ),
       ],
-      extraAvoidTitles: _aiTitlesOffered,
+      extraAvoidTitles: [..._aiTitlesOffered, ...shown],
     );
     for (final recipe in pool) {
-      if (recipe.calories <= 0) continue;
+      if (recipe.calories <= 0 ||
+          shown.contains(_titleKey(recipe.title)) ||
+          _aiTitlesOffered.any(
+            (t) => _titleKey(t) == _titleKey(recipe.title),
+          )) {
+        continue;
+      }
       final servings = _portionFor(recipe.calories, aim);
       if ((recipe.calories * servings - aim).abs() > aim * .25) continue;
       _aiTitlesOffered.add(recipe.title);
@@ -709,6 +720,7 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
   Future<PlannedMeal> cycleAlternativeMeal(
     String mealId, {
     bool includeAiRecipes = false,
+    String? currentTitle,
   }) async {
     await initialize();
 
@@ -729,6 +741,16 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     final targets = _targets;
     final catalog = await _safeCatalogRecipes();
 
+    // Everything this meal has shown, so it never goes back to one (owner
+    // report, 2026-12-04: Taameya → AI meal → Taameya again). The recipe in
+    // the id is only the first one planned there.
+    final shown = _shownForMeal.putIfAbsent(mealId, () => <String>{});
+    if (currentTitle != null) shown.add(_titleKey(currentTitle));
+    final firstId = RegExp(r'_cat_([^@~]+)').firstMatch(mealId)?.group(1);
+    for (final recipe in catalog) {
+      if (recipe.id == firstId) shown.add(_titleKey(recipe.title));
+    }
+
     // Every other press asks the AI for a meal that fits the slot's share of
     // the user's targets (owner request, 2026-12-04); if it cannot answer,
     // the catalog's next meal is used.
@@ -736,8 +758,11 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
       final turn = _aiAlternativeTurn[slot] ?? 0;
       _aiAlternativeTurn[slot] = turn + 1;
       if (turn.isEven) {
-        final aiMeal = await _aiAlternative(slot, catalog);
-        if (aiMeal != null) return aiMeal.copyWith(id: mealId);
+        final aiMeal = await _aiAlternative(slot, catalog, shown: shown);
+        if (aiMeal != null) {
+          shown.add(_titleKey(aiMeal.title));
+          return aiMeal.copyWith(id: mealId);
+        }
       }
     }
 
@@ -753,18 +778,23 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
       throw StateError('No catalog meal is available for $slot.');
     }
 
-    // The recipe in the id (`m1_cat_<recipe>@date#slot`) is skipped, so the
-    // meal changes. Ids added from Discover carry no recipe.
-    final current = RegExp(r'_cat_([^@~]+)').firstMatch(mealId)?.group(1);
-    var cursor = _alternativeCursor[slot] ?? 0;
-    Recipe next;
-    var tries = 0;
-    do {
-      next = ranked[cursor % ranked.length];
-      cursor++;
-      tries++;
-    } while (next.id == current && ranked.length > 1 && tries <= ranked.length);
-    _alternativeCursor[slot] = cursor;
+    // The best catalog meal not shown yet; once all were shown, start over
+    // (still never the meal on screen).
+    var fresh = [
+      for (final r in ranked)
+        if (!shown.contains(_titleKey(r.title))) r,
+    ];
+    if (fresh.isEmpty) {
+      shown
+        ..clear()
+        ..addAll([if (currentTitle != null) _titleKey(currentTitle)]);
+      fresh = [
+        for (final r in ranked)
+          if (!shown.contains(_titleKey(r.title))) r,
+      ];
+    }
+    final next = fresh.isEmpty ? ranked.first : fresh.first;
+    shown.add(_titleKey(next.title));
 
     return CatalogPlanBuilder.plannedMeal(
       next,

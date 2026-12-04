@@ -209,6 +209,46 @@ void main() {
     },
   );
 
+  // Owner report, 2026-12-04: Taameya → (Generate) AI meal → (Generate)
+  // Taameya again. Generate new meal must never go back to a meal it showed.
+  test('Generate new meal never returns to a meal already shown', () async {
+    final ai = _FakePlanRecipes([
+      _aiJson('Shakshuka breakfast plate', 'Breakfast', 500),
+      _aiJson('Oat breakfast bowl', 'Breakfast', 480),
+    ]);
+    final plans = InMemoryMealPlanRepository(
+      onboardingRepository: onboarding,
+      recommendationsRepository: InMemoryRecommendationsRepository(
+        initialRecipes: [
+          _catalog('taameya', 'Breakfast', 500),
+          _catalog('foul', 'Breakfast', 480),
+          _catalog('cheese', 'Breakfast', 520),
+          _catalog('l', 'Lunch', 700),
+          _catalog('d', 'Dinner', 600),
+          _catalog('s', 'Snack', 200),
+        ],
+      ),
+      planRecipes: ai,
+    );
+    addTearDown(plans.dispose);
+    final day = (await generate(
+      plans,
+      days: 1,
+      includeAiRecipes: false,
+    )).single;
+    final breakfast = day.meals.firstWhere((m) => m.type == 'Breakfast');
+
+    final shown = <String>[breakfast.title];
+    for (var press = 0; press < 4; press++) {
+      final next = await plans.cycleAlternativeMeal(
+        breakfast.id,
+        includeAiRecipes: true,
+      );
+      expect(shown, isNot(contains(next.title)), reason: 'press $press');
+      shown.add(next.title);
+    }
+  });
+
   test('an AI recipe with the user allergen is never planned', () async {
     final ai = _FakePlanRecipes([
       _aiJson(

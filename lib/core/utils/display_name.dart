@@ -16,3 +16,10 @@ String capitalizeFirst(String text) {
   if (trimmed.isEmpty) return trimmed;
   return trimmed[0].toUpperCase() + trimmed.substring(1);
 }
+
+/// The first word of [name] for display ("ahmed khalil" → "Ahmed"); Home
+/// greets with it (owner request, 2026-12-04).
+String firstName(String name) {
+  final words = displayName(name).split(' ');
+  return words.first;
+}

@@ -12,6 +12,7 @@ import '../../domain/entities/recipe_ingredient.dart';
 import '../../domain/entities/recipe_step.dart';
 import 'discover_widgets.dart';
 import 'recipe_add_to_plan_sheet.dart';
+import '../../../../core/utils/display_name.dart';
 
 /// Fallback recipe used only when [RecipeDetailsScreen] is rendered without
 /// an active [RecommendationsBloc] in isolated widget tests.
@@ -444,7 +445,8 @@ class RecipeIngredientsSection extends StatelessWidget {
         SizedBox(height: v(8)),
         for (var i = 0; i < ingredients.length; i++)
           _RecipeIngredientRow(
-            name: ingredients[i].name,
+            // Names start with a capital (owner request, 2026-12-04).
+            name: capitalizeFirst(ingredients[i].name),
             amount: ingredients[i].amount,
             isLast: i == ingredients.length - 1,
           ),

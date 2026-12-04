@@ -129,3 +129,17 @@ catalog title or one already offered), then the catalog's next meal; it asks
 the AI only with the AI context setting on and falls back to the catalog.
 Tests in `ai_mixed_meal_plan_test.dart` (portioning and alternating failed
 first) and the toast case in `ai_plan_generate_test.dart`.
+
+### Generate new meal never goes back (owner report, 2026-12-04)
+
+Taameya → Generate (AI meal) → Generate gave Taameya again: the catalog step
+skipped only the recipe in the meal id (the first one planned there), not
+the meal on screen. Each planned meal now remembers every title it showed
+(starting with the current one, passed by the bloc), and both the AI and the
+catalog skip them; once every catalog meal was shown it starts over, never
+with the one on screen. Test: "Generate new meal never returns to a meal
+already shown" in `ai_mixed_meal_plan_test.dart` (failed first).
+
+Also (owner requests, 2026-12-04): Home greets with the first name only
+(`firstName`, `test/core/display_name_test.dart`), and recipe ingredient
+names start with a capital (`ai_generated_recipes_test.dart`, failed first).
