@@ -21,6 +21,7 @@ import '../widgets/meal_prompt_dialogs.dart';
 import '../widgets/meal_review_widgets.dart';
 import '../widgets/meal_saved_sheet.dart';
 import '../../../../core/utils/kitchen_units.dart';
+import '../../domain/services/meal_slot_resolver.dart';
 
 /// Route screen for reviewing, adjusting, and saving scanned or manual meals
 /// (Figma "Edit Entry", 206:7560).
@@ -273,7 +274,10 @@ class _MealScreenState extends State<MealScreen> {
                 _confirmedDraft ??
                 MealDraft(
                   name: 'New meal',
-                  category: MealDraft.inferCategoryForTime(DateTime.now()),
+                  category: MealSlotResolver.nextSlot(
+                    state.meals,
+                    DateTime.now(),
+                  ),
                   loggedAt: DateTime.now(),
                   imageUrl: '',
                   foods: const [],

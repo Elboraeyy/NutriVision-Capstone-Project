@@ -58,7 +58,8 @@ class AiNutritionContext {
   /// The user's local time, "HH:MM", so answers fit the hour.
   final String? localTime;
 
-  /// Breakfast, Lunch, Dinner, Snack, or Late night.
+  /// The next meal by the order of what was eaten: Breakfast, Lunch,
+  /// Dinner, or Snack.
   final String? mealSlot;
   final String? goal;
   final List<String> dietaryPreferences;

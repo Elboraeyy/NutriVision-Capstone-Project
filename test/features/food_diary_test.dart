@@ -12,7 +12,7 @@ import 'package:nutrivision_capstone_project/features/home/domain/usecases/get_h
 import 'package:nutrivision_capstone_project/features/home/presentation/bloc/home_bloc.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/repositories/in_memory_meals_repository.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/logged_meal.dart';
-import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_draft.dart';
+import 'package:nutrivision_capstone_project/features/meals/domain/services/meal_slot_resolver.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_nutrition.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/delete_meal.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/usecases/get_recent_meals.dart';
@@ -42,11 +42,19 @@ Future<void> _flushUi(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-/// Slot Home's AI suggestion targets right now (same rule as Home).
-String get _suggestionSlot => MealDraft.inferCategoryForTime(DateTime.now());
+/// Slot Home's AI suggestion targets right now: the next meal by the order
+/// of what was eaten (same rule as Home, owner decision 2026-12-04).
+String get _suggestionSlot =>
+    MealSlotResolver.nextSlot([_seededMeal()], DateTime.now());
 
 /// A slot that never collides with the suggestion slot.
-String get _seededSlot => _suggestionSlot == 'Lunch' ? 'Breakfast' : 'Lunch';
+String get _seededSlot =>
+    MealSlotResolver.nextSlot([
+          _seededMeal(category: 'Lunch'),
+        ], DateTime.now()) ==
+        'Lunch'
+    ? 'Breakfast'
+    : 'Lunch';
 
 const _seededMealId = 'test-diary-meal';
 
@@ -54,12 +62,12 @@ const _seededMealId = 'test-diary-meal';
 /// (at lunch the suggestion is "Chicken & quinoa bowl").
 const _seededMealName = 'Herbed lentil test bowl';
 
-LoggedMeal _seededMeal() {
+LoggedMeal _seededMeal({String? category}) {
   final now = DateTime.now();
   return LoggedMeal(
     id: _seededMealId,
     name: _seededMealName,
-    category: _seededSlot,
+    category: category ?? _seededSlot,
     timeLabel: '12:30 PM',
     servingLabel: '1 bowl',
     imageUrl: '',
@@ -487,6 +495,14 @@ void main() {
       await _openDiary(tester, seed: false);
       expect(find.text('Suggested for you'), findsOneWidget);
       final before = _mealsState(tester).meals.length;
+      // Nothing eaten yet: the slot comes from the clock.
+      final slot = MealSlotResolver.nextSlot(
+        _mealsState(tester).meals,
+        DateTime.now(),
+      );
+      final title = tester
+          .widget<AppMealSuggestionCard>(find.byType(AppMealSuggestionCard))
+          .title;
 
       final add = _labelled('Add to diary');
       await tester.runAsync(
@@ -495,12 +511,17 @@ void main() {
       await tester.pump();
       await tester.tap(add);
       await tester.pump();
-      // A second tap is impossible: the action is disabled while saving, and
-      // the card disappears once the slot has an entry.
-      final card = find.byType(AppMealSuggestionCard);
-      if (card.evaluate().isNotEmpty) {
-        expect(tester.widget<AppMealSuggestionCard>(card).onAddToDiary, isNull);
-        await tester.tap(add, warnIfMissed: false);
+      // A second tap on the same card is impossible: the action is disabled
+      // while saving, and the card disappears once its slot has an entry.
+      // (Another slot may then get its own suggestion.)
+      final sameCard = find.byWidgetPredicate(
+        (w) => w is AppMealSuggestionCard && w.title == title,
+      );
+      if (sameCard.evaluate().isNotEmpty) {
+        expect(
+          tester.widget<AppMealSuggestionCard>(sameCard).onAddToDiary,
+          isNull,
+        );
       }
       await _flushUi(tester);
       await _flushUi(tester);
@@ -508,20 +529,20 @@ void main() {
       final meals = _mealsState(tester).meals;
       final todayIso = _isoDate(DateTime.now());
       final added = meals
-          .where((m) => m.category == _suggestionSlot && m.dateKey == todayIso)
+          .where((m) => m.category == slot && m.dateKey == todayIso)
           .toList();
       expect(meals.length, before + 1);
       expect(added, hasLength(1));
       expect(
         added.single.id,
-        'diary-suggestion-$todayIso-${_suggestionSlot.toLowerCase()}',
+        'diary-suggestion-$todayIso-${slot.toLowerCase()}',
       );
       expect(find.text('Meal saved to diary'), findsOneWidget);
 
-      // The slot is no longer empty, so the suggestion is gone.
+      // The slot is no longer empty, so its suggestion is gone.
       Navigator.of(tester.element(find.text('Meal saved to diary'))).pop();
       await _flushUi(tester);
-      expect(find.text('Suggested for you'), findsNothing);
+      expect(sameCard, findsNothing);
     },
   );
 

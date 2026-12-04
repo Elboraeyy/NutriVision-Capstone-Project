@@ -20,6 +20,7 @@ import '../../domain/repositories/ai_assistant_repository.dart';
 import '../datasources/ai_chat_remote_data_source.dart';
 import '../models/ai_chat_request.dart';
 import '../services/ai_recipe_ranker.dart';
+import '../../../meals/domain/services/meal_slot_resolver.dart';
 
 /// Persistent local [AiAssistantRepository] answering with live user targets,
 /// logged intake, hydration status, and allergy-safe recipes until a remote
@@ -373,7 +374,12 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
     }
 
     final now = DateTime.now();
-    final slot = AiRecipeRanker.slotForTime(now);
+    // The next meal by the order of what was eaten, not the clock (owner
+    // decision, 2026-12-04).
+    final slot = MealSlotResolver.nextSlot(
+      await _mealsRepository?.getRecentMeals() ?? const [],
+      now,
+    );
     final offered = shareContext
         ? AiRecipeRanker.rank(
             recipes,

@@ -490,7 +490,10 @@ class _HomeContent extends StatelessWidget {
 
   void _logSuggestion(BuildContext context, MealSuggestion suggestion) {
     final now = DateTime.now();
-    final category = MealDraft.inferCategoryForTime(now);
+    // The tag Home chose ("For dinner"), else the next meal by order.
+    final category =
+        _slotFromTag(suggestion.tag) ??
+        MealSlotResolver.nextSlot(context.read<MealsBloc>().state.meals, now);
     final meal = LoggedMeal(
       id: 'meal-${now.microsecondsSinceEpoch}',
       name: suggestion.title,
@@ -2066,4 +2069,14 @@ Uint8List? _maybePhoto(BuildContext context) {
   } catch (_) {
     return null;
   }
+}
+
+/// The meal slot a suggestion tag names ("For dinner" → Dinner), or null.
+String? _slotFromTag(String tag) {
+  final lower = tag.toLowerCase();
+  if (lower.contains('breakfast')) return 'Breakfast';
+  if (lower.contains('lunch')) return 'Lunch';
+  if (lower.contains('dinner')) return 'Dinner';
+  if (lower.contains('snack')) return 'Snack';
+  return null;
 }

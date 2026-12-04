@@ -19,6 +19,7 @@ import '../../domain/repositories/meals_repository.dart';
 import '../../domain/usecases/delete_meal.dart';
 import '../../domain/usecases/get_recent_meals.dart';
 import '../../domain/usecases/save_meal.dart';
+import '../../domain/services/meal_slot_resolver.dart';
 
 enum MealsStatus { initial, loading, success, failure }
 
@@ -355,7 +356,7 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
       state.copyWith(
         draft: MealDraft(
           name: capitalizeFirst(scanned.name),
-          category: MealDraft.inferCategoryForTime(now),
+          category: _slotAt(now),
           loggedAt: now,
           // The photo is not stored with the meal.
           imageUrl: '',
@@ -372,12 +373,16 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     );
   }
 
+  /// The meal a new entry at [at] most likely is, from the order of the
+  /// meals already eaten (owner decision, 2026-12-04), not the clock.
+  String _slotAt(DateTime at) => MealSlotResolver.nextSlot(state.meals, at);
+
   Future<void> _onManualDraftStarted(
     MealManualDraftStarted event,
     Emitter<MealsState> emit,
   ) async {
     final now = event.loggedAt ?? DateTime.now();
-    final category = event.category ?? MealDraft.inferCategoryForTime(now);
+    final category = event.category ?? _slotAt(now);
     emit(
       state.copyWith(
         draft: MealDraft(
@@ -441,8 +446,8 @@ class MealsBloc extends Bloc<MealsEvent, MealsState> {
     var current =
         state.draft ??
         MealDraft(
-          name: '${MealDraft.inferCategoryForTime(DateTime.now())} meal',
-          category: MealDraft.inferCategoryForTime(DateTime.now()),
+          name: '${_slotAt(DateTime.now())} meal',
+          category: _slotAt(DateTime.now()),
           loggedAt: DateTime.now(),
           imageUrl: '',
           foods: const [],

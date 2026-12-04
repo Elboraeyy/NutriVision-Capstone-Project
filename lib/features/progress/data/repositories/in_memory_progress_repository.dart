@@ -21,6 +21,7 @@ import '../../domain/entities/weekly_nutrient_day.dart';
 import '../../domain/repositories/progress_repository.dart';
 import '../services/nutrition_tip_engine.dart';
 import '../../../../core/utils/calendar_days.dart';
+import '../../../meals/domain/services/meal_slot_resolver.dart';
 
 class _DailyTotals {
   const _DailyTotals({
@@ -232,6 +233,7 @@ class InMemoryProgressRepository implements ProgressRepository {
         waterMl: waterMl,
         waterGoalMl: waterGoalMl,
         recipes: recipes,
+        nextMealSlot: MealSlotResolver.nextSlot(meals, now),
       ),
     );
   }

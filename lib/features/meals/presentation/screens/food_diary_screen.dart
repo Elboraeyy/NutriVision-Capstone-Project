@@ -20,7 +20,6 @@ import '../../../home/presentation/bloc/home_bloc.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../recommendations/presentation/bloc/recommendations_bloc.dart';
 import '../../domain/entities/logged_meal.dart';
-import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../../domain/entities/meal_nutrition.dart';
 import '../bloc/meals_bloc.dart';
@@ -29,6 +28,7 @@ import '../../../../core/widgets/app_date_switcher.dart';
 import '../../../../core/widgets/app_meal_suggestion_card.dart';
 import '../widgets/meal_saved_sheet.dart';
 import '../../../../core/widgets/app_motion.dart';
+import '../../domain/services/meal_slot_resolver.dart';
 
 /// Meal slot shown as a section of the diary.
 typedef _DiarySlot = ({
@@ -287,7 +287,7 @@ class _FoodDiaryScreenState extends State<FoodDiaryScreen> {
     if (tag.contains('lunch')) return 'Lunch';
     if (tag.contains('dinner')) return 'Dinner';
     if (tag.contains('snack')) return 'Snack';
-    return MealDraft.inferCategoryForTime(DateTime.now());
+    return MealSlotResolver.clockSlot(DateTime.now());
   }
 
   /// The AI suggestion is shown only on today, under the slot it was made

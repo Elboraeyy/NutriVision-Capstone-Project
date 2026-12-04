@@ -64,14 +64,6 @@ class MealDraft {
     return '$hour12:$minute $period';
   }
 
-  static String inferCategoryForTime(DateTime time) {
-    final hour = time.hour;
-    if (hour >= 5 && hour < 11) return 'Breakfast';
-    if (hour >= 11 && hour < 16) return 'Lunch';
-    if (hour >= 16 && hour < 22) return 'Dinner';
-    return 'Snack';
-  }
-
   LoggedMeal toLoggedMeal({required String id}) {
     final itemWord = foods.length == 1 ? 'item' : 'items';
     return LoggedMeal(

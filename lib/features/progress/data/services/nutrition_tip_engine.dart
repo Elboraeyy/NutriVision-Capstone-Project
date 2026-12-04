@@ -31,10 +31,15 @@ class TipContext {
     this.waterMl = 0,
     this.waterGoalMl = 0,
     this.recipes = const [],
+    this.nextMealSlot,
   });
 
   final NutritionTargets targets;
   final DateTime now;
+
+  /// The user's next meal by the order of what they ate (owner decision,
+  /// 2026-12-04); the clock is used only when it is unknown.
+  final String? nextMealSlot;
 
   /// Today so far; null when nothing is logged today.
   final TipDay? today;
@@ -75,7 +80,7 @@ abstract final class NutritionTipEngine {
     final t = c.targets;
 
     if (hasPattern && avgProtein < t.proteinGrams * 0.85) {
-      final recipe = _proteinRecipe(c, slot: _slotFor(c.now));
+      final recipe = _proteinRecipe(c, slot: c.nextMealSlot ?? _slotFor(c.now));
       add(
         90,
         NutritionTip(
@@ -96,7 +101,7 @@ abstract final class NutritionTipEngine {
     } else if (c.today != null &&
         c.now.hour >= 15 &&
         c.today!.protein < t.proteinGrams * 0.6) {
-      final recipe = _proteinRecipe(c, slot: _slotFor(c.now));
+      final recipe = _proteinRecipe(c, slot: c.nextMealSlot ?? _slotFor(c.now));
       add(
         70,
         NutritionTip(

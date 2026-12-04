@@ -17,7 +17,6 @@ import '../../../nutrition/presentation/bloc/food_catalog_bloc.dart';
 import '../../../nutrition/presentation/cubit/food_check_cubit.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/entities/logged_meal.dart';
-import '../../domain/entities/meal_draft.dart';
 import '../../domain/entities/meal_food_item.dart';
 import '../bloc/meals_bloc.dart';
 import '../widgets/add_food_entry_widgets.dart';
@@ -25,6 +24,7 @@ import '../widgets/meal_saved_sheet.dart';
 import '../../../../core/widgets/app_primary_pill_button.dart';
 import '../../../../core/widgets/app_flow_header.dart';
 import 'food_search_results_screen.dart';
+import '../../domain/services/meal_slot_resolver.dart';
 
 /// Food finder and portion editor (Figma "Add Manually", 206:7112).
 class AddFoodEntryScreen extends StatefulWidget {
@@ -77,6 +77,15 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
   MealsState? _stateAtConfirmStart;
   StreamSubscription<MealsState>? _confirmSub;
 
+  /// Meals already logged, for the meal-order guess of the slot.
+  List<LoggedMeal> _eatenMeals() {
+    try {
+      return context.read<MealsBloc>().state.meals;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -95,7 +104,7 @@ class _AddFoodEntryScreenState extends State<AddFoodEntryScreen> {
         : now;
     _selectedCategory = _occasions.contains(widget.initialCategory)
         ? widget.initialCategory!
-        : MealDraft.inferCategoryForTime(_selectedDateTime);
+        : MealSlotResolver.nextSlot(_eatenMeals(), _selectedDateTime);
     context.read<FoodCatalogBloc>().add(const FoodCatalogStarted());
   }
 
