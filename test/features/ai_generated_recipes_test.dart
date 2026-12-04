@@ -347,7 +347,9 @@ void main() {
       await tester.tap(title.last);
       await tester.pumpAndSettle();
 
-      expect(find.text('chicken breast'), findsOneWidget);
+      // Ingredient names start with a capital (owner request, 2026-12-04).
+      expect(find.text('Chicken breast'), findsOneWidget);
+      expect(find.text('chicken breast'), findsNothing);
       expect(find.text('Pan-fry the chicken and serve.'), findsOneWidget);
       // Not in the catalog: no saving or planning from this screen.
       expect(find.text('Add to Meal Plan'), findsNothing);

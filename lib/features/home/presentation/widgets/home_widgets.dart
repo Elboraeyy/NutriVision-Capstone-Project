@@ -269,7 +269,7 @@ class _HomeHeader extends StatelessWidget {
     final topInset = MediaQuery.paddingOf(context).top;
     final radius = Radius.circular(AppResponsive.value(context, 64));
     final name = userName?.trim().isNotEmpty == true
-        ? displayName(userName!)
+        ? firstName(userName!)
         : 'there';
 
     return Container(

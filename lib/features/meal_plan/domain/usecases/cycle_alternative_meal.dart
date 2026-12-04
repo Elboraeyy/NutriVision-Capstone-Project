@@ -7,9 +7,13 @@ class CycleAlternativeMeal {
 
   final MealPlanRepository repository;
 
-  Future<PlannedMeal> call(String mealId, {bool includeAiRecipes = false}) =>
-      repository.cycleAlternativeMeal(
-        mealId,
-        includeAiRecipes: includeAiRecipes,
-      );
+  Future<PlannedMeal> call(
+    String mealId, {
+    bool includeAiRecipes = false,
+    String? currentTitle,
+  }) => repository.cycleAlternativeMeal(
+    mealId,
+    includeAiRecipes: includeAiRecipes,
+    currentTitle: currentTitle,
+  );
 }

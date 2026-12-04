@@ -169,6 +169,16 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
     emit(state.copyWith(selectedDraftDayIndex: index));
   }
 
+  /// The title of the draft or planned meal [mealId], if shown.
+  String? _mealTitle(String mealId) {
+    for (final day in [...state.draftDays, ?state.activePlan]) {
+      for (final meal in day.meals) {
+        if (meal.id == mealId) return meal.title;
+      }
+    }
+    return null;
+  }
+
   Future<void> _onAlternativeCycled(
     MealPlanAlternativeCycled event,
     Emitter<MealPlanState> emit,
@@ -179,6 +189,7 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
       final newMeal = await cycleAlternativeMeal(
         event.mealId,
         includeAiRecipes: event.includeAiRecipes,
+        currentTitle: _mealTitle(event.mealId),
       );
 
       if (event.isForDraft && state.hasDraft) {

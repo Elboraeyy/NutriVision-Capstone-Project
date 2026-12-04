@@ -51,4 +51,11 @@ void main() {
     }
     expect(find.text('Ahmed'), findsOneWidget);
   });
+
+  // Owner request, 2026-12-04: Home greets with the first name only.
+  test('firstName keeps only the first word, capitalized', () {
+    expect(firstName('ahmed khalil'), 'Ahmed');
+    expect(firstName('  Maya  '), 'Maya');
+    expect(firstName(''), '');
+  });
 }

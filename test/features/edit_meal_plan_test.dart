@@ -60,6 +60,7 @@ class _MealPlanRepository extends InMemoryMealPlanRepository {
   Future<PlannedMeal> cycleAlternativeMeal(
     String mealId, {
     bool includeAiRecipes = false,
+    String? currentTitle,
   }) async {
     final pending = gate;
     if (pending != null) await pending.future;
@@ -70,6 +71,7 @@ class _MealPlanRepository extends InMemoryMealPlanRepository {
     return super.cycleAlternativeMeal(
       mealId,
       includeAiRecipes: includeAiRecipes,
+      currentTitle: currentTitle,
     );
   }
 }
