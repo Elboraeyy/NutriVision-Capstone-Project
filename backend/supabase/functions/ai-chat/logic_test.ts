@@ -3,6 +3,7 @@ import { assertEquals } from "jsr:@std/assert@1";
 import {
   buildGeminiBody,
   buildFoodBody,
+  buildPlanBody,
   buildScanBody,
   FOOD_PROMPT,
   MAX_FOOD_NAME_CHARS,
@@ -13,6 +14,9 @@ import {
   parseFoodReply,
   parseFoodRequest,
   parseGeneratedRecipes,
+  parsePlanReply,
+  parsePlanRequest,
+  PLAN_PROMPT,
   parseRequest,
   parseScanReply,
   parseScanRequest,
@@ -609,4 +613,84 @@ Deno.test("generated recipes use the catalog's unit words", () => {
     assertEquals(SYSTEM_PROMPT.includes(word), true, word);
   }
   assertEquals(/never .*tbsp/i.test(SYSTEM_PROMPT), true);
+});
+
+// --- Meal plan recipes (owner request, 2026-12-04) --------------------------
+
+const planRequestRaw = {
+  mode: "plan",
+  slots: [
+    { mealType: "Breakfast", calories: 500, proteinG: 30 },
+    { mealType: "Dinner", calories: 700, proteinG: 45 },
+    { mealType: "Brunch", calories: 400, proteinG: 20 },
+    { mealType: "Lunch", calories: 9000, proteinG: 20 },
+  ],
+  dietaryPreferences: ["Vegetarian"],
+  allergies: ["Eggs"],
+  favoriteFoods: ["Lentils"],
+  avoidTitles: ["Lentil soup"],
+  name: "ignored",
+};
+
+function planRecipe(title: string, mealType: string) {
+  return {
+    title,
+    description: "Simple and filling.",
+    servings: 1,
+    calories: 520,
+    proteinG: 30,
+    carbsG: 60,
+    fatG: 18,
+    mealTypes: [mealType],
+    ingredients: [{ name: "chickpeas", quantity: "1 cup" }, { name: "spinach", quantity: "50 g" }],
+    steps: ["Cook the chickpeas.", "Add the spinach and serve."],
+  };
+}
+
+Deno.test("a plan request keeps only valid slots and known fields", () => {
+  const request = parsePlanRequest(planRequestRaw);
+  if (typeof request === "string") throw new Error(request);
+  assertEquals(request.slots, [
+    { mealType: "Breakfast", calories: 500, proteinG: 30 },
+    { mealType: "Dinner", calories: 700, proteinG: 45 },
+  ]);
+  assertEquals(request.allergies, ["Eggs"]);
+  assertEquals("name" in request, false);
+  assertEquals(typeof parsePlanRequest({ slots: [] }), "string");
+  assertEquals(typeof parsePlanRequest(null), "string");
+});
+
+Deno.test("the plan prompt lists the slots, diet, allergies and titles to avoid", () => {
+  const request = parsePlanRequest(planRequestRaw);
+  if (typeof request === "string") throw new Error(request);
+  const body = buildPlanBody(request, "gemini-2.5-flash") as {
+    contents: { parts: { text: string }[] }[];
+  };
+  const prompt = body.contents[0].parts[0].text;
+  assertEquals(prompt.includes("Breakfast | about 500 kcal | about 30 g protein"), true);
+  assertEquals(prompt.includes("Allergies: Eggs"), true);
+  assertEquals(prompt.includes("Diet: Vegetarian"), true);
+  assertEquals(prompt.includes("Lentil soup"), true);
+  assertEquals(PLAN_PROMPT.includes("Never use an ingredient from the user's allergies"), true);
+});
+
+Deno.test("a plan reply keeps complete recipes, one per slot, not catalog titles", () => {
+  const request = parsePlanRequest(planRequestRaw);
+  if (typeof request === "string") throw new Error(request);
+  const reasons: string[] = [];
+  const recipes = parsePlanReply(
+    scanReply({
+      recipes: [
+        planRecipe("Chickpea spinach bowl", "Breakfast"),
+        planRecipe("Lentil soup", "Dinner"),
+        { ...planRecipe("No steps", "Dinner"), steps: [] },
+        planRecipe("Herby bean stew", "Dinner"),
+      ],
+    }),
+    request,
+    reasons,
+  );
+  assertEquals(recipes?.map((r) => r.title), ["Chickpea spinach bowl"]);
+  assertEquals(reasons.includes("catalog_title"), true);
+  assertEquals(parsePlanReply({ candidates: [] }, request), null);
 });

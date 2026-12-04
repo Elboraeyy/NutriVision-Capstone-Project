@@ -16,7 +16,10 @@ import '../../domain/entities/daily_meal_plan.dart';
 import '../../domain/entities/plan_nutrition.dart';
 import '../../domain/entities/planned_meal.dart';
 import '../../domain/repositories/meal_plan_repository.dart';
+import '../../../../core/utils/allergens.dart';
+import '../../domain/entities/planned_recipe_details.dart';
 import '../datasources/meal_plans_remote_data_source.dart';
+import '../datasources/plan_recipes_remote_data_source.dart';
 import '../services/catalog_plan_builder.dart';
 
 /// Persistent, preference-aware implementation of [MealPlanRepository].
@@ -34,8 +37,10 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     MealsRepository? mealsRepository,
     RecommendationsRepository? recommendationsRepository,
     MealPlansRemoteDataSource? remote,
+    PlanRecipesRemoteDataSource? planRecipes,
     this.firstSnapshotTimeout = const Duration(seconds: 10),
   }) : _store = store,
+       _planRecipes = planRecipes,
        _authRepository = authRepository,
        _onboardingRepository = onboardingRepository,
        _mealsRepository = mealsRepository,
@@ -60,6 +65,9 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
   final MealsRepository? _mealsRepository;
   final RecommendationsRepository? _recommendationsRepository;
   final MealPlansRemoteDataSource? _remote;
+
+  /// Recipes the AI writes for generated plans; null in tests and offline.
+  final PlanRecipesRemoteDataSource? _planRecipes;
 
   /// Longest wait for the first remote plans of an account; after it the
   /// plans start empty and fill in when Firestore answers.
@@ -407,6 +415,135 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     }
   }
 
+  /// Longest wait for the AI to write plan recipes before the plan is made
+  /// from the catalog alone.
+  static const _aiRecipesTimeout = Duration(seconds: 50);
+
+  /// Recipes the AI writes for the plan's slots, safe for the user's
+  /// allergies (checked again here from the ingredient names). Empty when
+  /// the AI is not available.
+  Future<List<Recipe>> _aiPlanRecipes({
+    required List<String> slots,
+    required int days,
+    required List<Recipe> catalog,
+  }) async {
+    final source = _planRecipes;
+    if (source == null || slots.isEmpty) return const [];
+    final targets = _targets;
+    final profile = _profile;
+    // About half of the meals, slot types in turn, at most eight.
+    final wanted = ((slots.length * days) / 2).ceil().clamp(
+      1,
+      PlanRecipesRequest.maxSlots,
+    );
+    final request = PlanRecipesRequest(
+      slots: [
+        for (var n = 0; n < wanted; n++)
+          PlanRecipeSlot(
+            mealType: slots[(2 * n + 1) % slots.length],
+            calories:
+                (targets.calories *
+                        CatalogPlanBuilder.shareOf(
+                          slots[(2 * n + 1) % slots.length],
+                          slots,
+                        ))
+                    .round(),
+            proteinGrams:
+                (targets.proteinGrams *
+                        CatalogPlanBuilder.shareOf(
+                          slots[(2 * n + 1) % slots.length],
+                          slots,
+                        ))
+                    .round(),
+          ),
+      ],
+      dietaryPreferences: profile.dietaryPreferences
+          .where((d) => d != 'No preference')
+          .toList(),
+      allergies: profile.activeAllergies.toList(),
+      favoriteFoods: profile.favoriteFoods.toList(),
+      avoidTitles: [for (final r in catalog) r.title],
+    );
+    try {
+      final recipes = await source
+          .recipesFor(request)
+          .timeout(_aiRecipesTimeout);
+      final allergies = profile.activeAllergies;
+      return [
+        for (final r in recipes)
+          if (!Allergens.conflicts(r.allergens, allergies) &&
+              Allergens.mentioned([
+                r.title,
+                for (final i in r.ingredients) i.name,
+              ], allergies).isEmpty)
+            r,
+      ];
+    } on Object {
+      return const [];
+    }
+  }
+
+  /// [day] with some catalog meals swapped for AI-written ones: alternate
+  /// slots (so days differ), each with an unused AI recipe for that meal type
+  /// whose calories are within 35% of the meal it replaces, so the day still
+  /// meets its targets.
+  DailyMealPlan _mixAiMeals(
+    DailyMealPlan day,
+    List<Recipe> pool,
+    Set<String> usedAiIds, {
+    required int dayIndex,
+  }) {
+    if (pool.isEmpty || day.meals.isEmpty) return day;
+    final meals = [...day.meals];
+    for (var k = 0; k < meals.length; k++) {
+      if ((dayIndex + k).isEven) continue;
+      final current = meals[k];
+      Recipe? best;
+      for (final recipe in pool) {
+        if (usedAiIds.contains(recipe.id) ||
+            !recipe.mealTypes.contains(current.type)) {
+          continue;
+        }
+        final gap = (recipe.calories - current.calories).abs();
+        if (gap > current.calories * .35) continue;
+        if (best == null || gap < (best.calories - current.calories).abs()) {
+          best = recipe;
+        }
+      }
+      if (best == null) continue;
+      usedAiIds.add(best.id);
+      final base = CatalogPlanBuilder.plannedMeal(
+        best,
+        slot: current.type,
+        time: current.time,
+      );
+      meals[k] = base.copyWith(
+        id: _scopedMealId(base.id, _dateKey(day.date), k),
+        aiRecipe: PlannedRecipeDetails(
+          description: best.description,
+          servings: best.servings ?? 1,
+          ingredients: [
+            for (final i in best.ingredients)
+              PlannedIngredient(name: i.name, amount: i.amount),
+          ],
+          steps: [for (final step in best.steps) step.description],
+          allergens: best.allergens,
+        ),
+      );
+    }
+    final targets = _targets;
+    return day.copyWith(
+      meals: meals,
+      nutrition: PlanNutrition.fromMeals(
+        meals,
+        targetCalories: targets.calories,
+        targetProteinGrams: targets.proteinGrams,
+        targetCarbsGrams: targets.carbsGrams,
+        targetFatGrams: targets.fatGrams,
+      ),
+    );
+  }
+
   @override
   Future<List<DailyMealPlan>> generateAiPlan({
     required String goal,
@@ -414,17 +551,28 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     required int durationDays,
     required List<String> availableFoods,
     required String mealPattern,
+    bool includeAiRecipes = false,
   }) async {
     await initialize();
     _draftSequence++;
 
     final recipes = await _safeCatalogRecipes();
     if (recipes.isEmpty) {
-      // Nothing is invented: without the catalog there is nothing to plan.
+      // Without the catalog there is nothing to plan.
       throw StateError('The recipe catalog is unavailable.');
     }
 
     final daysCount = durationDays < 1 ? 1 : durationDays;
+    // The catalog is small, so the AI writes some meals too (owner request,
+    // 2026-12-04). Without them the plan is the catalog's alone.
+    final aiPool = includeAiRecipes
+        ? await _aiPlanRecipes(
+            slots: CatalogPlanBuilder.slotsFor(mealPattern),
+            days: daysCount,
+            catalog: recipes,
+          )
+        : <Recipe>[];
+    final usedAiIds = <String>{};
     final preferredFoods =
         (availableFoods.isNotEmpty
                 ? availableFoods
@@ -441,7 +589,7 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
         startDate.month,
         startDate.day + i,
       );
-      final dayPlan = _catalogPlanForDate(
+      final catalogDay = _catalogPlanForDate(
         dayDate,
         recipes: recipes,
         variant: i,
@@ -449,6 +597,7 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
         usedRecipeIds: usedRecipeIds,
         mealPattern: mealPattern,
       );
+      final dayPlan = _mixAiMeals(catalogDay, aiPool, usedAiIds, dayIndex: i);
       for (final meal in dayPlan.meals) {
         final id = meal.recipeId;
         if (id != null) usedRecipeIds.add(id);
@@ -464,7 +613,8 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
         dayPlan.copyWith(
           meals: meals,
           statusNote:
-              'Catalog $daysCount-day draft · Day ${i + 1} · ${meals.length} meals',
+              '${aiPool.isEmpty ? 'Catalog' : 'Catalog + AI'} $daysCount-day '
+              'draft · Day ${i + 1} · ${meals.length} meals',
         ),
       );
     }

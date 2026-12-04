@@ -9,6 +9,8 @@ import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/app_flow_header.dart';
 import '../bloc/meal_plan_bloc.dart';
+import '../../domain/entities/planned_meal.dart';
+import '../widgets/planned_ai_recipe.dart';
 import '../widgets/meal_plan_widgets.dart';
 
 /// Edit Meal Plan (Figma "Edit Meal Plan", 206:5118). Changes are saved as
@@ -83,7 +85,17 @@ class _EditMealPlanBody extends StatelessWidget {
 
   /// Opens the meal's recipe on top of Edit Plan, so going back returns here
   /// with the plan unchanged. Meals without a recipe are not tappable.
-  VoidCallback? _recipeTap(BuildContext context, String? recipeId) {
+  VoidCallback? _recipeTap(BuildContext context, PlannedMeal meal) {
+    // A recipe the AI wrote opens from the plan itself.
+    final aiRecipe = plannedAiRecipe(meal);
+    if (aiRecipe != null) {
+      return () => GoRouter.maybeOf(context)?.pushNamed(
+        'recipe-details',
+        queryParameters: {'id': aiRecipe.id},
+        extra: aiRecipe,
+      );
+    }
+    final recipeId = meal.recipeId;
     if (recipeId == null || recipeId.isEmpty) return null;
     return () => GoRouter.maybeOf(
       context,
@@ -134,7 +146,7 @@ class _EditMealPlanBody extends StatelessWidget {
                 color: plannedMealCardColor,
                 showActions: true,
                 tapLabel: 'Open recipe details',
-                onTap: _recipeTap(context, plan.meals[i].recipeId),
+                onTap: _recipeTap(context, plan.meals[i]),
                 isCycling: cycling && state.cyclingMealId == plan.meals[i].id,
                 actionsEnabled: !cycling,
                 onCycleAlternative: () => context.read<MealPlanBloc>().add(

@@ -26,6 +26,7 @@ import '../features/home/domain/usecases/get_home_dashboard.dart';
 import '../features/home/domain/usecases/swap_home_suggestion.dart';
 import '../features/home/presentation/bloc/home_bloc.dart';
 import '../features/meal_plan/data/datasources/meal_plans_remote_data_source.dart';
+import '../features/meal_plan/data/datasources/plan_recipes_remote_data_source.dart';
 import '../features/meal_plan/data/repositories/in_memory_meal_plan_repository.dart';
 import '../features/meal_plan/domain/repositories/meal_plan_repository.dart';
 import '../features/meal_plan/domain/usecases/add_meal_to_plan.dart';
@@ -124,6 +125,7 @@ class NutriVisionApp extends StatelessWidget {
     this.foodEstimateRemoteDataSource,
     this.mealPhotoPicker,
     this.mealPlansRemoteDataSource,
+    this.planRecipesRemoteDataSource,
   });
 
   /// Remote meal catalog used for recommendations. `main.dart` passes the
@@ -188,6 +190,11 @@ class NutriVisionApp extends StatelessWidget {
   /// Firestore data source in production; when null (widget tests), plans
   /// are stored on the device.
   final MealPlansRemoteDataSource? mealPlansRemoteDataSource;
+
+  /// Recipes the AI writes for generated meal plans (Gemini through the
+  /// `ai-chat` Edge Function). When null (widget tests), plans use the
+  /// catalog alone.
+  final PlanRecipesRemoteDataSource? planRecipesRemoteDataSource;
 
   @override
   Widget build(BuildContext context) {
@@ -273,6 +280,7 @@ class NutriVisionApp extends StatelessWidget {
             recommendationsRepository: context
                 .read<RecommendationsRepository>(),
             remote: mealPlansRemoteDataSource,
+            planRecipes: planRecipesRemoteDataSource,
           ),
         ),
         RepositoryProvider<ProgressRepository>(

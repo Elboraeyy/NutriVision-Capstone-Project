@@ -49,7 +49,8 @@ LoggedMeal plannedMealAsLoggedMeal(
     ],
     isEaten: eaten,
     loggedAt: loggedDate,
-    recipeId: meal.recipeId,
+    // An AI-written recipe is not in the catalog: no recipe link.
+    recipeId: meal.isAiGenerated ? null : meal.recipeId,
     plannedMealId: meal.id,
   );
 }

@@ -1,3 +1,5 @@
+import 'planned_recipe_details.dart';
+
 /// Single planned meal inside a daily meal schedule.
 class PlannedMeal {
   const PlannedMeal({
@@ -15,6 +17,7 @@ class PlannedMeal {
     this.recipeId,
     this.isLogged = false,
     this.servings = 1,
+    this.aiRecipe,
   });
 
   final String id;
@@ -34,6 +37,12 @@ class PlannedMeal {
   /// Portion of the recipe (0.5 to 2); calories and macros already include
   /// it.
   final double servings;
+
+  /// The recipe, when the AI wrote this meal for a generated plan; null for
+  /// catalog meals (owner request, 2026-12-04).
+  final PlannedRecipeDetails? aiRecipe;
+
+  bool get isAiGenerated => aiRecipe != null;
 
   /// "½ serving", "1 serving", "1.5 servings", "2 servings".
   String get servingsLabel {
@@ -68,6 +77,7 @@ class PlannedMeal {
     String? recipeId,
     bool? isLogged,
     double? servings,
+    PlannedRecipeDetails? aiRecipe,
   }) {
     return PlannedMeal(
       id: id ?? this.id,
@@ -84,6 +94,7 @@ class PlannedMeal {
       recipeId: recipeId ?? this.recipeId,
       isLogged: isLogged ?? this.isLogged,
       servings: servings ?? this.servings,
+      aiRecipe: aiRecipe ?? this.aiRecipe,
     );
   }
 
@@ -103,6 +114,7 @@ class PlannedMeal {
     'isLogged': isLogged,
     // Plans saved before portions had none: one serving.
     if (servings != 1) 'servings': servings,
+    if (aiRecipe != null) 'aiRecipe': aiRecipe!.toJson(),
   };
 
   factory PlannedMeal.fromJson(Map<String, dynamic> json) {
@@ -121,6 +133,7 @@ class PlannedMeal {
       recipeId: json['recipeId'] as String?,
       isLogged: json['isLogged'] as bool? ?? false,
       servings: (json['servings'] as num?)?.toDouble() ?? 1,
+      aiRecipe: PlannedRecipeDetails.fromJson(json['aiRecipe']),
     );
   }
 }

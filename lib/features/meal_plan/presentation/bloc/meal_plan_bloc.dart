@@ -135,6 +135,7 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
         durationDays: event.durationDays,
         availableFoods: event.availableFoods,
         mealPattern: event.mealPattern,
+        includeAiRecipes: event.includeAiRecipes,
       );
       if (days.isEmpty) throw StateError('Empty draft');
 

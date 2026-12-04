@@ -11,11 +11,13 @@ import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/app_flow_header.dart';
 import '../../../onboarding/domain/entities/onboarding_profile.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../../profile/presentation/bloc/profile_bloc.dart';
 import '../../domain/entities/daily_meal_plan.dart';
 import '../../domain/entities/planned_meal.dart';
 import '../bloc/meal_plan_bloc.dart';
 import '../widgets/ai_plan_generate_widgets.dart';
 import '../widgets/meal_plan_widgets.dart';
+import '../widgets/planned_ai_recipe.dart';
 import '../widgets/planned_meal_preview.dart';
 
 /// AI Meal Plan Generator, Preview & Edit (Figma "AI Plan Generate",
@@ -149,8 +151,19 @@ class _AiPlanGenerateScreenState extends State<AiPlanGenerateScreen> {
         durationDays: _duration,
         availableFoods: List.unmodifiable(_foods),
         mealPattern: _mealPattern,
+        // The catalog is small, so the AI writes some meals too (owner
+        // request, 2026-12-04), when the user allows sharing their context.
+        includeAiRecipes: _aiAllowed(),
       ),
     );
+  }
+
+  bool _aiAllowed() {
+    try {
+      return context.read<ProfileBloc>().state.settings.allowAiContext;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Opens a draft meal on top of this screen, so going back returns to the
@@ -159,6 +172,16 @@ class _AiPlanGenerateScreenState extends State<AiPlanGenerateScreen> {
   void _openDraftMeal(DailyMealPlan day, PlannedMeal meal) {
     final router = GoRouter.maybeOf(context);
     if (router == null) return;
+    // A recipe the AI wrote opens from the plan itself.
+    final aiRecipe = plannedAiRecipe(meal);
+    if (aiRecipe != null) {
+      router.pushNamed(
+        'recipe-details',
+        queryParameters: {'id': aiRecipe.id},
+        extra: aiRecipe,
+      );
+      return;
+    }
     final recipeId = meal.recipeId;
     if (recipeId != null && recipeId.isNotEmpty) {
       router.pushNamed('recipe-details', queryParameters: {'id': recipeId});

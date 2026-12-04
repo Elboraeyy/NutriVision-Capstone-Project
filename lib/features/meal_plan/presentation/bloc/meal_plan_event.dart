@@ -28,6 +28,7 @@ class MealPlanAiGenerationRequested extends MealPlanEvent {
     this.durationDays = 1,
     this.availableFoods = const [],
     this.mealPattern = '3 meals + 1 snack',
+    this.includeAiRecipes = false,
   });
 
   final String goal;
@@ -35,6 +36,10 @@ class MealPlanAiGenerationRequested extends MealPlanEvent {
   final int durationDays;
   final List<String> availableFoods;
   final String mealPattern;
+
+  /// Mix in recipes the AI writes (only when the user allows sharing their
+  /// context with the AI).
+  final bool includeAiRecipes;
 }
 
 /// Dispatched to review another day of a multi-day draft.
