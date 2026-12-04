@@ -7,7 +7,7 @@ class ProfileSettings {
     this.reminderHour = 9,
     this.reminderMinute = 0,
     this.shareAnonymousAnalytics = false,
-    this.allowAiContext = false,
+    this.allowAiContext = true,
     this.pushPermissionStatus = 'notChecked',
     this.mealScheduleLabel,
     this.waterScheduleLabel,
@@ -23,8 +23,9 @@ class ProfileSettings {
   final bool shareAnonymousAnalytics;
 
   /// Whether the AI assistant may use the user's goals, daily totals, diet,
-  /// and allergies. Off until the user turns it on: those details are sent
-  /// to the AI service.
+  /// and allergies (they are sent to the AI service). On for new accounts
+  /// (owner decision, 2026-12-04); settings saved before without the field
+  /// keep it off. The user can turn it off in Privacy & Data.
   final bool allowAiContext;
   final String pushPermissionStatus;
   final String? mealScheduleLabel;

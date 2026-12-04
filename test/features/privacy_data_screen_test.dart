@@ -181,8 +181,9 @@ void main() {
     await _flushUi(tester);
 
     final saved = await tester.runAsync(repository.getSettings);
-    // Off by default, so tapping the switch turns it on.
-    expect(saved!.allowAiContext, isTrue);
+    // On for new accounts (owner decision, 2026-12-04), so tapping the
+    // switch turns it off.
+    expect(saved!.allowAiContext, isFalse);
   });
 
   testWidgets('a data export opens the export dialog', (tester) async {

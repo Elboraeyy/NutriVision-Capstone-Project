@@ -16,7 +16,7 @@ Supabase Edge Function, minimal context). Read with
 | Photos | Only for the meal photo scan, section 2b. |
 | Typed foods | Only the typed food name, for the typed food check, section 2d. |
 | Data sent (minimal context) | The question, the last 6 messages, and, only when Privacy & data → "Use goals & intake in AI assistant" is on: goal, diet, allergies, daily targets, today's totals and water, and up to 8 candidate recipes (id, title, calories, protein) that are already safe for the allergies. Never the name, email, account id, or photos. |
-| "AI context" setting | Off by default. Until the user turns it on (Privacy & data, or the "Turn on personalized answers" button in the chat), only the question and the chat are sent: no context, no candidate recipes, no recipe suggestion cards. Stored values are kept. |
+| "AI context" setting | On for new accounts (owner decision, 2026-12-04, reversing the earlier off-by-default audit choice); settings saved before without the field stay off. When off (Privacy & data, or the "Turn on personalized answers" button in the chat), only the question and the chat are sent: no context, no candidate recipes, no recipe suggestion cards. Stored values are kept. |
 | Chat history | Stays on the device (`ai_chat_v1_{uid}`), as before. Each question is sent to the proxy to be answered and is not stored there. |
 | Fallback | If the proxy cannot answer (signed out, offline, 20 s function timeout, 22 s app request, 24 s overall, quota, bad answer), the assistant gives its previous local reply. No error is shown. |
 | Per-user rate limit | None. Storing usage counters would write user data to Supabase, which is out of scope; Google's own free-tier limits apply, and the local reply covers a spent quota. |

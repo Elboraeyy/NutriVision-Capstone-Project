@@ -33,6 +33,11 @@ better Home suggestions, a catalog-based meal plan) have their own plans.
    false by default (also when missing from stored data). Until the user turns
    it on, the chat explains what changes and what is sent, with a "Turn on
    personalized answers" button. Existing stored values are kept.
+   **Reversed by the owner on 2026-12-04:** it is on again for new accounts
+   (no stored settings), so AI answers and AI meal plans work from the start;
+   settings saved before without the field stay off, and the user can turn
+   it off in Privacy & Data. Tests: `ai_context_consent_test.dart`,
+   `privacy_data_screen_test.dart`.
 
 ## Verification Cases
 

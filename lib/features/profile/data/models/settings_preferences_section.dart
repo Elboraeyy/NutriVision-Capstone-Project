@@ -58,9 +58,12 @@ abstract final class SettingsPreferencesSection {
     Object? section, {
     required String pushPermissionStatus,
   }) {
-    final map = section is Map
-        ? {for (final e in section.entries) e.key.toString(): e.value}
-        : const <String, dynamic>{};
+    // No settings yet (a new account): the defaults, AI context on (owner
+    // decision, 2026-12-04). Stored settings without it keep it off.
+    if (section is! Map) {
+      return ProfileSettings(pushPermissionStatus: pushPermissionStatus);
+    }
+    final map = {for (final e in section.entries) e.key.toString(): e.value};
     return ProfileSettings.fromJson({
       ...map,
       'pushPermissionStatus': pushPermissionStatus,
