@@ -335,25 +335,45 @@ void main() {
       expect(find.text(_seededMealName), findsOneWidget);
     });
 
-    // Owner report, 2026-12-03: one shape was square and the other rounded.
-    testWidgets('the card and its red background share one rounded shape', (
+    // Owner reports, 2026-12-03 and 2026-12-04: the red showed in the card's
+    // rounded corners. The red is now its own rounded pill on the right that
+    // grows with the swipe, with a gap to the card.
+    testWidgets('the red delete pill is separate from the swiping card', (
       tester,
     ) async {
       await _openDiary(tester);
-
-      final clip = tester.widget<ClipRRect>(
-        find
-            .ancestor(
-              of: find.byType(Dismissible),
-              matching: find.byType(ClipRRect),
-            )
-            .first,
+      final card = find.text(_seededMealName);
+      await tester.runAsync(
+        () => Scrollable.ensureVisible(tester.element(card), alignment: .5),
       );
-      expect(clip.borderRadius, isNot(BorderRadius.zero));
-      final background = tester
-          .widget<Dismissible>(find.byType(Dismissible))
-          .background!;
-      expect(background, isA<DiaryDeleteBackground>());
+      await tester.pump();
+
+      final gesture = await tester.startGesture(tester.getCenter(card));
+      await gesture.moveBy(const Offset(-40, 0));
+      await gesture.moveBy(const Offset(-110, 0));
+      await tester.pump();
+
+      final cardRect = tester.getRect(find.byType(DiaryMealCard));
+      final pill = find.byType(DiaryDeleteBackground);
+      expect(pill, findsOneWidget);
+      final pillRect = tester.getRect(pill);
+      expect(pillRect.left, greaterThan(cardRect.right));
+      final decoration =
+          tester
+                  .widget<Container>(
+                    find
+                        .descendant(of: pill, matching: find.byType(Container))
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(decoration.borderRadius, isNot(BorderRadius.zero));
+      expect(decoration.borderRadius, isNotNull);
+
+      await gesture.moveBy(const Offset(110, 0));
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text(_seededMealName), findsOneWidget);
     });
 
     testWidgets('screen readers can delete without swiping', (tester) async {

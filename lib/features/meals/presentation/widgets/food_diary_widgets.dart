@@ -640,35 +640,103 @@ class DiaryFootnote extends StatelessWidget {
   }
 }
 
-/// Red background revealed while a diary meal is swiped away to delete it.
+/// Swipe a diary meal card left to delete it (owner request, 2026-12-03).
+/// The card keeps its own rounded shape; a separate red rounded pill grows on
+/// the right as the card slides, with a small gap between them (owner report,
+/// 2026-12-04: the red showed in the card's corners).
+class DiarySwipeToDelete extends StatefulWidget {
+  const DiarySwipeToDelete({
+    super.key,
+    required this.dismissKey,
+    required this.onDelete,
+    required this.child,
+  });
+
+  final Key dismissKey;
+  final VoidCallback onDelete;
+  final Widget child;
+
+  @override
+  State<DiarySwipeToDelete> createState() => _DiarySwipeToDeleteState();
+}
+
+class _DiarySwipeToDeleteState extends State<DiarySwipeToDelete> {
+  /// How far the card has slid, from 0 to 1 of its width.
+  double _progress = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = AppResponsive.value(context, 8);
+    return Dismissible(
+      key: widget.dismissKey,
+      direction: DismissDirection.endToStart,
+      onUpdate: (details) {
+        if (details.progress != _progress) {
+          setState(() => _progress = details.progress);
+        }
+      },
+      onDismissed: (_) => widget.onDelete(),
+      background: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = (constraints.maxWidth * _progress - gap).clamp(
+            0.0,
+            constraints.maxWidth,
+          );
+          return Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              width: width,
+              height: double.infinity,
+              child: width <= 0 ? null : const DiaryDeleteBackground(),
+            ),
+          );
+        },
+      ),
+      child: widget.child,
+    );
+  }
+}
+
+/// The red rounded "Delete" pill revealed by [DiarySwipeToDelete].
 class DiaryDeleteBackground extends StatelessWidget {
   const DiaryDeleteBackground({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // The swipe clips it to the card's shape.
     return Container(
-      alignment: Alignment.centerRight,
-      padding: EdgeInsets.only(right: AppResponsive.value(context, 24)),
-      color: AppColors.errorRed,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Delete',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: AppResponsive.font(context, 14),
-              fontWeight: FontWeight.w800,
-            ),
+      alignment: Alignment.center,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.errorRed,
+        borderRadius: DiaryMealCard.borderRadius(context),
+      ),
+      // Narrow while the swipe starts: the label scales down to fit.
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: AppResponsive.value(context, 12),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Delete',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: AppResponsive.font(context, 14),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              SizedBox(width: AppResponsive.value(context, 8)),
+              Icon(
+                Icons.delete_outline_rounded,
+                color: Colors.white,
+                size: AppResponsive.value(context, 22),
+              ),
+            ],
           ),
-          SizedBox(width: AppResponsive.value(context, 8)),
-          Icon(
-            Icons.delete_outline_rounded,
-            color: Colors.white,
-            size: AppResponsive.value(context, 22),
-          ),
-        ],
+        ),
       ),
     );
   }
