@@ -479,7 +479,8 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
         generated.add(recipe);
         if (generated.length >= 2) break;
       }
-      if (mentioned.isNotEmpty) generated = [];
+      // Generated recipes were checked above from their own ingredients, so
+      // a mention in the reply text does not remove them.
       if (removedFor.isNotEmpty) {
         text =
             '$text\n\nNote: I left out a recipe because it contains '
@@ -535,13 +536,29 @@ class InMemoryAiAssistantRepository implements AiAssistantRepository {
 
   /// [text] without the phrases that say a food is NOT there ("dairy-free",
   /// "without nuts", "no eggs", "avoid gluten"), so an allergy check on a
-  /// reply does not fire on them.
-  static String _withoutNegations(String text) => text.toLowerCase().replaceAll(
-    RegExp(
-      r'\b\w+(?:[- ]free)\b|\b(?:without|no|avoid(?:ing)?|skip|excluding|free of|free from)\s+\w+(?:\s+\w+)?',
-    ),
-    ' ',
-  );
+  /// reply does not fire on them. A list after the negation counts too: "it
+  /// avoids all tomato, milk, and egg ingredients" (owner report, 2026-12-04).
+  static String _withoutNegations(String text) =>
+      text.toLowerCase().replaceAll(_negatedFoods, ' ');
+
+  static final _negatedFoods = () {
+    // One or two words; the second is never a joining word.
+    const item = r'[\w-]+(?:\s+(?!and\b|or\b|nor\b|but\b|with\b)[\w-]+)?';
+    const negation =
+        r'(?:without|no|not|avoid(?:s|ed|ing)?|skip(?:s|ped|ping)?|'
+        r'exclud(?:e|es|ed|ing)|free\s+(?:of|from)|contains?\s+no)';
+    return RegExp(
+      r'\b\w+[- ]free\b(?!\s+(?:of|from)\b)|\b' +
+          negation +
+          r'\s+(?:all\s+|any\s+)?' +
+          item +
+          r'(?:\s*,\s*(?:and\s+|or\s+)?' +
+          item +
+          r'|\s+(?:and|or|nor)\s+' +
+          item +
+          r')*',
+    );
+  }();
 
   /// Lowercase words only, without "and" and symbols, so "Chicken & quinoa
   /// bowl" and "chicken and quinoa bowl" compare equal.

@@ -82,3 +82,15 @@ steps, quantities, or wrong calories drop the recipe and log a reason code. Exec
 4. In the Supabase dashboard (Edge Functions → ai-chat → Logs) no prompts or
    replies are logged; a call without a valid token returns 401.
 5. Sign out and in as another account: its chat is empty.
+
+### Safe recipe cards no longer hidden (owner report, 2026-12-04)
+
+A pizza reply said "It avoids all tomato, milk, and egg ingredients". The
+negation filter knew "avoid" but not "avoids" or the list after it, so the
+reply was read as mentioning Eggs and Milk: every card was removed and a wrong
+allergy note added. The filter now also covers "avoids/avoided", "free from",
+"contains no", "excluding", and comma/and/or lists after them. AI-written
+recipes are judged only by their own ingredients, so a text mention no longer
+removes them (an unsafe ingredient still does). Tests in
+`ai_generated_recipes_test.dart` (the four negation cases failed first; the
+"scrambled eggs" note still shows).

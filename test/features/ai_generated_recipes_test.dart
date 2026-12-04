@@ -191,6 +191,40 @@ void main() {
       },
     );
 
+    // Owner report, 2026-12-04: "It avoids all tomato, milk, and egg
+    // ingredients" was read as mentioning eggs, so the pizza recipe card was
+    // removed and a wrong allergy note added.
+    for (final sentence in const [
+      'It avoids all tomato, milk, and egg ingredients.',
+      'It is free from eggs and milk.',
+      'It contains no milk or eggs.',
+      'Made without dairy, eggs or nuts.',
+    ]) {
+      test('"$sentence" keeps the safe recipe card and adds no note', () async {
+        remote.next = AiRemoteReply(
+          text: 'Here is an allergy-friendly Pesto Veggie Pizza. $sentence',
+          generatedRecipes: [recipe(title: 'Pesto Veggie Pizza')],
+        );
+
+        final reply = await ai.sendMessage('Pizza without my allergens');
+
+        expect(reply.generatedRecipes.map((r) => r.title), [
+          'Pesto Veggie Pizza',
+        ]);
+        expect(reply.text, isNot(contains('on your allergy list')));
+      });
+    }
+
+    test('a reply that does suggest eggs still gets the note', () async {
+      remote.next = AiRemoteReply(
+        text: 'Have scrambled eggs on toast for breakfast.',
+      );
+
+      final reply = await ai.sendMessage('Breakfast idea?');
+
+      expect(reply.text, contains('Eggs, which is on your allergy list'));
+    });
+
     test('at most two generated recipes, once each', () async {
       remote.next = AiRemoteReply(
         text: 'Recipe A, Recipe B and Recipe C.',
