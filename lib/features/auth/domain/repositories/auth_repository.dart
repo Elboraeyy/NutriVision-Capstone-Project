@@ -94,4 +94,9 @@ abstract interface class AuthRepository {
   /// protected service (the AI proxy), or null when signed out or when it
   /// cannot be obtained (for example offline). Never log or store it.
   Future<String?> getIdToken();
+
+  /// Changes the signed-in user's name (owner request, 2026-12-04) and
+  /// returns the updated user; [userChanges] reports it too. Throws
+  /// `AuthException` when it cannot be saved.
+  Future<AuthUser> updateName(String name);
 }

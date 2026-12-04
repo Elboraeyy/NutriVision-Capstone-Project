@@ -134,8 +134,8 @@ class FirebaseAuthRepository implements AuthRepository {
     _setUser(user);
   }
 
-  void _setUser(AuthUser? user) {
-    final changed = user?.id != _currentUser?.id;
+  void _setUser(AuthUser? user, {bool notify = false}) {
+    final changed = notify || user?.id != _currentUser?.id;
     if (user != null) _endingByDeletion = false;
     _currentUser = user;
     if (changed && !_userController.isClosed) _userController.add(user);
@@ -179,6 +179,33 @@ class FirebaseAuthRepository implements AuthRepository {
     // The restored session comes from the device; confirm it with the
     // server without delaying startup.
     if (user != null) unawaited(revalidateSession());
+  }
+
+  @override
+  Future<AuthUser> updateName(String name) async {
+    final user = _currentUser;
+    if (user == null) {
+      throw const AuthException(
+        'Sign in to change your name.',
+        code: AuthErrorCode.sessionExpired,
+      );
+    }
+    await _auth.updateDisplayName(name);
+    // The profile document keeps the same name; Firebase Auth is where the
+    // app reads it, so a failed copy is retried at the next change.
+    try {
+      await _profiles.updateFullName(user.id, name);
+    } on Object catch (error) {
+      debugPrint('profile_name_not_copied ${error.runtimeType}');
+    }
+    final updated = AuthUser(
+      id: user.id,
+      name: name,
+      email: user.email,
+      photoUrl: user.photoUrl,
+    );
+    _setUser(updated, notify: true);
+    return updated;
   }
 
   @override

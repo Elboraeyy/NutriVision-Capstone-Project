@@ -186,6 +186,13 @@ class FakeAuthDataSource implements FirebaseAuthRemoteDataSource {
   int reloads = 0;
 
   @override
+  Future<void> updateDisplayName(String name) async {
+    final account = current;
+    if (account == null) throw const AuthException('Signed out.');
+    current = account.copyWith(displayName: name);
+  }
+
+  @override
   Future<void> reloadCurrentAccount() async {
     reloads++;
     final error = reloadError;
@@ -236,6 +243,13 @@ class FakeProfileDataSource implements UserProfileRemoteDataSource {
   /// Holds the terms check open until completed (a slow Firestore read).
   Completer<void>? termsGate;
   int termsChecks = 0;
+
+  @override
+  Future<void> updateFullName(String uid, String name) async {
+    fullNames[uid] = name;
+  }
+
+  final fullNames = <String, String>{};
 
   @override
   Future<bool> hasAcceptedTerms(String uid) async {
@@ -385,6 +399,28 @@ void main() {
       expect(doc.email, 'maya@example.com');
       expect(doc.termsAccepted, isTrue);
       expect(await s.store.getBool('auth.seen_welcome'), isTrue);
+      await sub.cancel();
+      s.repository.dispose();
+    });
+
+    // Owner request, 2026-12-04: the name can be changed from Profile.
+    test('a changed name is saved to the account and users/{uid}, and '
+        'reported', () async {
+      final s = _setUp();
+      await s.repository.initialize();
+      await _signUpMaya(s.repository);
+      await s.repository.profileSyncIdle;
+      final changes = <AuthUser?>[];
+      final sub = s.repository.userChanges.listen(changes.add);
+
+      final user = await s.repository.updateName('Maya Hassan');
+      await pumpEventQueue();
+
+      expect(user.name, 'Maya Hassan');
+      expect(s.repository.currentUser?.name, 'Maya Hassan');
+      expect(s.auth.current?.displayName, 'Maya Hassan');
+      expect(s.profiles.fullNames['uid-1'], 'Maya Hassan');
+      expect(changes.map((u) => u?.name), ['Maya Hassan']);
       await sub.cancel();
       s.repository.dispose();
     });

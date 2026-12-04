@@ -368,19 +368,12 @@ class _ProfileAvatarButton extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         customBorder: const CircleBorder(),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: AppColors.peach,
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2),
-          ),
-          child: Icon(
-            Icons.person_rounded,
-            color: AppColors.green,
-            size: AppResponsive.value(context, 22),
-          ),
+        // The user's photo when they added one (owner request, 2026-12-04).
+        child: AppAvatar(
+          size: size,
+          photo: _maybePhoto(context),
+          borderColor: Colors.white,
+          borderWidth: 2,
         ),
       ),
     );
@@ -2062,5 +2055,15 @@ class _HomeNavigation extends StatelessWidget {
       onSelected: onSelected,
       onReselected: onReselected,
     );
+  }
+}
+
+/// The profile photo, when the profile bloc is in the tree (not in some
+/// isolated widget tests).
+Uint8List? _maybePhoto(BuildContext context) {
+  try {
+    return context.select((ProfileIdentityBloc b) => b.state.photo);
+  } catch (_) {
+    return null;
   }
 }

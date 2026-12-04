@@ -29,6 +29,8 @@ import '../../domain/entities/home_dashboard.dart';
 import '../bloc/home_bloc.dart';
 import '../../../water_tracker/presentation/bloc/water_bloc.dart';
 import '../../../../core/widgets/app_motion.dart';
+import '../../../../core/widgets/app_avatar.dart';
+import '../../../profile/presentation/bloc/profile_identity_bloc.dart';
 
 part '../widgets/home_widgets.dart';
 

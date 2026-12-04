@@ -57,6 +57,9 @@ abstract class FirebaseAuthRemoteDataSource {
   /// when it was disabled or deleted, or its session was revoked.
   Future<void> reloadCurrentAccount();
 
+  /// Sets the signed-in account's display name.
+  Future<void> updateDisplayName(String name);
+
   /// Signs out of Firebase and clears the cached Google account.
   Future<void> signOut();
 
@@ -243,6 +246,18 @@ class FirebaseAuthRemoteDataSourceImpl implements FirebaseAuthRemoteDataSource {
   @override
   Future<void> reloadCurrentAccount() => _guard(() async {
     await _auth.currentUser?.reload();
+  });
+
+  @override
+  Future<void> updateDisplayName(String name) => _guard(() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthException(
+        'Sign in to change your name.',
+        code: AuthErrorCode.sessionExpired,
+      );
+    }
+    await user.updateDisplayName(name);
   });
 
   @override

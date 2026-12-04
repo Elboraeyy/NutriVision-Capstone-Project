@@ -26,6 +26,12 @@ import '../features/home/domain/usecases/get_home_dashboard.dart';
 import '../features/home/domain/usecases/swap_home_suggestion.dart';
 import '../features/home/presentation/bloc/home_bloc.dart';
 import '../features/meal_plan/data/datasources/meal_plans_remote_data_source.dart';
+import '../features/auth/domain/usecases/update_display_name.dart';
+import '../features/profile/data/datasources/image_picker_profile_photo_picker.dart';
+import '../features/profile/data/repositories/local_profile_photo_repository.dart';
+import '../features/profile/domain/repositories/profile_photo_repository.dart';
+import '../features/profile/domain/usecases/manage_profile_photo.dart';
+import '../features/profile/presentation/bloc/profile_identity_bloc.dart';
 import '../features/meal_plan/data/datasources/plan_recipes_remote_data_source.dart';
 import '../features/meal_plan/data/repositories/in_memory_meal_plan_repository.dart';
 import '../features/meal_plan/domain/repositories/meal_plan_repository.dart';
@@ -126,6 +132,7 @@ class NutriVisionApp extends StatelessWidget {
     this.mealPhotoPicker,
     this.mealPlansRemoteDataSource,
     this.planRecipesRemoteDataSource,
+    this.profilePhotoPicker,
   });
 
   /// Remote meal catalog used for recommendations. `main.dart` passes the
@@ -185,6 +192,10 @@ class NutriVisionApp extends StatelessWidget {
   /// The device camera and photo library; without it (tests) picking is
   /// cancelled.
   final MealPhotoPicker? mealPhotoPicker;
+
+  /// The device camera and photo library for the profile photo; without it
+  /// (tests) adding a photo is unavailable.
+  final ProfilePhotoPicker? profilePhotoPicker;
 
   /// Per-account meal plans (one document per day). `main.dart` passes the
   /// Firestore data source in production; when null (widget tests), plans
@@ -304,6 +315,13 @@ class NutriVisionApp extends StatelessWidget {
             waterRepository: context.read<WaterRepository>(),
             recommendationsRepository: context
                 .read<RecommendationsRepository>(),
+          ),
+        ),
+        RepositoryProvider<ProfilePhotoRepository>(
+          create: (context) => LocalProfilePhotoRepository(
+            store: context.read<LocalKeyValueStore>(),
+            authRepository: context.read<AuthRepository>(),
+            picker: profilePhotoPicker ?? const NoProfilePhotoPicker(),
           ),
         ),
         RepositoryProvider<MealScanRepository>(
@@ -481,6 +499,18 @@ class NutriVisionApp extends StatelessWidget {
                 ),
                 repository: repository,
               )..add(const ProfileStarted());
+            },
+          ),
+          BlocProvider(
+            create: (context) {
+              final photos = context.read<ProfilePhotoRepository>();
+              return ProfileIdentityBloc(
+                getPhoto: GetProfilePhoto(photos),
+                choosePhoto: ChooseProfilePhoto(photos),
+                removePhoto: RemoveProfilePhoto(photos),
+                updateName: UpdateDisplayName(context.read<AuthRepository>()),
+                photoChanges: photos.changes,
+              )..add(const ProfileIdentityStarted());
             },
           ),
           BlocProvider(

@@ -13,6 +13,8 @@ import '../bloc/profile_bloc.dart';
 import '../widgets/profile_widgets.dart';
 import '../widgets/sign_out_dialog.dart';
 import '../../../../core/utils/display_name.dart';
+import '../bloc/profile_identity_bloc.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 /// Profile & Settings tab (Figma "Profile & Settings", 206:6091): the
 /// profile card and the account settings entries, including sign out.
@@ -48,6 +50,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Uint8List? _photo(BuildContext context) {
+    try {
+      return context.select((ProfileIdentityBloc b) => b.state.photo);
+    } catch (_) {
+      return null;
+    }
+  }
+
   void _open(String routeName) =>
       GoRouter.maybeOf(context)?.pushNamed(routeName);
 
@@ -62,6 +72,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
 
     final options = [
+      ProfileSettingsOption(
+        icon: Icons.person_outline_rounded,
+        title: 'Edit profile',
+        subtitle: 'Your photo and name',
+        onTap: () => _open('profile-edit'),
+      ),
       ProfileSettingsOption(
         icon: Icons.tune_rounded,
         title: 'Goals & Dietary Preferences',
@@ -130,7 +146,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               v(20),
               AppFloatingNavigationBar.bottomOffset(context) + v(96),
             ),
-            child: AccountSettingsSection(options: options),
+            child: AppEntrance(
+              index: 1,
+              child: AccountSettingsSection(options: options),
+            ),
           ),
           foregrounds: [
             Positioned(
@@ -139,6 +158,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               right: v(20),
               child: ProfileSummaryCard(
                 name: name.isEmpty ? 'Guest' : displayName(name),
+                photo: _photo(context),
+                onTap: () => _open('profile-edit'),
               ),
             ),
             const ProfileFloatingNavBar(isProfileRoot: true),

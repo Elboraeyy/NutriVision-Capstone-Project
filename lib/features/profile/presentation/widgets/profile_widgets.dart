@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
+import 'dart:typed_data';
+import '../../../../core/widgets/app_avatar.dart';
 
 // Profile & Settings sections, matching the Figma "Profile & Settings" frame
 // (206:6091) at the 390 reference width. See
@@ -111,6 +113,8 @@ class ProfileSummaryCard extends StatelessWidget {
     super.key,
     required this.name,
     this.subtitle = 'Your NutriVision profile',
+    this.photo,
+    this.onTap,
   });
 
   /// Card height at the 390 reference width.
@@ -118,6 +122,12 @@ class ProfileSummaryCard extends StatelessWidget {
 
   final String name;
   final String subtitle;
+
+  /// The profile photo, when the user added one.
+  final Uint8List? photo;
+
+  /// Opens Edit profile.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -127,62 +137,55 @@ class ProfileSummaryCard extends StatelessWidget {
       maxScaleFactor: 1.15,
       child: Semantics(
         container: true,
+        button: onTap != null,
         label: '$name. $subtitle',
+        hint: onTap == null ? null : 'Edit your photo and name',
         excludeSemantics: true,
-        child: Container(
-          height: v(baseHeight),
-          padding: EdgeInsets.symmetric(horizontal: v(16)),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceGreen,
-            borderRadius: BorderRadius.circular(v(30)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: avatarSize,
-                height: avatarSize,
-                decoration: BoxDecoration(
-                  color: AppColors.peach,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.darkGreen, width: 1.5),
-                ),
-                child: Icon(
-                  Icons.person_rounded,
-                  color: AppColors.green,
-                  size: v(34),
-                ),
-              ),
-              SizedBox(width: v(14)),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppColors.darkGreen,
-                        fontSize: AppResponsive.font(context, 26),
-                        fontWeight: FontWeight.w800,
-                        height: 1.15,
+        child: GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Container(
+            height: v(baseHeight),
+            padding: EdgeInsets.symmetric(horizontal: v(16)),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceGreen,
+              borderRadius: BorderRadius.circular(v(30)),
+            ),
+            child: Row(
+              children: [
+                AppAvatar(size: avatarSize, photo: photo),
+                SizedBox(width: v(14)),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.darkGreen,
+                          fontSize: AppResponsive.font(context, 26),
+                          fontWeight: FontWeight.w800,
+                          height: 1.15,
+                        ),
                       ),
-                    ),
-                    SizedBox(height: v(4)),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppColors.mutedGreen,
-                        fontSize: AppResponsive.font(context, 14),
+                      SizedBox(height: v(4)),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.mutedGreen,
+                          fontSize: AppResponsive.font(context, 14),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

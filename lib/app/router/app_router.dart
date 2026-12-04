@@ -21,6 +21,7 @@ import '../../features/onboarding/presentation/screens/daily_targets_screen.dart
 import '../../features/onboarding/presentation/screens/food_preferences_screen.dart';
 import '../../features/onboarding/presentation/screens/goal_screen.dart';
 import '../../features/onboarding/presentation/screens/your_profile_screen.dart';
+import '../../features/profile/presentation/screens/edit_profile_screen.dart';
 import '../../features/profile/presentation/screens/goals_preferences_screen.dart';
 import '../../features/profile/presentation/screens/notifications_settings_screen.dart';
 import '../../features/profile/presentation/screens/privacy_data_screen.dart';
@@ -126,6 +127,12 @@ abstract final class AppRouter {
           tabIndex: 4,
           child: const ProfileScreen(),
         ),
+      ),
+      GoRoute(
+        path: '/profile/edit',
+        name: 'profile-edit',
+        pageBuilder: (context, state) =>
+            _smoothPage(key: state.pageKey, child: const EditProfileScreen()),
       ),
       GoRoute(
         path: '/profile/preferences',

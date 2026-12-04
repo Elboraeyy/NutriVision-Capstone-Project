@@ -53,3 +53,24 @@ Decisions (2026-11-29):
   covers the Profile suite navigation.
 - Visual comparison: local renders in
   `build/visual_review/profile/profile-settings/after/`.
+
+## Edit profile: photo and name (owner request, 2026-12-04)
+
+Profile has an "Edit profile" option (and the summary card opens it). The
+screen shows a large avatar with a camera badge (Take a photo, Choose from
+photos, Remove photo when one is set; the photo is reduced to 512 px and
+kept on this device only), the note "Your photo stays on this device.", a
+Name field, and "Save name" (enabled only when the name changed). The name
+is saved to Firebase Auth (display name) and `users/{uid}.fullName`; the
+session updates at once. The photo shows on the Profile card and the Home
+and Progress avatars. State: `ProfileIdentityBloc` (photo, busy flags,
+one-time feedback toasts).
+
+Tests: `test/features/profile_identity_test.dart` (photo kept, shown and
+removed; cancel says nothing; denied camera explains Settings; per-account
+photo removed with account data; name reaches account and session; empty and
+too long names refused; Edit profile saves the name with a toast; the avatar
+sheet offers camera and photos, and Remove once set) and the name case in
+`firebase_auth_test.dart`. Renders: `build/visual_review/d/profile.png`,
+`profile-edit.png`. Device check by the owner: camera and photo-library
+permission prompts, and the photo on Home, Progress and Profile.

@@ -47,6 +47,11 @@ abstract class UserProfileRemoteDataSource {
   ///
   /// Throws [ProfileWriteException] when Firestore rejects the read.
   Future<bool> hasAcceptedTerms(String uid);
+
+  /// Replaces `fullName` in `users/{uid}` with a name the user chose.
+  ///
+  /// Throws [ProfileWriteException] when Firestore rejects the request.
+  Future<void> updateFullName(String uid, String name);
 }
 
 /// [UserProfileRemoteDataSource] backed by Cloud Firestore.
@@ -72,6 +77,18 @@ class FirestoreUserProfileRemoteDataSource
     try {
       final snapshot = await _doc(uid).get(_readOptions);
       return snapshot.data()?['termsAcceptedAt'] != null;
+    } on FirebaseException catch (error) {
+      throw ProfileWriteException.fromCode(error.code);
+    }
+  }
+
+  @override
+  Future<void> updateFullName(String uid, String name) async {
+    try {
+      await _doc(uid).update({
+        'fullName': UserProfileDocument.fitFullName(name),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     } on FirebaseException catch (error) {
       throw ProfileWriteException.fromCode(error.code);
     }
