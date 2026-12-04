@@ -11,7 +11,7 @@
          (docs/user-data-architecture.md, section 4). -->
     <application
         android:allowBackup="false"
-        android:label="nutrivision_capstone_project"
+        android:label="NutriVision"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
