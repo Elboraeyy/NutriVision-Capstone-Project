@@ -301,7 +301,9 @@ void main() {
 
       expect(find.text('A closer look'), findsOneWidget);
       expect(find.text('Analyzing your photo…'), findsOneWidget);
-      expect(find.text('Continue to review'), findsOneWidget);
+      // The review opens by itself; there is no Continue button (owner
+      // request, 2026-12-04).
+      expect(find.text('Continue to review'), findsNothing);
       expect(find.text('Cancel analysis'), findsOneWidget);
     });
 

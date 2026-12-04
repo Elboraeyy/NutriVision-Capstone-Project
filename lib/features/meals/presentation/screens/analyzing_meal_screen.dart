@@ -17,12 +17,12 @@ import '../widgets/meal_scan_texts.dart';
 
 /// Thin route screen shown while a captured or chosen meal photo is analyzed
 /// by the AI service. When the estimate is ready the review screen opens by
-/// itself; a failure returns to the scanner with a message.
+/// itself (there is no Continue button, owner request 2026-12-04); a failure
+/// returns to the scanner with a message.
 class AnalyzingMealScreen extends StatefulWidget {
-  const AnalyzingMealScreen({super.key, this.onCancel, this.onContinue});
+  const AnalyzingMealScreen({super.key, this.onCancel});
 
   final VoidCallback? onCancel;
-  final VoidCallback? onContinue;
 
   static const double _headerHeight = AppFlowHeader.height;
 
@@ -88,14 +88,11 @@ class _AnalyzingMealScreenState extends State<AnalyzingMealScreen> {
           // Standalone widget tests without MealsBloc.
         }
         // Open the review by itself, in place of this screen, so going back
-        // from the review returns to the scanner. The button below stays as
-        // a fallback.
-        if (widget.onContinue == null) {
-          GoRouter.maybeOf(context)?.pushReplacementNamed(
-            'meal-review',
-            queryParameters: const {'mode': 'scan'},
-          );
-        }
+        // from the review returns to the scanner.
+        GoRouter.maybeOf(context)?.pushReplacementNamed(
+          'meal-review',
+          queryParameters: const {'mode': 'scan'},
+        );
       case MealScanStatus.failure:
         if (_failed) return;
         _failed = true;
@@ -129,7 +126,6 @@ class _AnalyzingMealScreenState extends State<AnalyzingMealScreen> {
         ),
         body: _AnalyzingBody(
           headerHeight: AnalyzingMealScreen._headerHeight,
-          onContinue: widget.onContinue,
           onCancel: () => _handleCancel(context),
         ),
       ),
@@ -146,14 +142,9 @@ class _AnalyzingMealScreenState extends State<AnalyzingMealScreen> {
 }
 
 class _AnalyzingBody extends StatelessWidget {
-  const _AnalyzingBody({
-    required this.headerHeight,
-    required this.onContinue,
-    required this.onCancel,
-  });
+  const _AnalyzingBody({required this.headerHeight, required this.onCancel});
 
   final double headerHeight;
-  final VoidCallback? onContinue;
   final VoidCallback onCancel;
 
   @override
@@ -167,10 +158,8 @@ class _AnalyzingBody extends StatelessWidget {
     // The user's own photo, kept in memory by MealScanBloc; a stock picture
     // is shown only when there is no photo (isolated previews).
     Uint8List? photo;
-    MealScanStatus? status;
     try {
       photo = context.select((MealScanBloc bloc) => bloc.state.photo?.bytes);
-      status = context.select((MealScanBloc bloc) => bloc.state.status);
     } catch (_) {}
 
     Widget placeholder() => Container(
@@ -195,10 +184,6 @@ class _AnalyzingBody extends StatelessWidget {
           )
         : placeholder();
 
-    // With a scan in progress the button waits for the estimate; without a
-    // MealScanBloc (previews and tests) it is always available.
-    final canContinue = status == null || status == MealScanStatus.done;
-
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         AppResponsive.value(context, 20),
@@ -213,19 +198,6 @@ class _AnalyzingBody extends StatelessWidget {
           SizedBox(height: AppResponsive.value(context, 24)),
           const AnalyzingStatusCard(),
           SizedBox(height: AppResponsive.value(context, 24)),
-          AnalyzingActionButton(
-            label: 'Continue to review',
-            primary: true,
-            onPressed: !canContinue
-                ? null
-                : (onContinue ??
-                      // Review and correct the AI estimate before saving.
-                      () => GoRouter.maybeOf(context)?.pushNamed(
-                        'meal-review',
-                        queryParameters: const {'mode': 'scan'},
-                      )),
-          ),
-          SizedBox(height: AppResponsive.value(context, 12)),
           AnalyzingActionButton(label: 'Cancel analysis', onPressed: onCancel),
           SizedBox(height: AppResponsive.value(context, 12)),
           Text(

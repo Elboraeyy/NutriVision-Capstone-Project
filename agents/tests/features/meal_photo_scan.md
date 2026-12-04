@@ -33,7 +33,7 @@ and a one-time consent kept on the device.
    next time); "Allow and continue" stores the answer on the device and
    later scans do not ask.
 2. An allowed scan picks the photo, shows the Analyzing screen with it,
-   analyzes it, and "Continue to review" leads to Make it your meal with the
+   analyzes it, and opens Make it your meal by itself with the
    meal name, each food with its amount in grams, and the note "Estimated
    from your photo (confidence: ...)". A different photo gives a different
    draft.
@@ -74,7 +74,7 @@ has not been run).
 
 1. Home → Scan a meal → Take photo: the notice appears once; Allow; the camera
    opens (iOS and Android ask for permission the first time); after the
-   photo, "A closer look" shows it, then Continue to review shows the meal
+   photo, "A closer look" shows it, then the review opens by itself with the meal
    name and foods with grams.
 2. Edit an amount or remove a food; the totals change; Confirm & save puts
    the meal in the diary (without the photo).
@@ -115,3 +115,9 @@ permission prompt, flash, zoom, and the background/resume behavior need a
 device check by the owner: open Home > Scan a meal, allow the camera, see the
 preview inside the frame, toggle flash and zoom, take a photo and confirm the
 review screen.
+
+### No Continue button (owner request, 2026-12-04)
+
+The Analyzing screen has only "Cancel analysis"; the review opens by itself
+when the estimate is ready. Test: `meals_and_recipes_test.dart` "AnalyzingMealScreen
+renders without errors" expects no "Continue to review" (failed first).
