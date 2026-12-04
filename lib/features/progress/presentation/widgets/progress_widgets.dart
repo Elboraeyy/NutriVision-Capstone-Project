@@ -40,7 +40,6 @@ class ProgressTabHeader extends StatelessWidget {
     this.backLabel,
     this.onBack,
     this.bottom,
-    this.contentOpacity = 1,
   });
 
   /// Backdrop height below the status bar at the 390 reference width.
@@ -67,10 +66,6 @@ class ProgressTabHeader extends StatelessWidget {
   /// Placed under the text block inside the backdrop.
   final Widget? bottom;
 
-  /// The header's content fades out as the nutrition card rises over it
-  /// (owner request, 2026-12-04); the green backdrop stays.
-  final double contentOpacity;
-
   @override
   Widget build(BuildContext context) {
     double v(double base) => AppResponsive.value(context, base);
@@ -95,13 +90,7 @@ class ProgressTabHeader extends StatelessWidget {
             bottomRight: radius,
           ),
         ),
-        child: IgnorePointer(
-          ignoring: contentOpacity < .5,
-          child: Opacity(
-            opacity: contentOpacity,
-            child: _content(context, labelStyle),
-          ),
-        ),
+        child: _content(context, labelStyle),
       ),
     );
   }

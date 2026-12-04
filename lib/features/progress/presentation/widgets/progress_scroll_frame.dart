@@ -10,11 +10,10 @@ import '../../../../core/widgets/app_shrinking_pinned_card.dart';
 import '../../domain/entities/nutrient_comparison.dart';
 
 /// Progress and Nutrition insights frame (owner request, 2026-12-04, same
-/// as Home): the green header stays still while the page scrolls under it.
-/// The page's nutrition card (wrapped with the `pinnable` callback of [body])
-/// moves up with the page over the header, and once it reaches the top of
-/// the screen it shrinks into a compact summary of [comparisons] that stays
-/// there. Tapping the summary returns to the top.
+/// as Home): the green [header] and the page's nutrition card (wrapped with
+/// the `pinnable` callback of [body]) move up with the page, and once the
+/// card reaches the top of the screen it shrinks into a compact summary of
+/// [comparisons] that stays there. Tapping the summary returns to the top.
 class ProgressScrollFrame extends StatefulWidget {
   const ProgressScrollFrame({
     super.key,
@@ -27,9 +26,8 @@ class ProgressScrollFrame extends StatefulWidget {
   /// Empty while loading: nothing is pinned then.
   final List<NutrientComparison> comparisons;
 
-  /// The fixed green header; its content fades by the given opacity as the
-  /// card rises over it.
-  final Widget Function(double contentOpacity) header;
+  /// The green header; it scrolls up with the page.
+  final Widget header;
 
   /// The scrollable page, built on the frame's controller. Wrap the
   /// nutrition card with `pinnable` so it can rise over the header and
@@ -132,7 +130,7 @@ class _ProgressScrollFrameState extends State<ProgressScrollFrame> {
     _card = card;
     final rect = _cardRect;
     // The card itself is in the page until it is measured, and while pinned
-    // (then it scrolls on under the header, leaving no gap). Otherwise it is
+    // (then it scrolls on with the page, leaving no gap). Otherwise it is
     // drawn above the header and the page keeps its space.
     final inPage = rect == null || _pinned;
     return KeyedSubtree(
@@ -169,13 +167,9 @@ class _ProgressScrollFrameState extends State<ProgressScrollFrame> {
       child: AppOverlayScaffold(
         header: AnimatedBuilder(
           animation: _scroll,
-          builder: (context, _) {
-            final travel = _travel;
-            final opacity = travel == null || travel <= 0
-                ? 1.0
-                : (1 - _offset / travel).clamp(0.0, 1.0);
-            return widget.header(opacity);
-          },
+          child: widget.header,
+          builder: (context, child) =>
+              Transform.translate(offset: Offset(0, -_offset), child: child),
         ),
         body: body,
         foregrounds: [
@@ -199,6 +193,15 @@ class _ProgressScrollFrameState extends State<ProgressScrollFrame> {
                 ),
               ),
             ),
+          // The status bar stays green while the header scrolls away.
+          Positioned(
+            key: const ValueKey('status-bar'),
+            top: 0,
+            left: 0,
+            right: 0,
+            height: MediaQuery.paddingOf(context).top,
+            child: const ColoredBox(color: AppColors.green),
+          ),
           if (hasSummary && rect != null)
             Positioned(
               key: const ValueKey('shrinking-card'),

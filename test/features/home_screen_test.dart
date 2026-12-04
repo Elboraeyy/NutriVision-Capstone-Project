@@ -238,9 +238,9 @@ void main() {
     });
   });
 
-  // Owner request, 2026-12-04: the green header stays still; the nutrition
-  // card moves up with the page and, once it reaches the top of the screen,
-  // shrinks with an animation into a compact card that stays there.
+  // Owner request, 2026-12-04: the nutrition card moves up with the page
+  // and, once it reaches the top of the screen, shrinks with an animation
+  // into a compact card that stays there.
   group('pinned nutrition summary', () {
     final fullCard = find.text('From logged food');
     final pinnedCard = find.byKey(const ValueKey('pinned-card'));
@@ -263,9 +263,9 @@ void main() {
         .position
         .pixels;
 
-    testWidgets('the green header stays still while the page scrolls', (
-      tester,
-    ) async {
+    // Owner request, 2026-12-04 (later): the green header goes back to
+    // scrolling up with the page; only the status bar stays green.
+    testWidgets('the green header moves up with the page', (tester) async {
       await _launchHome(tester);
       final header = find.text('NutriVision');
       final before = tester.getRect(header).top;
@@ -273,7 +273,12 @@ void main() {
       await scrollBy(tester, -60);
 
       expect(offset(tester), greaterThan(20));
-      expect(tester.getRect(header).top, before);
+      expect(before - tester.getRect(header).top, closeTo(offset(tester), 1));
+      // Its text does not fade.
+      final fades = tester.widgetList<Opacity>(
+        find.ancestor(of: header, matching: find.byType(Opacity)),
+      );
+      expect(fades.every((o) => o.opacity == 1), isTrue);
     });
 
     testWidgets('a short scroll moves the full card up with the page', (

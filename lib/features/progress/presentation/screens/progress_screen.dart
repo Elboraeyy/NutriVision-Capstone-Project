@@ -92,12 +92,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 snapshot != null && snapshot.range == ProgressRange.today
                 ? snapshot.comparisons
                 : const [],
-            header: (contentOpacity) => ProgressTabHeader(
+            header: ProgressTabHeader(
               subtitle: name == null
                   ? 'A little perspective on your day.'
                   : 'A little perspective on your day, $name.',
               onProfileTap: () => _onNavSelected(4),
-              contentOpacity: contentOpacity,
             ),
             body: (controller, pinnable) =>
                 _buildBody(context, state, controller, pinnable),
