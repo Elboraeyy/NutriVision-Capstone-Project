@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_responsive.dart';
 import 'app_food_image.dart';
+import 'app_motion.dart';
 
 const double _kCardRadius = 30;
 
@@ -58,127 +59,130 @@ class AppMealSuggestionCard extends StatelessWidget {
     final photo = AppResponsive.value(context, 100);
     final gap = SizedBox(height: AppResponsive.value(context, 12));
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
-        child: Ink(
-          padding: EdgeInsets.all(AppResponsive.value(context, 20)),
-          decoration: BoxDecoration(
-            color: AppColors.green,
-            borderRadius: radius,
-          ),
-          child: Stack(
-            children: [
-              Positioned(
-                top: 0,
-                right: 0,
-                child: AppFoodImage(
-                  imageUrl: imageUrl,
-                  size: photo,
-                  fallbackIcon: Icons.restaurant_menu_rounded,
-                  fallbackColor: AppColors.lime,
-                  fallbackBackground: AppColors.darkGreen,
+    return AppPressable(
+      scale: .98,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Ink(
+            padding: EdgeInsets.all(AppResponsive.value(context, 20)),
+            decoration: BoxDecoration(
+              color: AppColors.green,
+              borderRadius: radius,
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: AppFoodImage(
+                    imageUrl: imageUrl,
+                    size: photo,
+                    fallbackIcon: Icons.restaurant_menu_rounded,
+                    fallbackColor: AppColors.lime,
+                    fallbackBackground: AppColors.darkGreen,
+                  ),
                 ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.only(right: photo + 8),
-                    child: Wrap(
-                      spacing: AppResponsive.value(context, 8),
-                      runSpacing: AppResponsive.value(context, 6),
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          label,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: AppResponsive.font(context, 12),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: AppResponsive.value(context, 10),
-                            vertical: AppResponsive.value(context, 5),
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.lime,
-                            borderRadius: BorderRadius.circular(100),
-                          ),
-                          child: Text(
-                            tag,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(right: photo + 8),
+                      child: Wrap(
+                        spacing: AppResponsive.value(context, 8),
+                        runSpacing: AppResponsive.value(context, 6),
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            label,
                             style: TextStyle(
-                              color: AppColors.green,
-                              fontSize: AppResponsive.font(context, 11),
+                              color: Colors.white,
+                              fontSize: AppResponsive.font(context, 12),
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ),
-                      ],
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: AppResponsive.value(context, 10),
+                              vertical: AppResponsive.value(context, 5),
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.lime,
+                              borderRadius: BorderRadius.circular(100),
+                            ),
+                            child: Text(
+                              tag,
+                              style: TextStyle(
+                                color: AppColors.green,
+                                fontSize: AppResponsive.font(context, 11),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  gap,
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: AppResponsive.value(context, 64),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.only(right: photo - 4),
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: AppResponsive.font(context, 22),
-                          fontWeight: FontWeight.w800,
-                          height: 1.15,
+                    gap,
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: AppResponsive.value(context, 64),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.only(right: photo - 4),
+                        child: Text(
+                          title,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: AppResponsive.font(context, 22),
+                            fontWeight: FontWeight.w800,
+                            height: 1.15,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  gap,
-                  Text(
-                    description,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: AppResponsive.font(context, 13),
-                      height: 1.5,
+                    gap,
+                    Text(
+                      description,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: AppResponsive.font(context, 13),
+                        height: 1.5,
+                      ),
                     ),
-                  ),
-                  gap,
-                  Text(
-                    'Est. ${_numberFormat.format(calories)} kcal · '
-                    '$proteinGrams g protein\n'
-                    '$carbsGrams g carbs · $fatGrams g fat',
-                    style: TextStyle(
-                      color: AppColors.softGreen,
-                      fontSize: AppResponsive.font(context, 12),
-                      height: 1.35,
+                    gap,
+                    Text(
+                      'Est. ${_numberFormat.format(calories)} kcal · '
+                      '$proteinGrams g protein\n'
+                      '$carbsGrams g carbs · $fatGrams g fat',
+                      style: TextStyle(
+                        color: AppColors.softGreen,
+                        fontSize: AppResponsive.font(context, 12),
+                        height: 1.35,
+                      ),
                     ),
-                  ),
-                  gap,
-                  if (onRefresh == null)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: _AddToDiaryButton(onPressed: onAddToDiary),
-                    )
-                  else
-                    Row(
-                      children: [
-                        _RefreshButton(
-                          label: refreshLabel,
-                          onPressed: onRefresh!,
-                        ),
-                        const Spacer(),
-                        _AddToDiaryButton(onPressed: onAddToDiary),
-                      ],
-                    ),
-                ],
-              ),
-            ],
+                    gap,
+                    if (onRefresh == null)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: _AddToDiaryButton(onPressed: onAddToDiary),
+                      )
+                    else
+                      Row(
+                        children: [
+                          _RefreshButton(
+                            label: refreshLabel,
+                            onPressed: onRefresh!,
+                          ),
+                          const Spacer(),
+                          _AddToDiaryButton(onPressed: onAddToDiary),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

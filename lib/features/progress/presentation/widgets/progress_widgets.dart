@@ -9,6 +9,7 @@ import '../../domain/entities/nutrient_comparison.dart';
 import '../../domain/entities/nutrition_tip.dart';
 import '../../domain/entities/weekly_nutrient_day.dart';
 import '../../../../core/utils/calendar_days.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 // Progress tab sections, matching the Figma "Progress" frame (206:6306) at
 // the 390 reference width. See docs/figma/progress/progress/design-notes.md.
@@ -252,12 +253,15 @@ class _NutrientBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppResponsive.value(context, 8)),
-      child: LinearProgressIndicator(
+      child: AppAnimatedProgress(
         value: target <= 0 ? 0 : (value / target).clamp(0.0, 1.0).toDouble(),
-        minHeight: AppResponsive.value(context, height),
-        backgroundColor: AppColors.trackGreen,
-        valueColor: AlwaysStoppedAnimation(
-          AppProgressColors.of(value, target, base: AppColors.darkGreen),
+        builder: (context, animated) => LinearProgressIndicator(
+          value: animated,
+          minHeight: AppResponsive.value(context, height),
+          backgroundColor: AppColors.trackGreen,
+          valueColor: AlwaysStoppedAnimation(
+            AppProgressColors.of(value, target, base: AppColors.darkGreen),
+          ),
         ),
       ),
     );

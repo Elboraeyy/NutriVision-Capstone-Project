@@ -15,6 +15,7 @@ import '../../domain/entities/progress_snapshot.dart';
 import '../bloc/progress_bloc.dart';
 import '../widgets/progress_scroll_frame.dart';
 import '../widgets/progress_widgets.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 /// Progress tab (Figma "Progress", 206:6306): today's nutrition against the
 /// targets and the current week. It always shows the `today` range; Insights
@@ -183,16 +184,18 @@ class _ProgressScreenState extends State<ProgressScreen> {
         pinnable(
           TodayNutritionCard(comparisons: comparisons, dateLabel: dateLabel),
         ),
-        SizedBox(height: v(20)),
-        WeeklyProgressCard(
-          comparisons: List<NutrientComparison>.of(comparisons),
-          days: snapshot.weeklyDays,
-          today: today,
-        ),
-        SizedBox(height: v(20)),
-        InsightsLinkRow(
-          onTap: () => GoRouter.maybeOf(context)?.pushNamed('insights'),
-        ),
+        ...AppEntrance.list(startIndex: 1, [
+          SizedBox(height: v(20)),
+          WeeklyProgressCard(
+            comparisons: List<NutrientComparison>.of(comparisons),
+            days: snapshot.weeklyDays,
+            today: today,
+          ),
+          SizedBox(height: v(20)),
+          InsightsLinkRow(
+            onTap: () => GoRouter.maybeOf(context)?.pushNamed('insights'),
+          ),
+        ]),
       ],
     );
   }

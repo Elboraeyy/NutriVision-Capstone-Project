@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_network_image.dart';
 import '../../domain/entities/recipe.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 // Discover sections, matching the Figma "Discover Home" frame (206:6851) at
 // the 390 reference width. See
@@ -494,83 +495,86 @@ class FeaturedRecipeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     double v(double base) => AppResponsive.value(context, base);
-    return Material(
-      color: AppColors.surfaceGreen,
-      borderRadius: BorderRadius.circular(v(28)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(v(10), v(10), v(10), v(14)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _RecipePhoto(
-                imageUrl: recipe.imageUrl,
-                width: null,
-                height: 175,
-                radius: 18,
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(v(4), v(10), 0, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Semantics(
-                            button: true,
-                            label:
-                                '${_recipeLabel(recipe)}, '
-                                '${_recipeNutrition(recipe)}. Open recipe',
-                            excludeSemantics: true,
-                            child: Text(
-                              recipe.title,
-                              style: TextStyle(
-                                color: AppColors.darkGreen,
-                                fontSize: AppResponsive.font(context, 21),
-                                fontWeight: FontWeight.w800,
-                                height: 1.2,
+    return AppPressable(
+      scale: .98,
+      child: Material(
+        color: AppColors.surfaceGreen,
+        borderRadius: BorderRadius.circular(v(28)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(v(10), v(10), v(10), v(14)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _RecipePhoto(
+                  imageUrl: recipe.imageUrl,
+                  width: null,
+                  height: 175,
+                  radius: 18,
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(v(4), v(10), 0, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              label:
+                                  '${_recipeLabel(recipe)}, '
+                                  '${_recipeNutrition(recipe)}. Open recipe',
+                              excludeSemantics: true,
+                              child: Text(
+                                recipe.title,
+                                style: TextStyle(
+                                  color: AppColors.darkGreen,
+                                  fontSize: AppResponsive.font(context, 21),
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.2,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        RecipeBookmarkButton(
-                          recipe: recipe,
-                          onPressed: onSaveTap,
-                        ),
-                      ],
-                    ),
-                    ExcludeSemantics(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (_recipeMeta(recipe).isNotEmpty) ...[
-                            Text(
-                              _recipeMeta(recipe),
-                              style: _recipeMetaStyle(context),
-                            ),
-                            SizedBox(height: v(8)),
-                          ],
-                          Text(
-                            _recipeNutrition(recipe),
-                            style: _recipeNutritionStyle(context),
+                          RecipeBookmarkButton(
+                            recipe: recipe,
+                            onPressed: onSaveTap,
                           ),
-                          if (recipe.tagline.isNotEmpty) ...[
-                            SizedBox(height: v(8)),
-                            Text(
-                              recipe.tagline,
-                              style: _recipeMetaStyle(context),
-                            ),
-                          ],
                         ],
                       ),
-                    ),
-                  ],
+                      ExcludeSemantics(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_recipeMeta(recipe).isNotEmpty) ...[
+                              Text(
+                                _recipeMeta(recipe),
+                                style: _recipeMetaStyle(context),
+                              ),
+                              SizedBox(height: v(8)),
+                            ],
+                            Text(
+                              _recipeNutrition(recipe),
+                              style: _recipeNutritionStyle(context),
+                            ),
+                            if (recipe.tagline.isNotEmpty) ...[
+                              SizedBox(height: v(8)),
+                              Text(
+                                recipe.tagline,
+                                style: _recipeMetaStyle(context),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -595,84 +599,87 @@ class EverydayRecipeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     double v(double base) => AppResponsive.value(context, base);
-    return Material(
-      color: AppColors.surfaceGreen,
-      borderRadius: BorderRadius.circular(v(28)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.all(v(10)),
-          child: Row(
-            children: [
-              _RecipePhoto(
-                imageUrl: recipe.imageUrl,
-                width: 96,
-                height: 130,
-                radius: 18,
-              ),
-              SizedBox(width: v(12)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(top: v(10)),
-                            child: Semantics(
-                              button: true,
-                              label:
-                                  '${_recipeLabel(recipe)}, '
-                                  '${_recipeNutrition(recipe)}. Open recipe',
-                              excludeSemantics: true,
-                              child: Text(
-                                recipe.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: AppColors.darkGreen,
-                                  fontSize: AppResponsive.font(context, 16),
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.2,
+    return AppPressable(
+      scale: .98,
+      child: Material(
+        color: AppColors.surfaceGreen,
+        borderRadius: BorderRadius.circular(v(28)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.all(v(10)),
+            child: Row(
+              children: [
+                _RecipePhoto(
+                  imageUrl: recipe.imageUrl,
+                  width: 96,
+                  height: 130,
+                  radius: 18,
+                ),
+                SizedBox(width: v(12)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(top: v(10)),
+                              child: Semantics(
+                                button: true,
+                                label:
+                                    '${_recipeLabel(recipe)}, '
+                                    '${_recipeNutrition(recipe)}. Open recipe',
+                                excludeSemantics: true,
+                                child: Text(
+                                  recipe.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.darkGreen,
+                                    fontSize: AppResponsive.font(context, 16),
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.2,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        RecipeBookmarkButton(
-                          recipe: recipe,
-                          onPressed: onSaveTap,
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: v(8)),
-                    ExcludeSemantics(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (_recipeMeta(recipe).isNotEmpty) ...[
-                            Text(
-                              _recipeMeta(recipe),
-                              style: _recipeMetaStyle(context),
-                            ),
-                            SizedBox(height: v(8)),
-                          ],
-                          Text(
-                            _recipeNutrition(recipe),
-                            style: _recipeNutritionStyle(context).copyWith(
-                              fontSize: AppResponsive.font(context, 14),
-                            ),
+                          RecipeBookmarkButton(
+                            recipe: recipe,
+                            onPressed: onSaveTap,
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                      SizedBox(height: v(8)),
+                      ExcludeSemantics(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_recipeMeta(recipe).isNotEmpty) ...[
+                              Text(
+                                _recipeMeta(recipe),
+                                style: _recipeMetaStyle(context),
+                              ),
+                              SizedBox(height: v(8)),
+                            ],
+                            Text(
+                              _recipeNutrition(recipe),
+                              style: _recipeNutritionStyle(context).copyWith(
+                                fontSize: AppResponsive.font(context, 14),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

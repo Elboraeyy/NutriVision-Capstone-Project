@@ -28,6 +28,7 @@ import '../../../recommendations/presentation/bloc/recommendations_bloc.dart';
 import '../../domain/entities/home_dashboard.dart';
 import '../bloc/home_bloc.dart';
 import '../../../water_tracker/presentation/bloc/water_bloc.dart';
+import '../../../../core/widgets/app_motion.dart';
 
 part '../widgets/home_widgets.dart';
 
