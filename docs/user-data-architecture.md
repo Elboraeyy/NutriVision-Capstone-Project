@@ -238,6 +238,7 @@ history stays stable when the catalog changes.
 | Key | Reason |
 | --- | --- |
 | `ai_chat_v1_{uid}` | AI chat is local only. |
+| `u:{uid}:profile_photo_v1` | Profile photo (owner decision, 2026-12-04): no file storage backend is approved and a photo does not fit `photoUrl` (2,048 characters), so it stays on this device (a reduced JPEG, at most 600 KB) and does not follow the account to another device. Account deletion removes it. |
 | `auth.seen_welcome`, `auth.pending_terms_uid`, `auth.pending_terms_new`, `auth.pending_profile_sync_v1` | Device auth state. |
 | `migrations.*` | One-time migration flags. |
 | `device.push_permission_status` | OS permission of this device (D6). |

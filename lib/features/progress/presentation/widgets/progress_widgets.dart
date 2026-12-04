@@ -10,6 +10,10 @@ import '../../domain/entities/nutrition_tip.dart';
 import '../../domain/entities/weekly_nutrient_day.dart';
 import '../../../../core/utils/calendar_days.dart';
 import '../../../../core/widgets/app_motion.dart';
+import 'dart:typed_data';
+import '../../../../core/widgets/app_avatar.dart';
+import '../../../profile/presentation/bloc/profile_identity_bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Progress tab sections, matching the Figma "Progress" frame (206:6306) at
 // the 390 reference width. See docs/figma/progress/progress/design-notes.md.
@@ -211,19 +215,12 @@ class _ProgressAvatarButton extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         customBorder: const CircleBorder(),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: AppColors.peach,
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2),
-          ),
-          child: Icon(
-            Icons.person_rounded,
-            color: AppColors.green,
-            size: AppResponsive.value(context, 22),
-          ),
+        // The user's photo when they added one (owner request, 2026-12-04).
+        child: AppAvatar(
+          size: size,
+          photo: _maybePhoto(context),
+          borderColor: Colors.white,
+          borderWidth: 2,
         ),
       ),
     );
@@ -1235,5 +1232,15 @@ class _NutritionTipCard extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// The profile photo, when the profile bloc is in the tree (not in some
+/// isolated widget tests).
+Uint8List? _maybePhoto(BuildContext context) {
+  try {
+    return context.select((ProfileIdentityBloc b) => b.state.photo);
+  } catch (_) {
+    return null;
   }
 }

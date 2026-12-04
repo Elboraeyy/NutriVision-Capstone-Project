@@ -20,6 +20,7 @@ import 'features/auth/data/datasources/user_profile_remote_data_source.dart';
 import 'features/auth/data/repositories/firebase_auth_repository.dart';
 import 'features/meal_plan/data/datasources/meal_plans_remote_data_source.dart';
 import 'features/meal_plan/data/datasources/plan_recipes_remote_data_source.dart';
+import 'features/profile/data/datasources/image_picker_profile_photo_picker.dart';
 import 'features/meals/data/datasources/meal_logs_remote_data_source.dart';
 import 'features/nutrition/data/datasources/favorite_foods_remote_data_source.dart';
 import 'features/onboarding/data/datasources/onboarding_remote_data_source.dart';
@@ -140,6 +141,8 @@ Future<void> main() async {
         authRepository.getIdToken,
       ),
       mealPhotoPicker: ImagePickerMealPhotoPicker(),
+      // The profile photo stays on the device (no file storage is approved).
+      profilePhotoPicker: ImagePickerProfilePhotoPicker(),
     ),
   );
 }

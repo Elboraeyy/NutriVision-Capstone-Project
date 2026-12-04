@@ -546,6 +546,11 @@ class AuthSessionBloc extends Bloc<AuthSessionEvent, AuthSessionState> {
               : AuthSignOutReason.sessionEnded,
         ),
       );
+    } else if (event.user != null &&
+        state.user != null &&
+        event.user!.id == state.user!.id) {
+      // The same account with new details, such as a changed name.
+      emit(state.copyWith(user: event.user, message: state.message));
     }
   }
 

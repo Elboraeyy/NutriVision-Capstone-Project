@@ -31,6 +31,22 @@ class InMemoryAuthRepository implements AuthRepository {
   AuthUser? get currentUser => _currentUser;
 
   @override
+  Future<AuthUser> updateName(String name) async {
+    final user = _currentUser;
+    if (user == null) {
+      throw const AuthException('Sign in to change your name.');
+    }
+    _currentUser = AuthUser(
+      id: user.id,
+      name: name,
+      email: user.email,
+      photoUrl: user.photoUrl,
+    );
+    _userController.add(_currentUser);
+    return _currentUser!;
+  }
+
+  @override
   String get currentScopeId => _currentUser?.id ?? 'guest';
 
   @override
