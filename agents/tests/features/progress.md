@@ -100,3 +100,6 @@ cream backdrop (`pinned-backdrop`) now covers the screen from the top to below
 the card, so only the green header and the card show there. Test: the
 "pins its header" cases in `progress_pinned_test.dart` check the backdrop
 (failed first: no backdrop).
+Update (owner report, 2026-12-04): the backdrop now fades out below the card
+instead of a hard cut, the pinned header slides with a fade, and the card
+uses `AppShadows.floating` (see `home.md`, "Smooth return and soft edge").

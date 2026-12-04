@@ -86,3 +86,18 @@ while it stays open, and on a new day asks `HomeBloc` for the dashboard and
 Executable tests: `test/features/day_change_watcher_test.dart` (back on
 another day refreshes, same day does not, midnight while open refreshes and
 reschedules, the app includes the watcher; failed first: no watcher).
+
+### Smooth return and soft edge (owner report, 2026-12-04)
+
+Going back from the compact card to the full one had no animation (the full
+card was not drawn while pinned and popped in), and the cream backdrop cut
+the page off with a hard edge. The full card is now always drawn and keeps
+moving with the page under the pinned header; the header slides down/up with
+a fade (240 ms, ease-out/in) and reveals it. The backdrop is solid cream to
+the middle of the card and fades to transparent 28 px below it. Floating
+surfaces share one shadow, `AppShadows.floating` (navigation bar, Home
+nutrition card, pinned card). Tests: the pinned group in
+`home_screen_test.dart` and `progress_pinned_test.dart` (the full card under
+the header and the fading backdrop both failed first). Renders:
+`build/visual_review/b/home-pinning.png`, `home-pinned.png`,
+`home-unpinning.png`, `home-unpinned.png` and the `progress-*` set.

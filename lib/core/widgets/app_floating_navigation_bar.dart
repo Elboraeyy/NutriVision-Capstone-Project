@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_shadows.dart';
 import '../theme/app_responsive.dart';
 
 /// Item definition for the floating navigation bar.
@@ -181,13 +182,7 @@ class _AppFloatingNavigationBarState extends State<AppFloatingNavigationBar> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(100),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: .15),
-            blurRadius: 24,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.floating,
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {

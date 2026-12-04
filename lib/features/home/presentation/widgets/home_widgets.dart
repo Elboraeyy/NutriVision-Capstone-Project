@@ -120,19 +120,20 @@ class _HomeLayoutState extends State<_HomeLayout> {
         onTabSelected: widget.onTabSelected,
       ),
       foregrounds: [
-        if (!_pinned)
-          Positioned(
-            top: AppOverlayScaffold.contentTop(context, _kNutritionCardTop),
-            left: AppResponsive.value(context, _kHomeSidePadding),
-            right: AppResponsive.value(context, _kHomeSidePadding),
-            child: _scrollingWithPage(
-              _FloatingNutritionCard(
-                summary: widget.dashboard.nutrition,
-                // Its totals come from the Diary, so it opens it.
-                onOpenDiary: () => context.goNamed('food-diary'),
-              ),
+        // Always drawn: under the pinned header it keeps moving with the
+        // page, so it is already in place when the header slides away.
+        Positioned(
+          top: AppOverlayScaffold.contentTop(context, _kNutritionCardTop),
+          left: AppResponsive.value(context, _kHomeSidePadding),
+          right: AppResponsive.value(context, _kHomeSidePadding),
+          child: _scrollingWithPage(
+            _FloatingNutritionCard(
+              summary: widget.dashboard.nutrition,
+              // Its totals come from the Diary, so it opens it.
+              onOpenDiary: () => context.goNamed('food-diary'),
             ),
           ),
+        ),
         // The status bar stays green while the header scrolls away.
         Positioned(
           top: 0,
@@ -500,13 +501,7 @@ class _FloatingNutritionCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(
           AppResponsive.value(context, _kHomeCardRadius),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: .06),
-            blurRadius: 18,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        boxShadow: AppShadows.floating,
       ),
       child: Semantics(
         button: true,

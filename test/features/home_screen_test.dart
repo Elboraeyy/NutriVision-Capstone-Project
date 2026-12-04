@@ -285,8 +285,11 @@ void main() {
       expect(compactCard(), findsNothing);
 
       await scrollBy(tester, -400);
-      expect(fullCard, findsNothing);
       expect(compactCard(), findsOneWidget);
+      // Owner report, 2026-12-04: going back to the full card had no
+      // animation. The full card keeps scrolling with the page under the
+      // pinned header, so it is already in place when the header slides away.
+      expect(fullCard, findsOneWidget);
       expect(find.text('0 kcal'), findsOneWidget);
       expect(find.textContaining(RegExp(r'^[\d,]+ remaining$')), findsOne);
       final backdrop = find.byKey(const ValueKey('pinned-backdrop'));
@@ -296,6 +299,17 @@ void main() {
         tester.getRect(backdrop).bottom,
         greaterThan(tester.getRect(compactCard()).bottom),
       );
+      expect(
+        tester.getRect(fullCard).bottom,
+        lessThan(tester.getRect(backdrop).bottom),
+      );
+      // The backdrop fades out under the card instead of cutting the page
+      // off (owner report, 2026-12-04).
+      final gradient =
+          (tester.widget<Container>(backdrop).decoration! as BoxDecoration)
+                  .gradient!
+              as LinearGradient;
+      expect(gradient.colors.last.a, 0);
 
       await scrollBy(tester, 800);
       expect(offset(tester), closeTo(0, .5));
