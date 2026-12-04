@@ -16,17 +16,32 @@ import 'package:nutrivision_capstone_project/features/profile/domain/usecases/ex
 import 'package:nutrivision_capstone_project/features/profile/domain/usecases/get_profile_settings.dart';
 import 'package:nutrivision_capstone_project/features/profile/domain/usecases/save_profile_settings.dart';
 import 'package:nutrivision_capstone_project/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:nutrivision_capstone_project/features/profile/data/models/settings_preferences_section.dart';
 
-/// The assistant uses the user's data only after they allow it: the setting
-/// is off by default, and the chat explains this with a button to turn it on.
+/// The assistant uses the user's data when the setting is on. Owner decision,
+/// 2026-12-04: it is on for new accounts; settings saved before without it
+/// keep it off. When off, the chat explains this with a button to turn it on.
 void main() {
-  test('the setting is off by default and when missing from stored data', () {
-    expect(const ProfileSettings().allowAiContext, isFalse);
+  test('the setting is on for new accounts, off when missing from stored '
+      'data', () {
+    expect(const ProfileSettings().allowAiContext, isTrue);
     expect(ProfileSettings.fromJson(const {}).allowAiContext, isFalse);
     expect(
       ProfileSettings.fromJson(const {'allowAiContext': true}).allowAiContext,
       isTrue,
     );
+  });
+
+  test('a new account with no settings in Firestore starts with it on', () {
+    final fresh = SettingsPreferencesSection.fromFirestore(
+      null,
+      pushPermissionStatus: 'notChecked',
+    );
+    expect(fresh.allowAiContext, isTrue);
+    final older = SettingsPreferencesSection.fromFirestore(const {
+      'mealReminders': true,
+    }, pushPermissionStatus: 'notChecked');
+    expect(older.allowAiContext, isFalse);
   });
 
   Future<(InMemoryProfileRepository, ProfileBloc)> open(
