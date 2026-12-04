@@ -101,3 +101,18 @@ nutrition card, pinned card). Tests: the pinned group in
 the header and the fading backdrop both failed first). Renders:
 `build/visual_review/b/home-pinning.png`, `home-pinned.png`,
 `home-unpinning.png`, `home-unpinned.png` and the `progress-*` set.
+
+### Fixed header, card shrinks at the top (owner request, 2026-12-04)
+
+Replaces the two sections above. The green header stays still and the page
+scrolls under it; its text fades out as the card rises. The nutrition card
+moves up with the page over the header; when its top reaches 8 px below the
+status bar it shrinks, with a 320 ms animation (height, corners and a
+cross-fade from full to compact content), into the 70-high compact card that
+stays there (`AppShrinkingPinnedCard` in `lib/core/widgets/`, instant when the
+system turns animations off). The rest of the full card keeps scrolling under
+the header, so no gap is left. Scrolling back grows the card again. Dragging
+on a floating card scrolls the page (`AppScrollForwarder`). Tests:
+`home_screen_test.dart` group pinned nutrition summary (header still, card
+moves with the page, mid-animation height then 70 high at the top, back to
+full; the first and third failed first). Renders: `build/visual_review/b/`.

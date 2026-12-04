@@ -88,12 +88,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
           _ensureToday(state);
           final snapshot = state.snapshot;
           return ProgressScrollFrame(
-            title: 'Progress',
             comparisons:
                 snapshot != null && snapshot.range == ProgressRange.today
                 ? snapshot.comparisons
                 : const [],
-            body: (controller) => _buildBody(context, state, name, controller),
+            header: (contentOpacity) => ProgressTabHeader(
+              subtitle: name == null
+                  ? 'A little perspective on your day.'
+                  : 'A little perspective on your day, $name.',
+              onProfileTap: () => _onNavSelected(4),
+              contentOpacity: contentOpacity,
+            ),
+            body: (controller, pinnable) =>
+                _buildBody(context, state, controller, pinnable),
             navigation: Positioned(
               left: AppResponsive.value(context, 14),
               right: AppResponsive.value(context, 14),
@@ -112,8 +119,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
   Widget _buildBody(
     BuildContext context,
     ProgressState state,
-    String? name,
     ScrollController controller,
+    Widget Function(Widget card) pinnable,
   ) {
     double v(double base) => AppResponsive.value(context, base);
     final snapshot = state.snapshot;
@@ -123,7 +130,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
     final Widget content;
     if (showToday) {
-      content = _buildCards(context, snapshot, today);
+      content = _buildCards(context, snapshot, today, pinnable);
     } else if (failed) {
       content = _ProgressStatus(
         title: 'Couldn’t load your progress',
@@ -145,24 +152,15 @@ class _ProgressScreenState extends State<ProgressScreen> {
       padding: EdgeInsets.only(
         bottom: AppFloatingNavigationBar.bottomOffset(context) + v(96),
       ),
-      child: Stack(
-        children: [
-          ProgressTabHeader(
-            subtitle: name == null
-                ? 'A little perspective on your day.'
-                : 'A little perspective on your day, $name.',
-            onProfileTap: () => _onNavSelected(4),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              v(20),
-              AppOverlayScaffold.contentTop(context, ProgressTabHeader.cardTop),
-              v(20),
-              0,
-            ),
-            child: content,
-          ),
-        ],
+      // The header is fixed above the page (see ProgressScrollFrame).
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          v(20),
+          AppOverlayScaffold.contentTop(context, ProgressTabHeader.cardTop),
+          v(20),
+          0,
+        ),
+        child: content,
       ),
     );
   }
@@ -171,6 +169,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     BuildContext context,
     ProgressSnapshot snapshot,
     DateTime today,
+    Widget Function(Widget card) pinnable,
   ) {
     double v(double base) => AppResponsive.value(context, base);
     final comparisons = snapshot.comparisons;
@@ -182,7 +181,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TodayNutritionCard(comparisons: comparisons, dateLabel: dateLabel),
+        pinnable(
+          TodayNutritionCard(comparisons: comparisons, dateLabel: dateLabel),
+        ),
         SizedBox(height: v(20)),
         WeeklyProgressCard(
           comparisons: List<NutrientComparison>.of(comparisons),

@@ -40,6 +40,7 @@ class ProgressTabHeader extends StatelessWidget {
     this.backLabel,
     this.onBack,
     this.bottom,
+    this.contentOpacity = 1,
   });
 
   /// Backdrop height below the status bar at the 390 reference width.
@@ -66,6 +67,10 @@ class ProgressTabHeader extends StatelessWidget {
   /// Placed under the text block inside the backdrop.
   final Widget? bottom;
 
+  /// The header's content fades out as the nutrition card rises over it
+  /// (owner request, 2026-12-04); the green backdrop stays.
+  final double contentOpacity;
+
   @override
   Widget build(BuildContext context) {
     double v(double base) => AppResponsive.value(context, base);
@@ -90,104 +95,113 @@ class ProgressTabHeader extends StatelessWidget {
             bottomRight: radius,
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: v(textHeight),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: IgnorePointer(
+          ignoring: contentOpacity < .5,
+          child: Opacity(
+            opacity: contentOpacity,
+            child: _content(context, labelStyle),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, TextStyle labelStyle) {
+    double v(double base) => AppResponsive.value(context, base);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: v(textHeight),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: onBack == null
-                            ? Text(
-                                'NutriVision',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: labelStyle,
-                              )
-                            : Align(
-                                alignment: Alignment.centerLeft,
-                                child: Semantics(
-                                  button: true,
-                                  label:
-                                      'Back to ${backLabel ?? 'previous screen'}',
-                                  excludeSemantics: true,
-                                  child: InkWell(
-                                    onTap: onBack,
-                                    borderRadius: BorderRadius.circular(v(20)),
-                                    child: ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        minHeight: v(40),
+                  Expanded(
+                    child: onBack == null
+                        ? Text(
+                            'NutriVision',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: labelStyle,
+                          )
+                        : Align(
+                            alignment: Alignment.centerLeft,
+                            child: Semantics(
+                              button: true,
+                              label:
+                                  'Back to ${backLabel ?? 'previous screen'}',
+                              excludeSemantics: true,
+                              child: InkWell(
+                                onTap: onBack,
+                                borderRadius: BorderRadius.circular(v(20)),
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(minHeight: v(40)),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.chevron_left_rounded,
+                                        color: Colors.white,
+                                        size: v(22),
                                       ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.chevron_left_rounded,
-                                            color: Colors.white,
-                                            size: v(22),
-                                          ),
-                                          SizedBox(width: v(4)),
-                                          Text(
-                                            backLabel ?? 'Back',
-                                            style: labelStyle,
-                                          ),
-                                        ],
+                                      SizedBox(width: v(4)),
+                                      Text(
+                                        backLabel ?? 'Back',
+                                        style: labelStyle,
                                       ),
-                                    ),
+                                    ],
                                   ),
                                 ),
                               ),
-                      ),
-                      _ProgressAvatarButton(onTap: onProfileTap),
-                    ],
-                  ),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.bottomLeft,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.bottomLeft,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                title,
-                                maxLines: 1,
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: AppResponsive.font(context, 30),
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.15,
-                                ),
-                              ),
                             ),
-                            SizedBox(height: v(2)),
-                            Text(
-                              subtitle,
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: AppColors.softGreen,
-                                fontSize: AppResponsive.font(context, 14),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                          ),
                   ),
+                  _ProgressAvatarButton(onTap: onProfileTap),
                 ],
               ),
-            ),
-            if (bottom != null) ...[SizedBox(height: v(10)), bottom!],
-          ],
+              Expanded(
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.bottomLeft,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: AppResponsive.font(context, 30),
+                              fontWeight: FontWeight.w800,
+                              height: 1.15,
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: v(2)),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: AppColors.softGreen,
+                            fontSize: AppResponsive.font(context, 14),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+        if (bottom != null) ...[SizedBox(height: v(10)), bottom!],
+      ],
     );
   }
 }

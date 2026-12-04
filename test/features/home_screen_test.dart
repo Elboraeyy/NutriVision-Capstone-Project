@@ -238,12 +238,12 @@ void main() {
     });
   });
 
-  // Owner request, 2026-12-04: Home scrolls like Progress. The header and
-  // the full nutrition card move up with the page; once they have gone, a
-  // green header and the compact card slide in and stay at the top, with
-  // the page hidden behind them.
+  // Owner request, 2026-12-04: the green header stays still; the nutrition
+  // card moves up with the page and, once it reaches the top of the screen,
+  // shrinks with an animation into a compact card that stays there.
   group('pinned nutrition summary', () {
     final fullCard = find.text('From logged food');
+    final pinnedCard = find.byKey(const ValueKey('pinned-card'));
     Finder compactCard() =>
         find.bySemanticsLabel(RegExp(r'^Today’s nutrition: '));
 
@@ -263,58 +263,65 @@ void main() {
         .position
         .pixels;
 
+    testWidgets('the green header stays still while the page scrolls', (
+      tester,
+    ) async {
+      await _launchHome(tester);
+      final header = find.text('NutriVision');
+      final before = tester.getRect(header).top;
+
+      await scrollBy(tester, -60);
+
+      expect(offset(tester), greaterThan(20));
+      expect(tester.getRect(header).top, before);
+    });
+
     testWidgets('a short scroll moves the full card up with the page', (
       tester,
     ) async {
       await _launchHome(tester);
       final before = tester.getRect(fullCard).top;
 
-      await scrollBy(tester, -120);
+      await scrollBy(tester, -70);
 
+      expect(pinnedCard, findsNothing);
       expect(compactCard(), findsNothing);
-      expect(fullCard, findsOneWidget);
       final moved = before - tester.getRect(fullCard).top;
       expect(moved, closeTo(offset(tester), 1));
-      expect(moved, greaterThan(50));
+      expect(moved, greaterThan(30));
     });
 
-    testWidgets('scrolling past the card pins the header and compact card', (
-      tester,
-    ) async {
+    testWidgets('at the top of the screen the card shrinks into the compact '
+        'card', (tester) async {
       await _launchHome(tester);
-      expect(compactCard(), findsNothing);
+      final fullHeight = tester.getRect(fullCard).height;
+      expect(fullHeight, greaterThan(0));
 
-      await scrollBy(tester, -400);
+      final view = tester.view.physicalSize;
+      await tester.dragFrom(
+        Offset(view.width / 2, view.height * .72),
+        const Offset(0, -300),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      // Mid-animation: between the full and the compact height.
+      final mid = tester.getRect(pinnedCard).height;
+      expect(mid, lessThan(244));
+      expect(mid, greaterThan(70));
+
+      await tester.pump(const Duration(seconds: 1));
+      final pinned = tester.getRect(pinnedCard);
+      expect(pinned.height, closeTo(70, .5));
+      expect(pinned.top, closeTo(8, .5));
       expect(compactCard(), findsOneWidget);
-      // Owner report, 2026-12-04: going back to the full card had no
-      // animation. The full card keeps scrolling with the page under the
-      // pinned header, so it is already in place when the header slides away.
-      expect(fullCard, findsOneWidget);
       expect(find.text('0 kcal'), findsOneWidget);
       expect(find.textContaining(RegExp(r'^[\d,]+ remaining$')), findsOne);
-      final backdrop = find.byKey(const ValueKey('pinned-backdrop'));
-      expect(backdrop, findsOneWidget);
-      expect(tester.getRect(backdrop).top, 0);
-      expect(
-        tester.getRect(backdrop).bottom,
-        greaterThan(tester.getRect(compactCard()).bottom),
-      );
-      expect(
-        tester.getRect(fullCard).bottom,
-        lessThan(tester.getRect(backdrop).bottom),
-      );
-      // The backdrop fades out under the card instead of cutting the page
-      // off (owner report, 2026-12-04).
-      final gradient =
-          (tester.widget<Container>(backdrop).decoration! as BoxDecoration)
-                  .gradient!
-              as LinearGradient;
-      expect(gradient.colors.last.a, 0);
 
       await scrollBy(tester, 800);
       expect(offset(tester), closeTo(0, .5));
-      expect(fullCard, findsOneWidget);
+      expect(pinnedCard, findsNothing);
       expect(compactCard(), findsNothing);
+      expect(fullCard, findsOneWidget);
     });
 
     testWidgets('tapping the compact card goes back to the top', (

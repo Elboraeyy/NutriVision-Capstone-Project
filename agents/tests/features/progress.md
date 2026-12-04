@@ -103,3 +103,14 @@ the card, so only the green header and the card show there. Test: the
 Update (owner report, 2026-12-04): the backdrop now fades out below the card
 instead of a hard cut, the pinned header slides with a fade, and the card
 uses `AppShadows.floating` (see `home.md`, "Smooth return and soft edge").
+
+### Fixed header, card shrinks at the top (owner request, 2026-12-04)
+
+Progress and Nutrition insights now behave like Home: `ProgressTabHeader` is
+fixed above the page (its content fades as the card rises), the nutrition
+card wrapped with `pinnable` rises over it, and at the top it shrinks into the
+66-high compact summary with `AppShrinkingPinnedCard`; the rest of the card
+keeps scrolling under the header. The earlier slide-in header and backdrop
+(`AppPinnedSummaryHeader`) are removed. Tests: `progress_pinned_test.dart`
+(header still, mid-animation height, compact at the top, tap to top; both
+screens failed first).

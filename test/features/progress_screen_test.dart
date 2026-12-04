@@ -11,6 +11,7 @@ import 'package:nutrivision_capstone_project/features/meals/domain/entities/logg
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_food_item.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/meal_nutrition.dart';
 import 'package:nutrivision_capstone_project/features/onboarding/data/repositories/in_memory_onboarding_repository.dart';
+import 'package:nutrivision_capstone_project/features/progress/presentation/widgets/progress_widgets.dart';
 import 'package:nutrivision_capstone_project/features/progress/data/repositories/in_memory_progress_repository.dart';
 import 'package:nutrivision_capstone_project/features/progress/domain/entities/nutrient_comparison.dart';
 import 'package:nutrivision_capstone_project/features/progress/domain/entities/progress_snapshot.dart';
@@ -159,6 +160,13 @@ Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
     200,
     scrollable: find.byType(Scrollable).first,
   );
+  // The header is fixed above the page (owner request, 2026-12-04): bring
+  // the target to the middle of the screen, out from under it.
+  await tester.runAsync(
+    () => Scrollable.ensureVisible(tester.element(finder), alignment: .5),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
 NutrientComparison _calories(_Harness harness) =>
@@ -208,7 +216,15 @@ void main() {
     ]) {
       expect(find.text(row), findsOneWidget, reason: row);
     }
-    expect(find.text('1,240 kcal'), findsOneWidget);
+    // The compact card pinned at the top shows the same total; this is the
+    // weekly card's.
+    expect(
+      find.descendant(
+        of: find.byType(WeeklyProgressCard),
+        matching: find.text('1,240 kcal'),
+      ),
+      findsOneWidget,
+    );
     expect(
       find.bySemanticsLabel(
         RegExp(r'^Calories \(kcal\)\..*No data for the earlier days'),
