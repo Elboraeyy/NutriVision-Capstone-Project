@@ -30,6 +30,12 @@ import 'package:nutrivision_capstone_project/features/profile/domain/entities/pr
 import 'package:nutrivision_capstone_project/features/recommendations/data/repositories/in_memory_recommendations_repository.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/domain/entities/recipe.dart';
 import 'package:nutrivision_capstone_project/features/recommendations/presentation/screens/recipe_details_screen.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/domain/usecases/get_recipe_details.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/domain/usecases/get_recommended_recipes.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/domain/usecases/get_saved_recipes.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/domain/usecases/search_recipes.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/domain/usecases/toggle_save_recipe.dart';
+import 'package:nutrivision_capstone_project/features/recommendations/presentation/bloc/recommendations_bloc.dart';
 
 /// Recipes the AI writes itself: complete (ingredients with quantities and
 /// steps), named in the reply, free of the user's allergens, labelled as
@@ -255,7 +261,11 @@ void main() {
   });
 
   group('the chat screen', () {
-    Future<void> pumpChat(WidgetTester tester, AiChatMessage reply) async {
+    Future<void> pumpChat(
+      WidgetTester tester,
+      AiChatMessage reply, {
+      RecommendationsBloc? recipes,
+    }) async {
       final assistant = _ScriptedAssistant([reply]);
       final ai = AiAssistantBloc(
         getHistory: GetAiChatHistory(assistant),
@@ -293,6 +303,7 @@ void main() {
               providers: [
                 BlocProvider.value(value: ai),
                 BlocProvider.value(value: meals),
+                if (recipes != null) BlocProvider.value(value: recipes),
               ],
               child: const AiConversationScreen(),
             ),
@@ -340,6 +351,67 @@ void main() {
       expect(find.text('Pan-fry the chicken and serve.'), findsOneWidget);
       // Not in the catalog: no saving or planning from this screen.
       expect(find.text('Add to Meal Plan'), findsNothing);
+    });
+
+    // Owner request, 2026-12-04: ideas are a mix that favours the AI's own
+    // recipes, so those cards come before catalog ones.
+    testWidgets('AI-written recipe cards come before catalog cards', (
+      tester,
+    ) async {
+      final catalog = InMemoryRecommendationsRepository(
+        initialRecipes: const [
+          Recipe(
+            id: 'cat-1',
+            title: 'Greek Yogurt Bowl',
+            description: '',
+            totalTime: '',
+            difficulty: '',
+            proteinPerServing: '20 g protein',
+            calories: 300,
+            protein: '20 g',
+            carbs: '30 g',
+            fat: '8 g',
+            imageUrl: '',
+            ingredients: [],
+            steps: [],
+            prepTime: '',
+            cookTime: '',
+            allergens: {'Milk'},
+            mealTypes: {'Breakfast'},
+          ),
+        ],
+      );
+      final recipes = RecommendationsBloc(
+        getRecommendedRecipes: GetRecommendedRecipes(catalog),
+        getRecipeDetails: GetRecipeDetails(catalog),
+        searchRecipes: SearchRecipes(catalog),
+        toggleSaveRecipe: ToggleSaveRecipe(catalog),
+        getSavedRecipes: GetSavedRecipes(catalog),
+      );
+      addTearDown(recipes.close);
+      recipes.add(const RecommendationsStarted());
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      final saved = recipes.state.recipes.first;
+
+      await pumpChat(
+        tester,
+        AiChatMessage(
+          id: 'a1',
+          sender: AiChatSender.assistant,
+          text: 'Try ${saved.title} or Lemon Herb Chicken and Rice.',
+          timestamp: DateTime(2026, 12, 2, 19),
+          source: AiReplySource.ai,
+          suggestedRecipeIds: [saved.id],
+          generatedRecipes: [recipe()],
+        ),
+        recipes: recipes,
+      );
+
+      final aiCard = tester.getRect(find.text('AI-generated recipe'));
+      final catalogCard = tester.getRect(find.text('AI suggestion'));
+      expect(aiCard.top, lessThan(catalogCard.top));
     });
   });
 }

@@ -87,6 +87,14 @@ write up to two recipes of its own (`generatedRecipes` in the proxy reply).
   catch missing or inconsistent data, not cooking quality or a diet that was
   not stated.
 
+### Mix that favours the AI's recipes (owner request, 2026-12-04)
+
+Meal ideas in the chat no longer default to the catalog. The prompt asks the
+model to lead with recipes it writes itself (usually two) and to add at most
+one catalog recipe when one fits well; only catalog recipes are used when the
+user asks for the app's saved recipes. The chat shows the AI-written cards
+first. The safety checks are unchanged. The owner must redeploy `ai-chat`.
+
 ## 2b. Meal photo scan
 
 The same Edge Function has a second mode, `scan`, for the meal photo scan

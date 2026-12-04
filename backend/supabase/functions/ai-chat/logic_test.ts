@@ -489,12 +489,16 @@ Deno.test("at most two generated recipes, each title once", () => {
   assertEquals(out.map((r) => r.title), ["Recipe A", "Recipe B"]);
 });
 
-Deno.test("the prompt allows own recipes only as a fallback and asks for the schema", () => {
+// Owner request, 2026-12-04: meal ideas are a mix that favours the AI's own
+// recipes; the catalog is not the default any more.
+Deno.test("the prompt favours own recipes, mixes in the catalog, and asks for the schema", () => {
   const parsed = parseRequest({ message: "Invent a dessert" });
   if (typeof parsed === "string") throw new Error(parsed);
   const body = JSON.stringify(buildGeminiBody(parsed));
   assertEquals(body.includes("generatedRecipes"), true);
-  assertEquals(body.includes("Prefer the candidate list"), true);
+  assertEquals(body.includes("Prefer the candidate list"), false);
+  assertEquals(body.includes("Lead with recipes you write yourself"), true);
+  assertEquals(body.includes("at most one recipe from the candidate list"), true);
   assertEquals(body.includes("Never answer that the dish is not"), true);
   assertEquals(body.includes("entirely in English"), true);
 });

@@ -472,13 +472,15 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
     if (message.sender == AiChatSender.user) {
       return [AiUserBubble(text: message.text)];
     }
+    // Recipes the AI wrote come first, then catalog ones (owner request,
+    // 2026-12-04: a mix that favours the AI's own recipes).
     final found = <Recipe>[
-      for (final id in message.suggestedRecipeIds)
-        ...recipes.where((r) => r.id == id).take(1),
       for (var g = 0; g < message.generatedRecipes.length; g++)
         message.generatedRecipes[g].toRecipe(
           '${AiGeneratedRecipeMapper.idPrefix}${message.id}:$g',
         ),
+      for (final id in message.suggestedRecipeIds)
+        ...recipes.where((r) => r.id == id).take(1),
     ];
     final hasGenerated = message.generatedRecipes.isNotEmpty;
     final localNote = message.fromAi
