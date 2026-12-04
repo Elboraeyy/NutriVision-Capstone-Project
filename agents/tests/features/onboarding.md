@@ -87,3 +87,23 @@ selected, None cleared, removed again; a listed allergen selects its chip; an
 empty name is refused; all failed first: no Add allergy chip) and
 `test/features/allergens_test.dart` (a recipe naming an added allergy is not
 safe, plural to singular, and `matchingIn`; failed first).
+
+## Targets review (owner request, 2026-12-04)
+
+The owner found the targets far too high (2,720 kcal and 218 g of protein to
+build muscle). `NutritionTargetCalculator` now:
+
+| Part | Before | After |
+| --- | --- | --- |
+| Unknown activity | ×1.45 | ×1.375 (lightly active); very active ×1.725 |
+| Goal change | fixed −400 / +350 / +250 kcal | −18% (250–550), +12% (200–450), +7% (120–300) of needs |
+| Floor | 1,300 kcal for all | 1,500 men, 1,200 women, 1,350 other; cap 4,000 |
+| Protein | 24–32% of calories (about 3 g/kg) | 1.8 g/kg build muscle and lose weight, 1.6 gain, 1.2 otherwise (+0.1 vegan), from a BMI-25 weight above BMI 27, within 1.2–2.2 g/kg and 35% of calories |
+| Fat | 25–30% of calories | 25–28%, at least 0.8 g/kg |
+| Water | 35 ml/kg (1.75–4 L) | 30 ml/kg + activity (1.6–3.5 L) |
+
+Example: man, 22, 175 cm, 75 kg, moderately active, build muscle: 2,860 kcal
+and 229 g protein before, 2,790 kcal and 135 g now. Daily targets and Goals &
+preferences show how the calories were worked out ("Your needs ≈ 2,608 kcal
+a day (Mifflin-St Jeor × moderately active), +7% to build muscle.").
+Tests: `nutrition_targets_review_test.dart` (failed first).

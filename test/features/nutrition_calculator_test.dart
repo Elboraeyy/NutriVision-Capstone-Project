@@ -46,7 +46,12 @@ void main() {
       final gainTargets = NutritionTargetCalculator.calculate(gainProfile);
 
       expect(loseTargets.calories, lessThan(gainTargets.calories));
-      expect(gainTargets.proteinGrams, greaterThan(loseTargets.proteinGrams));
+      // Both 1.8 g/kg since the 2026-12-04 review: losing weight needs as
+      // much protein to keep muscle.
+      expect(
+        gainTargets.proteinGrams,
+        greaterThanOrEqualTo(loseTargets.proteinGrams),
+      );
       expect(gainTargets.waterMl, greaterThan(loseTargets.waterMl));
     });
 
