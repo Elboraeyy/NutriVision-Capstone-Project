@@ -121,3 +121,11 @@ Executable tests: `test/features/meal_review_test.dart` (Confirm saves once
 and shows the popup; the warnings), `meal_details_test.dart` (scan flow saves
 one meal; closing the popup returns Home), and the scan and Figma flow tests
 (all failed first: the button said "Review meal details").
+
+### Meal stays behind Meal saved (owner report, 2026-12-04)
+
+After Confirm the bloc clears its draft, so the form behind the Meal saved
+popup showed "No foods added yet". The screen now keeps the confirmed meal on
+screen, read-only (Confirm disabled), with the subtitle "Saved to your diary".
+Test: `meal_review_test.dart` "the confirmed meal stays behind the Meal saved
+popup" (failed first: "No foods added yet" was shown).

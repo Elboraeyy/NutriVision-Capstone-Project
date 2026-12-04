@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nutrivision_capstone_project/features/nutrition/data/repositories/in_memory_nutrition_repository.dart';
 import 'package:nutrivision_capstone_project/features/nutrition/domain/usecases/find_best_food_match.dart';
 import 'package:nutrivision_capstone_project/core/theme/app_theme.dart';
+import 'package:nutrivision_capstone_project/core/widgets/app_primary_pill_button.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/models/scanned_meal_mapper.dart';
 import 'package:nutrivision_capstone_project/features/meals/data/repositories/in_memory_meals_repository.dart';
 import 'package:nutrivision_capstone_project/features/meals/domain/entities/logged_meal.dart';
@@ -378,6 +379,30 @@ void main() {
     expect(repository.saveAttempts, 1);
     expect(bloc.state.meals, hasLength(1));
     expect(find.text('Meal saved to diary'), findsOneWidget);
+  });
+
+  // Owner report, 2026-12-04: behind the Meal saved popup the form emptied
+  // ("No foods added yet"); the confirmed meal must stay visible.
+  testWidgets('the confirmed meal stays behind the Meal saved popup', (
+    tester,
+  ) async {
+    await _pumpScanReview(tester, _FlakyMealsRepository());
+
+    await _tapVisible(tester, find.text('Confirm'));
+    await _flushUi(tester);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Meal saved to diary'), findsOneWidget);
+    expect(find.text('No foods added yet'), findsNothing);
+    expect(find.text('Grilled chicken'), findsOneWidget);
+    expect(find.text('White rice'), findsOneWidget);
+    expect(find.text('Saved to your diary'), findsOneWidget);
+    expect(find.textContaining('Not saved yet'), findsNothing);
+    // The saved meal behind the popup cannot be saved a second time.
+    final confirm = tester.widget<AppPrimaryPillButton>(
+      find.widgetWithText(AppPrimaryPillButton, 'Confirm'),
+    );
+    expect(confirm.onPressed, isNull);
   });
 
   testWidgets('a zero portion blocks the review with a warning', (

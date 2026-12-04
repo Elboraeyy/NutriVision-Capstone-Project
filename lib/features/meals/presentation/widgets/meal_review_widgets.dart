@@ -20,7 +20,11 @@ const double _kSmallFieldRadius = 12;
 ({String title, String subtitle}) mealReviewHeaderText({
   required bool isEditing,
   required bool isScan,
+  bool isSaved = false,
 }) {
+  if (isSaved) {
+    return (title: 'Make it your meal', subtitle: 'Saved to your diary');
+  }
   if (isEditing) {
     return (
       title: 'Update your meal',

@@ -44,8 +44,21 @@ class _MealScreenState extends State<MealScreen> {
   /// in progress, which disables the action against repeated taps.
   MealsState? _stateAtConfirmStart;
 
-  Widget _header({required bool isEditing, required bool isScan}) {
-    final text = mealReviewHeaderText(isEditing: isEditing, isScan: isScan);
+  /// The new meal last confirmed here. After the save the bloc clears its
+  /// draft; this copy stays on screen behind the Meal saved popup instead of
+  /// an empty form (owner report, 2026-12-04).
+  MealDraft? _confirmedDraft;
+
+  Widget _header({
+    required bool isEditing,
+    required bool isScan,
+    bool isSaved = false,
+  }) {
+    final text = mealReviewHeaderText(
+      isEditing: isEditing,
+      isScan: isScan,
+      isSaved: isSaved,
+    );
     return AppFlowHeader(
       title: text.title,
       subtitle: text.subtitle,
@@ -73,7 +86,10 @@ class _MealScreenState extends State<MealScreen> {
     // New meals are saved here too: "Confirm" logs the meal and the Meal
     // saved popup follows (owner request, 2026-12-03).
     final bloc = context.read<MealsBloc>();
-    setState(() => _stateAtConfirmStart = bloc.state);
+    setState(() {
+      _stateAtConfirmStart = bloc.state;
+      _confirmedDraft = draft.isEditing ? null : draft;
+    });
     bloc.add(const MealDraftConfirmed());
   }
 
@@ -95,7 +111,10 @@ class _MealScreenState extends State<MealScreen> {
     }
     if (state.status != MealsStatus.failure) return false;
     // Re-enables "Confirm & save" so the user can fix the draft or retry.
-    setState(() => _stateAtConfirmStart = null);
+    setState(() {
+      _stateAtConfirmStart = null;
+      _confirmedDraft = null;
+    });
     final message = state.message ?? '';
     final isStorageFailure =
         message.isEmpty || message.startsWith('Unable to save');
@@ -246,8 +265,12 @@ class _MealScreenState extends State<MealScreen> {
             }
           },
           builder: (context, state) {
+            // Once saved, the confirmed meal stays visible (read-only) while
+            // the Meal saved popup is open.
+            final showingSaved = state.draft == null && _confirmedDraft != null;
             final draft =
                 state.draft ??
+                _confirmedDraft ??
                 MealDraft(
                   name: 'New meal',
                   category: MealDraft.inferCategoryForTime(DateTime.now()),
@@ -262,6 +285,7 @@ class _MealScreenState extends State<MealScreen> {
               header: _header(
                 isEditing: draft.isEditing,
                 isScan: draft.source == 'scan',
+                isSaved: showingSaved,
               ),
               body: _MealReviewBody(
                 headerHeight: MealScreen._headerHeight,
@@ -269,9 +293,10 @@ class _MealScreenState extends State<MealScreen> {
                 userAllergies: allergies,
                 checkingFood: state.checkingFood,
                 onAddFood: widget.onAddFood,
-                onConfirm:
-                    widget.onConfirm ??
-                    (saving ? null : () => _confirmSave(draft)),
+                onConfirm: showingSaved
+                    ? null
+                    : widget.onConfirm ??
+                          (saving ? null : () => _confirmSave(draft)),
               ),
             );
           },
