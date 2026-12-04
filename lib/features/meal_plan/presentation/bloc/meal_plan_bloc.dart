@@ -176,7 +176,10 @@ class MealPlanBloc extends Bloc<MealPlanEvent, MealPlanState> {
     emit(state.copyWith(isCyclingMeal: true, cyclingMealId: event.mealId));
 
     try {
-      final newMeal = await cycleAlternativeMeal(event.mealId);
+      final newMeal = await cycleAlternativeMeal(
+        event.mealId,
+        includeAiRecipes: event.includeAiRecipes,
+      );
 
       if (event.isForDraft && state.hasDraft) {
         emit(

@@ -115,3 +115,17 @@ implausible recipes are rejected on the device; the card shows "AI recipe".
 Backend cases run with Node against `logic.ts` (46 pass; Deno not
 installed). Manual check after the owner redeploys `ai-chat`: turn on AI
 context, generate a 3-day plan, and see AI meals with full recipes.
+
+## AI meals that fit, and in Generate new meal (owner report, 2026-12-04)
+
+Plans still came out catalog-only: an AI recipe more than 35% away from the
+meal it replaced, or labelled with another meal type, was dropped. AI
+recipes are now portioned (½ to 2 servings, in halves) to within 25% of the
+meal they replace, and any main-meal recipe may fill a main slot. When a
+plan has no AI meals a toast says why ("Turn on AI context…" or "AI recipes
+weren't available this time"). "Generate new meal" alternates: first an AI
+meal written for that slot's share of the targets (portioned, never a
+catalog title or one already offered), then the catalog's next meal; it asks
+the AI only with the AI context setting on and falls back to the catalog.
+Tests in `ai_mixed_meal_plan_test.dart` (portioning and alternating failed
+first) and the toast case in `ai_plan_generate_test.dart`.

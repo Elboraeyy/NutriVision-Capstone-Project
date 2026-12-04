@@ -153,6 +153,62 @@ void main() {
     expect(request.toJson()['mode'], 'plan');
   });
 
+  // Owner report, 2026-12-04: plans still came out catalog-only. An AI
+  // recipe far from the slot's calories was dropped; it is now portioned.
+  test(
+    'a smaller or larger AI recipe is portioned to fit, not dropped',
+    () async {
+      final days = await generate(
+        repository(
+          _FakePlanRecipes([_aiJson('Small lunch bowl', 'Lunch', 350)]),
+        ),
+        days: 1,
+      );
+
+      final aiMeal = days.single.meals.singleWhere((m) => m.isAiGenerated);
+      expect(aiMeal.title, 'Small lunch bowl');
+      expect(aiMeal.servings, 2);
+      expect(aiMeal.calories, 700);
+    },
+  );
+
+  // Owner request, 2026-12-04: "Generate new meal" offers AI meals too,
+  // fitting the user's goal, alternating with catalog ones.
+  test(
+    'Generate new meal alternates AI and catalog meals for the slot',
+    () async {
+      final ai = _FakePlanRecipes([
+        _aiJson('Herby chickpea lunch bowl', 'Lunch', 350),
+      ]);
+      final plans = repository(ai);
+
+      final first = await plans.cycleAlternativeMeal(
+        'm2_cat_l@2026-12-05#1',
+        includeAiRecipes: true,
+      );
+      expect(first.isAiGenerated, isTrue);
+      expect(first.type, 'Lunch');
+      expect(first.id, 'm2_cat_l@2026-12-05#1');
+      // Portioned toward the lunch share of 2,000 kcal (35%: 700 kcal).
+      expect(first.servings, 2);
+      final request = ai.requests.single;
+      expect(request.slots.single.mealType, 'Lunch');
+      expect(request.slots.single.calories, 700);
+      expect(request.avoidTitles, contains('Catalog l'));
+
+      final second = await plans.cycleAlternativeMeal(
+        'm2_cat_l@2026-12-05#1',
+        includeAiRecipes: true,
+      );
+      expect(second.isAiGenerated, isFalse);
+
+      // Without permission it never asks the AI.
+      final third = await plans.cycleAlternativeMeal('m2_cat_l@2026-12-05#1');
+      expect(third.isAiGenerated, isFalse);
+      expect(ai.requests, hasLength(1));
+    },
+  );
+
   test('an AI recipe with the user allergen is never planned', () async {
     final ai = _FakePlanRecipes([
       _aiJson(

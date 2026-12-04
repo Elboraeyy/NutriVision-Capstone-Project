@@ -93,6 +93,12 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
   /// "generate a new meal" steps through the catalog.
   final Map<String, int> _alternativeCursor = {};
 
+  /// Presses of "Generate new meal" per slot, to alternate AI and catalog.
+  final Map<String, int> _aiAlternativeTurn = {};
+
+  /// Titles of AI meals already offered, so the AI writes new ones.
+  final List<String> _aiTitlesOffered = [];
+
   static String _keyFor(String scope) => '${_storagePrefix}_$scope';
 
   OnboardingProfile get _profile =>
@@ -426,6 +432,8 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     required List<String> slots,
     required int days,
     required List<Recipe> catalog,
+    List<PlanRecipeSlot>? exactSlots,
+    List<String> extraAvoidTitles = const [],
   }) async {
     final source = _planRecipes;
     if (source == null || slots.isEmpty) return const [];
@@ -437,32 +445,37 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
       PlanRecipesRequest.maxSlots,
     );
     final request = PlanRecipesRequest(
-      slots: [
-        for (var n = 0; n < wanted; n++)
-          PlanRecipeSlot(
-            mealType: slots[(2 * n + 1) % slots.length],
-            calories:
-                (targets.calories *
-                        CatalogPlanBuilder.shareOf(
-                          slots[(2 * n + 1) % slots.length],
-                          slots,
-                        ))
-                    .round(),
-            proteinGrams:
-                (targets.proteinGrams *
-                        CatalogPlanBuilder.shareOf(
-                          slots[(2 * n + 1) % slots.length],
-                          slots,
-                        ))
-                    .round(),
-          ),
-      ],
+      slots:
+          exactSlots ??
+          [
+            for (var n = 0; n < wanted; n++)
+              PlanRecipeSlot(
+                mealType: slots[(2 * n + 1) % slots.length],
+                calories:
+                    (targets.calories *
+                            CatalogPlanBuilder.shareOf(
+                              slots[(2 * n + 1) % slots.length],
+                              slots,
+                            ))
+                        .round(),
+                proteinGrams:
+                    (targets.proteinGrams *
+                            CatalogPlanBuilder.shareOf(
+                              slots[(2 * n + 1) % slots.length],
+                              slots,
+                            ))
+                        .round(),
+              ),
+          ],
       dietaryPreferences: profile.dietaryPreferences
           .where((d) => d != 'No preference')
           .toList(),
       allergies: profile.activeAllergies.toList(),
       favoriteFoods: profile.favoriteFoods.toList(),
-      avoidTitles: [for (final r in catalog) r.title],
+      avoidTitles: [
+        ...extraAvoidTitles.reversed.take(20),
+        for (final r in catalog) r.title,
+      ],
     );
     try {
       final recipes = await source
@@ -483,6 +496,77 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     }
   }
 
+  /// One AI-written meal for [slot], portioned to the slot's share of the
+  /// targets; null when the AI cannot give a safe one.
+  Future<PlannedMeal?> _aiAlternative(String slot, List<Recipe> catalog) async {
+    const daySlots = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+    final share = CatalogPlanBuilder.shareOf(slot, daySlots);
+    final targets = _targets;
+    final aim = (targets.calories * share).round();
+    final pool = await _aiPlanRecipes(
+      slots: [slot],
+      days: 1,
+      catalog: catalog,
+      exactSlots: [
+        PlanRecipeSlot(
+          mealType: slot,
+          calories: aim,
+          proteinGrams: (targets.proteinGrams * share).round(),
+        ),
+      ],
+      extraAvoidTitles: _aiTitlesOffered,
+    );
+    for (final recipe in pool) {
+      if (recipe.calories <= 0) continue;
+      final servings = _portionFor(recipe.calories, aim);
+      if ((recipe.calories * servings - aim).abs() > aim * .25) continue;
+      _aiTitlesOffered.add(recipe.title);
+      return _aiPlannedMeal(recipe, slot: slot, servings: servings);
+    }
+    return null;
+  }
+
+  /// A planned meal for an AI-written [recipe], keeping its recipe.
+  PlannedMeal _aiPlannedMeal(
+    Recipe recipe, {
+    required String slot,
+    String? time,
+    double servings = 1,
+  }) =>
+      CatalogPlanBuilder.plannedMeal(
+        recipe,
+        slot: slot,
+        time: time,
+        servings: servings,
+      ).copyWith(
+        aiRecipe: PlannedRecipeDetails(
+          description: recipe.description,
+          servings: recipe.servings ?? 1,
+          ingredients: [
+            for (final i in recipe.ingredients)
+              PlannedIngredient(name: i.name, amount: i.amount),
+          ],
+          steps: [for (final step in recipe.steps) step.description],
+          allergens: recipe.allergens,
+        ),
+      );
+
+  /// Whether an AI recipe fits [slot]: its own meal type, or any main meal
+  /// for a main slot (the AI wrote it for one of the plan's slots).
+  static bool _suitsSlot(Recipe recipe, String slot) {
+    if (recipe.mealTypes.contains(slot)) return true;
+    final snackRecipe =
+        recipe.mealTypes.isNotEmpty &&
+        recipe.mealTypes.every((t) => t == 'Snack');
+    return slot != 'Snack' && !snackRecipe;
+  }
+
+  /// Servings (½ to 2, in halves) closest to [targetCalories].
+  static double _portionFor(int recipeCalories, int targetCalories) {
+    final exact = targetCalories / recipeCalories;
+    return ((exact * 2).round() / 2).clamp(.5, 2.0);
+  }
+
   /// [day] with some catalog meals swapped for AI-written ones: alternate
   /// slots (so days differ), each with an unused AI recipe for that meal type
   /// whose calories are within 35% of the meal it replaces, so the day still
@@ -499,36 +583,36 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
       if ((dayIndex + k).isEven) continue;
       final current = meals[k];
       Recipe? best;
+      var bestServings = 1.0;
+      var bestGap = double.infinity;
       for (final recipe in pool) {
         if (usedAiIds.contains(recipe.id) ||
-            !recipe.mealTypes.contains(current.type)) {
+            recipe.calories <= 0 ||
+            !_suitsSlot(recipe, current.type)) {
           continue;
         }
-        final gap = (recipe.calories - current.calories).abs();
-        if (gap > current.calories * .35) continue;
-        if (best == null || gap < (best.calories - current.calories).abs()) {
+        // A portion of ½ to 2 servings (in halves) brings it close to the
+        // meal it replaces, so a good recipe is not dropped for its size
+        // (owner report, 2026-12-04).
+        final servings = _portionFor(recipe.calories, current.calories);
+        final gap = (recipe.calories * servings - current.calories).abs();
+        if (gap > current.calories * .25) continue;
+        if (gap < bestGap) {
           best = recipe;
+          bestServings = servings;
+          bestGap = gap;
         }
       }
       if (best == null) continue;
       usedAiIds.add(best.id);
-      final base = CatalogPlanBuilder.plannedMeal(
+      final base = _aiPlannedMeal(
         best,
         slot: current.type,
         time: current.time,
+        servings: bestServings,
       );
       meals[k] = base.copyWith(
         id: _scopedMealId(base.id, _dateKey(day.date), k),
-        aiRecipe: PlannedRecipeDetails(
-          description: best.description,
-          servings: best.servings ?? 1,
-          ingredients: [
-            for (final i in best.ingredients)
-              PlannedIngredient(name: i.name, amount: i.amount),
-          ],
-          steps: [for (final step in best.steps) step.description],
-          allergens: best.allergens,
-        ),
       );
     }
     final targets = _targets;
@@ -622,7 +706,10 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
   }
 
   @override
-  Future<PlannedMeal> cycleAlternativeMeal(String mealId) async {
+  Future<PlannedMeal> cycleAlternativeMeal(
+    String mealId, {
+    bool includeAiRecipes = false,
+  }) async {
     await initialize();
 
     // The slot is inferred from the id: catalog meals start with m1...m4 and
@@ -640,8 +727,22 @@ class InMemoryMealPlanRepository implements MealPlanRepository {
     }
 
     final targets = _targets;
+    final catalog = await _safeCatalogRecipes();
+
+    // Every other press asks the AI for a meal that fits the slot's share of
+    // the user's targets (owner request, 2026-12-04); if it cannot answer,
+    // the catalog's next meal is used.
+    if (includeAiRecipes) {
+      final turn = _aiAlternativeTurn[slot] ?? 0;
+      _aiAlternativeTurn[slot] = turn + 1;
+      if (turn.isEven) {
+        final aiMeal = await _aiAlternative(slot, catalog);
+        if (aiMeal != null) return aiMeal.copyWith(id: mealId);
+      }
+    }
+
     final ranked = CatalogPlanBuilder.rank(
-      await _safeCatalogRecipes(),
+      catalog,
       slot: slot,
       slots: const ['Breakfast', 'Lunch', 'Dinner', 'Snack'],
       targetCalories: targets.calories,

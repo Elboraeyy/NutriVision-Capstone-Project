@@ -57,14 +57,20 @@ class _MealPlanRepository extends InMemoryMealPlanRepository {
   Completer<void>? gate;
 
   @override
-  Future<PlannedMeal> cycleAlternativeMeal(String mealId) async {
+  Future<PlannedMeal> cycleAlternativeMeal(
+    String mealId, {
+    bool includeAiRecipes = false,
+  }) async {
     final pending = gate;
     if (pending != null) await pending.future;
     if (failuresLeft > 0) {
       failuresLeft--;
       throw Exception('generator unavailable');
     }
-    return super.cycleAlternativeMeal(mealId);
+    return super.cycleAlternativeMeal(
+      mealId,
+      includeAiRecipes: includeAiRecipes,
+    );
   }
 }
 
