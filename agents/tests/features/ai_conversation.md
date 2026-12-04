@@ -130,3 +130,12 @@ redeploy `ai-chat`.
 Executable tests: `test/features/ai_remote_chat_test.dart` (the request
 carries the carbs and fat) and `backend/supabase/functions/ai-chat/logic_test.ts`
 (the keys are kept, the prompt has the rule; failed first: dropped).
+
+### Sent message shows at once (owner report, 2026-12-04)
+
+The user's message appeared only together with the reply. `AiAssistantBloc`
+now adds it to the list as soon as it is sent (the stored history replaces it
+when the reply arrives; a failed send keeps it and shows the error), and the
+list scrolls to the typing bubble under it. Tests:
+`ai_assistant_send_order_test.dart` (both failed first) and the typing-bubble
+test in `ai_conversation_screen_test.dart`.

@@ -122,11 +122,20 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
   void _scrollToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
-      _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
+      final target = _scrollController.position.maxScrollExtent;
+      _scrollController
+          .animateTo(
+            target,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          )
+          .then((_) {
+            // Rows laid out during the scroll (the sent message, then the
+            // typing bubble) can lengthen the list: finish at the true end.
+            if (!mounted || !_scrollController.hasClients) return;
+            final end = _scrollController.position.maxScrollExtent;
+            if (_scrollController.offset < end) _scrollController.jumpTo(end);
+          });
     });
   }
 
