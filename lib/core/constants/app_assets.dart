@@ -7,5 +7,7 @@ abstract final class AppAssets {
   static const sprout = 'assets/images/welcome/sprout.svg';
   static const foodIllustration =
       'assets/images/welcome/food_illustration_hd.svg';
-  static const profileAvatar = 'assets/images/profile/maya_avatar.png';
+
+  /// Official multicolor Google "G" for the Google sign-in button.
+  static const googleLogo = 'assets/images/auth/google_g.svg';
 }

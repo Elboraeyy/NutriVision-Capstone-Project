@@ -1,5 +1,5 @@
 name: nutrivision_capstone_project
-description: "A new Flutter project."
+description: "NutriVision: an AI nutrition assistant for meal logging, meal plans, and personalized recipes."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -39,6 +39,13 @@ dependencies:
   go_router: ^16.2.4
   shared_preferences: ^2.5.3
   intl: ^0.20.3
+  supabase_flutter: ^2.18.3
+  firebase_core: ^5.2.0
+  cloud_firestore: ^7.2.0
+  firebase_auth: ^7.1.0
+  google_sign_in: ^7.2.0
+  image_picker: ^1.2.4
+  camera: ^0.12.2
 
 dev_dependencies:
   flutter_test:
@@ -69,7 +76,7 @@ flutter:
     - assets/images/welcome/utensils.svg
     - assets/images/welcome/sprout.svg
     - assets/images/welcome/food_illustration_hd.svg
-    - assets/images/profile/maya_avatar.png
+    - assets/images/auth/google_g.svg
 
   fonts:
     - family: PlusJakartaSans

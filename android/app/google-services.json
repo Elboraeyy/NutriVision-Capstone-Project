@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "790544634711",
+    "project_id": "nutrivision-apk",
+    "storage_bucket": "nutrivision-apk.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:790544634711:android:053ce125540f912d566412",
+        "android_client_info": {
+          "package_name": "com.example.nutrivision_capstone_project"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "790544634711-c0mvtm2sdi2kp47dvikh3afi1br15rvh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.nutrivision_capstone_project",
+            "certificate_hash": "485bd534e243094e63372be7a67104635c35997d"
+          }
+        },
+        {
+          "client_id": "790544634711-d8ceojv8kf4vrn43l3atpcjl81667cvd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAv88-HT7UJanmF8v2fnaKSG_iYGVGsKHU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "790544634711-d8ceojv8kf4vrn43l3atpcjl81667cvd.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "790544634711-noi0761kbufvnbahd0nlhhf25bkntigt.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.nutrivisionCapstoneProject"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

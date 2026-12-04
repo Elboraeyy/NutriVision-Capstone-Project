@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 /// Values are scaled from a 390x844 phone reference and clamped so the UI
 /// remains usable on both small and large phones.
 abstract final class AppResponsive {
+  /// Shared base height for all app headers, excluding the safe-area inset.
+  static const double standardHeaderHeight = 165;
+
   static double scale(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final widthScale = size.width / 390;

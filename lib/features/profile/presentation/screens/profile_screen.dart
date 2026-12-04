@@ -3,150 +3,169 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
+import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../auth/presentation/bloc/auth_session_bloc.dart';
 import '../bloc/profile_bloc.dart';
 import '../widgets/profile_widgets.dart';
+import '../widgets/sign_out_dialog.dart';
+import '../../../../core/utils/display_name.dart';
+import '../bloc/profile_identity_bloc.dart';
+import '../../../../core/widgets/app_motion.dart';
 
-/// Main Profile & Settings screen matching Figma node 206:6091.
-class ProfileScreen extends StatelessWidget {
+/// Profile & Settings tab (Figma "Profile & Settings", 206:6091): the
+/// profile card and the account settings entries, including sign out.
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
-  static const double _headerHeight = 165;
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Loads the settings the sub-screens edit.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        BlocProvider.of<ProfileBloc>(
+          context,
+          listen: false,
+        ).add(const ProfileStarted());
+      } on FlutterError {
+        // No profile state above (isolated tests).
+      }
+    });
+  }
+
+  Future<void> _confirmAndSignOut() async {
+    final confirmed = await showSignOutConfirmationDialog(context);
+    if (confirmed == true && mounted) {
+      context.read<AuthSessionBloc>().add(const SignOutRequested());
+    }
+  }
+
+  Uint8List? _photo(BuildContext context) {
+    try {
+      return context.select((ProfileIdentityBloc b) => b.state.photo);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _open(String routeName) =>
+      GoRouter.maybeOf(context)?.pushNamed(routeName);
 
   @override
   Widget build(BuildContext context) {
-    final headerHeight = AppOverlayScaffold.contentTop(context, _headerHeight);
-    final overlap = AppResponsive.value(context, 24);
-    final identityCardHeight = AppResponsive.value(context, 96);
+    double v(double base) => AppResponsive.value(context, base);
+    final user = context.watch<AuthSessionBloc>().state.user;
+    final name = user?.name.trim() ?? '';
+    final cardTop = AppOverlayScaffold.contentTop(
+      context,
+      ProfileHeader.cardTop,
+    );
+
+    final options = [
+      ProfileSettingsOption(
+        icon: Icons.person_outline_rounded,
+        title: 'Edit profile',
+        subtitle: 'Your photo and name',
+        onTap: () => _open('profile-edit'),
+      ),
+      ProfileSettingsOption(
+        icon: Icons.tune_rounded,
+        title: 'Goals & Dietary Preferences',
+        subtitle: 'Daily targets, allergies & food choices',
+        onTap: () => _open('profile-preferences'),
+      ),
+      ProfileSettingsOption(
+        icon: Icons.notifications_none_rounded,
+        title: 'Notifications Settings',
+        subtitle: 'Meal logging & water reminders',
+        onTap: () => _open('profile-notifications'),
+      ),
+      ProfileSettingsOption(
+        icon: Icons.verified_user_outlined,
+        title: 'Privacy & Data Management',
+        subtitle: 'Your diary, data options & AI',
+        onTap: () => _open('profile-privacy'),
+      ),
+      ProfileSettingsOption(
+        icon: Icons.logout_rounded,
+        title: 'Sign out',
+        subtitle: 'Sign out of your account',
+        isDestructive: true,
+        showTrailingArrow: false,
+        onTap: _confirmAndSignOut,
+      ),
+    ];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: BlocListener<AuthSessionBloc, AuthSessionState>(
+        // A session that ended outside the app is handled app-wide by
+        // AuthSessionGuard; this screen reacts only to its own sign-out.
+        listenWhen: (previous, current) =>
+            (previous.status != current.status &&
+                current.status == AuthSessionStatus.signedOut &&
+                current.signOutReason == AuthSignOutReason.userRequested) ||
+            (current.message == AuthSessionBloc.signOutFailedMessage &&
+                previous.message != current.message),
         listener: (context, state) {
-          if (state.status == AuthSessionStatus.signedOut) {
+          if (state.message == AuthSessionBloc.signOutFailedMessage) {
             AppToast.show(
               context,
-              message: 'You have been logged out.',
-              type: AppToastType.success,
+              message: state.message!,
+              type: AppToastType.error,
             );
-            context.go('/sign-in');
+            return;
           }
+          // Signing out while offline leaves recent changes queued on the
+          // device: say so instead of the plain confirmation.
+          final unsynced =
+              state.message == AuthSessionBloc.unsyncedChangesMessage;
+          AppToast.show(
+            context,
+            message: unsynced ? state.message! : 'You have been logged out.',
+            type: unsynced ? AppToastType.warning : AppToastType.success,
+          );
+          GoRouter.maybeOf(context)?.go('/sign-in');
         },
-        child: BlocBuilder<ProfileBloc, ProfileState>(
-          builder: (context, profileState) {
-            final authUserName = context.select(
-              (AuthSessionBloc bloc) => bloc.state.user?.name,
-            );
-            final displayName = authUserName?.trim().isNotEmpty == true
-                ? authUserName!.trim()
-                : profileState.profile.displayName;
-
-            return AppOverlayScaffold(
-              header: const ProfileHeader(
-                title: 'Profile & settings.',
-                subtitle: 'Your nutrition, your way.',
-                height: _headerHeight,
+        child: AppOverlayScaffold(
+          header: const ProfileHeader(),
+          body: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              v(20),
+              cardTop + v(ProfileSummaryCard.baseHeight) + v(33),
+              v(20),
+              AppFloatingNavigationBar.bottomOffset(context) + v(96),
+            ),
+            child: AppEntrance(
+              index: 1,
+              child: AccountSettingsSection(options: options),
+            ),
+          ),
+          foregrounds: [
+            Positioned(
+              top: cardTop,
+              left: v(20),
+              right: v(20),
+              child: ProfileSummaryCard(
+                name: name.isEmpty ? 'Guest' : displayName(name),
+                photo: _photo(context),
+                onTap: () => _open('profile-edit'),
               ),
-              body: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  AppResponsive.value(context, 20),
-                  headerHeight +
-                      identityCardHeight -
-                      overlap +
-                      AppResponsive.value(context, 20),
-                  AppResponsive.value(context, 20),
-                  AppResponsive.value(context, 112),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Account settings',
-                      style: TextStyle(
-                        color: AppColors.darkGreen,
-                        fontSize: AppResponsive.font(context, 16),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    SizedBox(height: AppResponsive.value(context, 10)),
-                    ProfileCard(
-                      child: Column(
-                        children: [
-                          ProfileSettingsOptionRow(
-                            icon: Icons.tune_rounded,
-                            title: 'Goals & Dietary Preferences',
-                            subtitle: 'Daily targets, allergies & food choices',
-                            onTap: () => context.pushNamed('profile-goals'),
-                          ),
-                          SizedBox(height: AppResponsive.value(context, 12)),
-                          const ProfileDivider(),
-                          SizedBox(height: AppResponsive.value(context, 12)),
-                          ProfileSettingsOptionRow(
-                            icon: Icons.notifications_none_rounded,
-                            title: 'Notifications Settings',
-                            subtitle: 'Meal logging & water reminders',
-                            onTap: () =>
-                                context.pushNamed('profile-notifications'),
-                          ),
-                          SizedBox(height: AppResponsive.value(context, 12)),
-                          const ProfileDivider(),
-                          SizedBox(height: AppResponsive.value(context, 12)),
-                          ProfileSettingsOptionRow(
-                            icon: Icons.verified_user_outlined,
-                            title: 'Privacy & Data Management',
-                            subtitle: 'Your diary, data options & AI',
-                            onTap: () => context.pushNamed('profile-privacy'),
-                          ),
-                          SizedBox(height: AppResponsive.value(context, 12)),
-                          const ProfileDivider(),
-                          SizedBox(height: AppResponsive.value(context, 12)),
-                          ProfileSettingsOptionRow(
-                            icon: Icons.logout_rounded,
-                            iconBackgroundColor: kProfileSignOutBg,
-                            iconColor: kProfileSignOutRed,
-                            title: 'Sign out',
-                            titleColor: kProfileSignOutRed,
-                            subtitle: 'Sign out of your account',
-                            subtitleColor: kProfileSignOutRed.withValues(
-                              alpha: 0.7,
-                            ),
-                            showChevron: false,
-                            onTap: () => _handleSignOutTap(context),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              foregrounds: [
-                Positioned(
-                  top: headerHeight - overlap,
-                  left: AppResponsive.value(context, 20),
-                  right: AppResponsive.value(context, 20),
-                  child: ProfileUserIdentityCard(
-                    name: displayName,
-                    subtitle: profileState.profile.subtitle,
-                  ),
-                ),
-                const ProfileBottomNav(isRootProfile: true),
-              ],
-            );
-          },
+            ),
+            const ProfileFloatingNavBar(isProfileRoot: true),
+          ],
         ),
       ),
     );
-  }
-
-  Future<void> _handleSignOutTap(BuildContext context) async {
-    final confirmed = await SignOutConfirmationDialog.show(context);
-    if (!confirmed || !context.mounted) return;
-    context.read<AuthSessionBloc>().add(const SignOutRequested());
   }
 }

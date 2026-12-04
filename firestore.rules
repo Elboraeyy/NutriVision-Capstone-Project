@@ -1,0 +1,349 @@
+rules_version = '2';
+
+// NutriVision Firestore rules.
+// Per-user data lives under users/{uid}; the recipe catalog is in Supabase.
+// Data model and design: docs/user-data-architecture.md.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // users/{uid}: a signed-in user can read and write only their own
+    // profile document. Field names, types, and sizes are validated, the
+    // email must be the signed-in account's email, and createdAt /
+    // termsAcceptedAt cannot change once set. Listing is denied; the owner may
+    // delete it (account deletion, after the subcollections).
+    // Keep the field list in sync with UserProfileDocument.allowedFields.
+    match /users/{userId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function hasOnlyAllowedFields(data) {
+        return data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'photoUrl', 'createdAt', 'updatedAt',
+          'preferences', 'termsAcceptedAt'
+        ]);
+      }
+
+      function hasValidValues(data) {
+        return data.uid == userId
+          && data.email is string
+          && data.email == request.auth.token.email
+          && (!('fullName' in data)
+              || (data.fullName is string && data.fullName.size() <= 100))
+          && (!('photoUrl' in data)
+              || (data.photoUrl is string && data.photoUrl.size() <= 2048))
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp
+          && data.updatedAt == request.time
+          && (!('preferences' in data) || data.preferences is map)
+          && (!('termsAcceptedAt' in data)
+              || data.termsAcceptedAt is timestamp);
+      }
+
+      // termsAcceptedAt records consent with the server's clock: when it is
+      // first written it must equal request.time (the app writes
+      // FieldValue.serverTimestamp()), so a client cannot back-date it.
+      function termsAcceptedNowIfAdded() {
+        return !('termsAcceptedAt' in request.resource.data)
+          || request.resource.data.termsAcceptedAt == request.time;
+      }
+
+      // createdAt and termsAcceptedAt cannot change or be removed once set;
+      // termsAcceptedAt may be added later (a returning account accepting
+      // the terms), but only with the current server time.
+      function keepsWriteOnceFields() {
+        return request.resource.data.createdAt == resource.data.createdAt
+          && (('termsAcceptedAt' in resource.data
+                && request.resource.data.termsAcceptedAt
+                    == resource.data.termsAcceptedAt)
+              || (!('termsAcceptedAt' in resource.data)
+                  && termsAcceptedNowIfAdded()));
+      }
+
+      allow get: if isOwner();
+      allow list: if false;
+
+      allow create: if isOwner()
+        && hasOnlyAllowedFields(request.resource.data)
+        && hasValidValues(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && termsAcceptedNowIfAdded();
+
+      allow update: if isOwner()
+        && hasOnlyAllowedFields(request.resource.data)
+        && hasValidValues(request.resource.data)
+        && keepsWriteOnceFields();
+
+      allow delete: if isOwner();
+
+      // --- Shared validators for the subcollections below -----------------
+      // Subcollection rules never read the parent document (no exists()),
+      // so deletion order and retries do not matter. Ranges are sanity
+      // limits wider than the app's own input checks; the data layer
+      // validates values before writing.
+
+      function isString(value, maxSize) {
+        return value is string && value.size() <= maxSize;
+      }
+
+      // An optional field: absent, null, or a string up to maxSize.
+      function optString(data, key, maxSize) {
+        return !(key in data) || data[key] == null
+          || isString(data[key], maxSize);
+      }
+
+      function isIntIn(value, low, high) {
+        return value is int && value >= low && value <= high;
+      }
+
+      // An optional number: absent, null, or a number in [low, high].
+      function optNumberIn(data, key, low, high) {
+        return !(key in data) || data[key] == null
+          || (data[key] is number && data[key] >= low && data[key] <= high);
+      }
+
+      // List sizes only: rules cannot check every element.
+      function isListUpTo(value, maxItems) {
+        return value is list && value.size() <= maxItems;
+      }
+
+      function isDocId(id) {
+        return id.matches('^[A-Za-z0-9._~-]{1,128}$');
+      }
+
+      function isDateId(id) {
+        return id.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+      }
+
+      // Exactly these fields: all of required, nothing outside allowed.
+      function hasFields(data, required, allowed) {
+        return data.keys().hasAll(required) && data.keys().hasOnly(allowed);
+      }
+
+      // --- users/{uid}/preferences/current --------------------------------
+      // Unified preferences: the onboarding and settings sections are each
+      // written by their own feature, so either may be absent until then.
+      function isNutritionTargets(t) {
+        return t is map
+          && hasFields(t,
+            ['calories', 'proteinGrams', 'carbsGrams', 'fatGrams', 'waterMl'],
+            ['calories', 'proteinGrams', 'carbsGrams', 'fatGrams', 'waterMl',
+             'isPersonalizedFromMetrics', 'isCustomOverride'])
+          && isIntIn(t.calories, 0, 20000)
+          && isIntIn(t.proteinGrams, 0, 5000)
+          && isIntIn(t.carbsGrams, 0, 5000)
+          && isIntIn(t.fatGrams, 0, 5000)
+          && isIntIn(t.waterMl, 0, 20000)
+          && (!('isPersonalizedFromMetrics' in t)
+              || t.isPersonalizedFromMetrics is bool)
+          && (!('isCustomOverride' in t) || t.isCustomOverride is bool);
+      }
+
+      function isOnboarding(o) {
+        return o is map
+          && hasFields(o,
+            ['dietaryPreferences', 'favoriteFoods', 'excludedIngredients',
+             'allergies', 'noAllergies', 'isCompleted'],
+            ['goal', 'age', 'heightCm', 'weightKg', 'gender', 'activityLevel',
+             'dietaryPreferences', 'favoriteFoods', 'excludedIngredients',
+             'allergies', 'noAllergies', 'customTargets', 'isCompleted'])
+          && optString(o, 'goal', 100)
+          && optString(o, 'gender', 100)
+          && optString(o, 'activityLevel', 100)
+          && (!('age' in o) || o.age == null || isIntIn(o.age, 1, 150))
+          && optNumberIn(o, 'heightCm', 1, 400)
+          && optNumberIn(o, 'weightKg', 1, 1000)
+          && isListUpTo(o.dietaryPreferences, 50)
+          && isListUpTo(o.favoriteFoods, 50)
+          && isListUpTo(o.excludedIngredients, 50)
+          && isListUpTo(o.allergies, 50)
+          && o.noAllergies is bool
+          && o.isCompleted is bool
+          && (!('customTargets' in o) || o.customTargets == null
+              || isNutritionTargets(o.customTargets));
+      }
+
+      // pushPermissionStatus is device-only and is not allowed here.
+      function isSettings(s) {
+        return s is map
+          && hasFields(s,
+            ['mealReminders', 'waterReminders', 'weeklyInsights',
+             'reminderHour', 'reminderMinute', 'shareAnonymousAnalytics',
+             'allowAiContext'],
+            ['mealReminders', 'waterReminders', 'weeklyInsights',
+             'reminderHour', 'reminderMinute', 'shareAnonymousAnalytics',
+             'allowAiContext', 'mealScheduleLabel', 'waterScheduleLabel',
+             'reminderSound', 'quietHoursLabel'])
+          && s.mealReminders is bool
+          && s.waterReminders is bool
+          && s.weeklyInsights is bool
+          && isIntIn(s.reminderHour, 0, 23)
+          && isIntIn(s.reminderMinute, 0, 59)
+          && s.shareAnonymousAnalytics is bool
+          && s.allowAiContext is bool
+          && optString(s, 'mealScheduleLabel', 100)
+          && optString(s, 'waterScheduleLabel', 100)
+          && optString(s, 'reminderSound', 100)
+          && optString(s, 'quietHoursLabel', 100);
+      }
+
+      function isPreferences(data) {
+        return hasFields(data,
+            ['schemaVersion', 'updatedAt'],
+            ['schemaVersion', 'onboarding', 'settings', 'updatedAt'])
+          && data.schemaVersion == 1
+          && data.updatedAt == request.time
+          && (!('onboarding' in data) || isOnboarding(data.onboarding))
+          && (!('settings' in data) || isSettings(data.settings));
+      }
+
+      match /preferences/{docId} {
+        allow get: if isOwner() && docId == 'current';
+        allow list: if false;
+        allow create, update: if isOwner() && docId == 'current'
+          && isPreferences(request.resource.data);
+        allow delete: if isOwner();
+      }
+
+      // --- users/{uid}/savedRecipes/{recipeId} ----------------------------
+      // recipeId is the Supabase meal id. Saving creates, unsaving deletes.
+      match /savedRecipes/{recipeId} {
+        allow get, list: if isOwner();
+        allow create: if isOwner() && isDocId(recipeId)
+          && hasFields(request.resource.data,
+            ['recipeId', 'savedAt'], ['recipeId', 'savedAt'])
+          && request.resource.data.recipeId == recipeId
+          && request.resource.data.savedAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner();
+      }
+
+      // --- users/{uid}/favoriteFoods/{foodId} -----------------------------
+      // foodId is an id from the in-app food catalog.
+      match /favoriteFoods/{foodId} {
+        allow get, list: if isOwner();
+        allow create: if isOwner() && isDocId(foodId)
+          && hasFields(request.resource.data,
+            ['foodId', 'createdAt'], ['foodId', 'createdAt'])
+          && request.resource.data.foodId == foodId
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner();
+      }
+
+      // --- users/{uid}/mealLogs/{mealId} ----------------------------------
+      // Creating sends createdAt (server time); updates merge without it,
+      // so it never changes.
+      function isMealNutrition(n) {
+        return n is map
+          && hasFields(n,
+            ['calories', 'protein', 'carbs', 'fat'],
+            ['calories', 'protein', 'carbs', 'fat'])
+          && isIntIn(n.calories, 0, 20000)
+          && isString(n.protein, 50)
+          && isString(n.carbs, 50)
+          && isString(n.fat, 50);
+      }
+
+      function isMealLog(data, mealId) {
+        return hasFields(data,
+            ['id', 'name', 'category', 'timeLabel', 'servingLabel',
+             'imageUrl', 'nutrition', 'foods', 'isEaten', 'loggedAt',
+             'createdAt', 'updatedAt'],
+            ['id', 'name', 'category', 'timeLabel', 'servingLabel',
+             'imageUrl', 'nutrition', 'foods', 'isEaten', 'loggedAt',
+             'recipeId', 'plannedMealId', 'createdAt', 'updatedAt'])
+          && data.id == mealId
+          && isString(data.name, 200)
+          && isString(data.category, 200)
+          && isString(data.timeLabel, 200)
+          && isString(data.servingLabel, 200)
+          && isString(data.imageUrl, 2048)
+          && isMealNutrition(data.nutrition)
+          && isListUpTo(data.foods, 50)
+          && data.isEaten is bool
+          && data.loggedAt is timestamp
+          && optString(data, 'recipeId', 128)
+          && optString(data, 'plannedMealId', 128)
+          && data.createdAt is timestamp
+          && data.updatedAt == request.time;
+      }
+
+      match /mealLogs/{mealId} {
+        allow get, list: if isOwner();
+        allow create: if isOwner() && isDocId(mealId)
+          && isMealLog(request.resource.data, mealId)
+          && request.resource.data.createdAt == request.time;
+        allow update: if isOwner()
+          && isMealLog(request.resource.data, mealId)
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner();
+      }
+
+      // --- users/{uid}/mealPlans/{yyyy-MM-dd} -----------------------------
+      // formattedDate and isToday are derived when reading, not stored.
+      function isPlanNutrition(n) {
+        return n is map
+          && hasFields(n,
+            ['calories', 'targetCalories', 'proteinGrams',
+             'targetProteinGrams', 'carbsGrams', 'targetCarbsGrams',
+             'fatGrams', 'targetFatGrams'],
+            ['calories', 'targetCalories', 'proteinGrams',
+             'targetProteinGrams', 'carbsGrams', 'targetCarbsGrams',
+             'fatGrams', 'targetFatGrams', 'note'])
+          && isIntIn(n.calories, 0, 50000)
+          && isIntIn(n.targetCalories, 0, 50000)
+          && isIntIn(n.proteinGrams, 0, 5000)
+          && isIntIn(n.targetProteinGrams, 0, 5000)
+          && isIntIn(n.carbsGrams, 0, 5000)
+          && isIntIn(n.targetCarbsGrams, 0, 5000)
+          && isIntIn(n.fatGrams, 0, 5000)
+          && isIntIn(n.targetFatGrams, 0, 5000)
+          && optString(n, 'note', 500);
+      }
+
+      function isMealPlan(data, date) {
+        return hasFields(data,
+            ['date', 'meals', 'nutrition', 'statusNote', 'updatedAt'],
+            ['date', 'meals', 'nutrition', 'statusNote', 'updatedAt'])
+          && data.date == date
+          && isListUpTo(data.meals, 12)
+          && isPlanNutrition(data.nutrition)
+          && isString(data.statusNote, 500)
+          && data.updatedAt == request.time;
+      }
+
+      match /mealPlans/{date} {
+        allow get, list: if isOwner();
+        allow create, update: if isOwner() && isDateId(date)
+          && isMealPlan(request.resource.data, date);
+        allow delete: if isOwner();
+      }
+
+      // --- users/{uid}/waterDays/{yyyy-MM-dd} -----------------------------
+      // consumedMl is added with FieldValue.increment; the rules check the
+      // resulting value.
+      function isWaterDay(data, date) {
+        return hasFields(data,
+            ['date', 'consumedMl', 'goalMl', 'updatedAt'],
+            ['date', 'consumedMl', 'goalMl', 'updatedAt'])
+          && data.date == date
+          && isIntIn(data.consumedMl, 0, 50000)
+          && isIntIn(data.goalMl, 1, 20000)
+          && data.updatedAt == request.time;
+      }
+
+      match /waterDays/{date} {
+        allow get, list: if isOwner();
+        allow create, update: if isOwner() && isDateId(date)
+          && isWaterDay(request.resource.data, date);
+        allow delete: if isOwner();
+      }
+    }
+
+    // Everything else is closed by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

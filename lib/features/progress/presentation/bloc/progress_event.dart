@@ -16,3 +16,8 @@ final class ProgressRangeChanged extends ProgressEvent {
 
   final ProgressRange range;
 }
+
+/// Requests reloading the active progress snapshot after upstream log/goal updates.
+final class ProgressRefreshRequested extends ProgressEvent {
+  const ProgressRefreshRequested();
+}

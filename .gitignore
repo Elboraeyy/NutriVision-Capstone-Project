@@ -63,3 +63,6 @@ Pods/
 # Package-manager and system metadata
 .svn/
 .swiftpm/
+
+# Supabase CLI local state (project link); never commit
+**/supabase/.temp/
