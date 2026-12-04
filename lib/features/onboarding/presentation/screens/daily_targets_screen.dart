@@ -10,6 +10,7 @@ import '../../domain/entities/nutrition_targets.dart';
 import '../../domain/entities/onboarding_profile.dart';
 import '../bloc/onboarding_bloc.dart';
 import '../widgets/onboarding_widgets.dart';
+import '../../domain/services/nutrition_target_calculator.dart';
 
 /// Onboarding Step 5 of 5 matching Figma `NutriVision · Daily Targets & Finish` (`52:11105`).
 class DailyTargetsScreen extends StatelessWidget {
@@ -363,6 +364,20 @@ class DailyTargetsScreen extends StatelessWidget {
                           ),
                         ),
                       ),
+                      // How the calories were worked out (owner review,
+                      // 2026-12-04), so the number is not a mystery.
+                      if (NutritionTargetCalculator.explain(profile)
+                          case final why?) ...[
+                        SizedBox(height: AppResponsive.value(context, 8)),
+                        Text(
+                          why,
+                          style: TextStyle(
+                            color: AppColors.mutedGreen,
+                            fontSize: AppResponsive.font(context, 12),
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
                       SizedBox(height: AppResponsive.value(context, 12)),
                       Row(
                         children: [

@@ -321,6 +321,7 @@ class YourDailyTargetsCard extends StatelessWidget {
     required this.isCustom,
     required this.onEditField,
     required this.onResetAuto,
+    this.explanation,
   });
 
   final int calories;
@@ -332,6 +333,9 @@ class YourDailyTargetsCard extends StatelessWidget {
   final void Function(String fieldKey, String label, String unit, int current)
   onEditField;
   final VoidCallback onResetAuto;
+
+  /// How the calorie target was worked out; null for custom targets.
+  final String? explanation;
 
   @override
   Widget build(BuildContext context) {
@@ -382,6 +386,10 @@ class YourDailyTargetsCard extends StatelessWidget {
             'saved plans.',
             style: _bodyStyle(context),
           ),
+          if (!isCustom && explanation != null) ...[
+            SizedBox(height: v(8)),
+            Text(explanation!, style: _bodyStyle(context)),
+          ],
           for (final row in rows) ...[
             SizedBox(height: v(14)),
             _TargetPillRow(

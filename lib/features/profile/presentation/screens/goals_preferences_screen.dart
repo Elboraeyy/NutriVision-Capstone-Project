@@ -518,6 +518,9 @@ class _GoalsPreferencesScreenState extends State<GoalsPreferencesScreen> {
                       fatGrams: _fat,
                       waterMl: _water,
                       isCustom: _targetsEditedManually,
+                      explanation: NutritionTargetCalculator.explain(
+                        _draft.copyWith(clearCustomTargets: true),
+                      ),
                       onEditField: _editTarget,
                       onResetAuto: () => setState(() {
                         _targetsEditedManually = false;
