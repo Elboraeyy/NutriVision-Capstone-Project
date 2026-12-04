@@ -127,3 +127,11 @@ one rounded). The `Dismissible` is now inside one `ClipRRect` with the card's
 radius (`DiaryMealCard.borderRadius`), and the background has no radius of its
 own. Test: the card and its background share one rounded clip (failed
 first: no clip).
+
+### Separate delete pill (owner report, 2026-12-04)
+
+The shared clip still showed red in the card's rounded corners while swiping.
+`DiarySwipeToDelete` now keeps the card's own shape and draws the red
+"Delete" as its own rounded pill on the right, growing with the swipe with an
+8 px gap. Test: "the red delete pill is separate from the swiping card"
+(failed first: the red started at the card's left edge).
