@@ -44,8 +44,12 @@ offline behavior, account deletion, and the migration phases are specified in
 API client, database, or backend should be added unless the product owner
 explicitly requests it.
 
-No AI provider has been selected yet: the AI assistant answers on the device
-from the user's own data (see section 4), and its chat history stays local.
+AI features use Gemini through one stateless Supabase Edge Function
+(`ai-chat`), so no AI key is ever in the app: the assistant chat, the meal
+photo scan, typed-food checks, and AI-written recipes for meal plans (see
+[`docs/ai-assistant-architecture.md`](docs/ai-assistant-architecture.md)).
+The chat history stays on the device, and the local rule-based reply is the
+fallback when the AI service is unavailable.
 
 ## 3. High-level dependency flow
 
@@ -108,7 +112,7 @@ lib/features/
   meal_plan/        # daily meal plans, catalog-based plan drafts, edits, approval
   water_tracker/    # daily water intake and goal
   progress/         # progress and insights from logged data
-  ai_assistant/     # on-device nutrition assistant chat (local history)
+  ai_assistant/     # AI nutrition assistant chat (Gemini; local history)
   recommendations/  # Supabase recipe catalog, discover, search, saved recipes
   splash/           # presentation-only startup screen
   welcome/          # presentation-only entry screen
