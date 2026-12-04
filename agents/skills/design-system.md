@@ -19,6 +19,11 @@ Use the existing sources of truth:
 Do not introduce a second color, spacing, radius, typography, or responsive
 system inside a feature.
 
+Adding a new token (color, text style, radius) or a new shared widget in
+`lib/core/` requires owner approval. When the source is a Figma design, map its
+values with [`figma-design-implementation.md`](figma-design-implementation.md)
+and record unmatched values as proposals in the design notes.
+
 ## Reusable widget decision
 
 Extract a widget when it has a clear name, a typed input/output contract, and

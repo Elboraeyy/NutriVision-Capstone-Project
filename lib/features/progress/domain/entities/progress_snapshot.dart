@@ -1,4 +1,5 @@
 import 'insight_summary.dart';
+import 'nutrition_tip.dart';
 import 'nutrient_comparison.dart';
 import 'weekly_nutrient_day.dart';
 
@@ -20,6 +21,7 @@ class ProgressSnapshot {
     required this.pattern,
     required this.transparencyTitle,
     required this.transparencyDescription,
+    this.tips = const [],
   });
 
   final ProgressRange range;
@@ -37,4 +39,27 @@ class ProgressSnapshot {
   final ProgressPattern pattern;
   final String transparencyTitle;
   final String transparencyDescription;
+
+  /// Personal tips from the user's own data (at most three, most useful
+  /// first); empty when there is nothing true to say yet.
+  final List<NutritionTip> tips;
+
+  ProgressSnapshot withTips(List<NutritionTip> value) => ProgressSnapshot(
+    range: range,
+    dailyTitle: dailyTitle,
+    statusChipLabel: statusChipLabel,
+    dateAndSourceLabel: dateAndSourceLabel,
+    comparisons: comparisons,
+    estimateDisclosure: estimateDisclosure,
+    weekRangeLabel: weekRangeLabel,
+    weeklyDays: weeklyDays,
+    missingDataLegend: missingDataLegend,
+    dataScopeLabel: dataScopeLabel,
+    chartExplanation: chartExplanation,
+    suggestion: suggestion,
+    pattern: pattern,
+    transparencyTitle: transparencyTitle,
+    transparencyDescription: transparencyDescription,
+    tips: value,
+  );
 }

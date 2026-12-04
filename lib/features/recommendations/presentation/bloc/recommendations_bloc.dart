@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/recipe.dart';
+import '../../domain/repositories/recommendations_repository.dart';
 import '../../domain/usecases/get_recipe_details.dart';
 import '../../domain/usecases/get_recommended_recipes.dart';
 import '../../domain/usecases/get_saved_recipes.dart';
@@ -49,6 +52,10 @@ final class RecipeFiltersReset extends RecommendationsEvent {
 final class RecipeSaveToggled extends RecommendationsEvent {
   const RecipeSaveToggled(this.id);
   final String id;
+}
+
+final class _RecommendationsExternalReload extends RecommendationsEvent {
+  const _RecommendationsExternalReload();
 }
 
 class RecommendationsState {
@@ -115,7 +122,9 @@ class RecommendationsBloc
     required this.searchRecipes,
     required this.toggleSaveRecipe,
     required this.getSavedRecipes,
-  }) : super(const RecommendationsState()) {
+    RecommendationsRepository? repository,
+  }) : _repository = repository,
+       super(const RecommendationsState()) {
     on<RecommendationsStarted>(_onStarted);
     on<RecipeDetailsRequested>(_onRecipeDetails);
     on<RecipeSearchChanged>(_onSearchChanged);
@@ -124,6 +133,13 @@ class RecommendationsBloc
     on<RecipeProteinFilterChanged>(_onProteinChanged);
     on<RecipeFiltersReset>(_onFiltersReset);
     on<RecipeSaveToggled>(_onSaveToggled);
+    on<_RecommendationsExternalReload>(_onExternalReload);
+
+    _changesSub = _repository?.changes.listen((_) {
+      if (!isClosed) {
+        add(const _RecommendationsExternalReload());
+      }
+    });
   }
 
   final GetRecommendedRecipes getRecommendedRecipes;
@@ -131,6 +147,8 @@ class RecommendationsBloc
   final SearchRecipes searchRecipes;
   final ToggleSaveRecipe toggleSaveRecipe;
   final GetSavedRecipes getSavedRecipes;
+  final RecommendationsRepository? _repository;
+  StreamSubscription<void>? _changesSub;
 
   Future<void> _onStarted(
     RecommendationsStarted event,
@@ -138,23 +156,8 @@ class RecommendationsBloc
   ) async {
     emit(state.copyWith(status: RecommendationsStatus.loading));
     try {
-      final recipes = await getRecommendedRecipes();
-      final saved = await getSavedRecipes();
-      final featured = recipes.firstWhere(
-        (r) => r.isFeatured,
-        orElse: () => recipes.first,
-      );
-
-      emit(
-        state.copyWith(
-          status: RecommendationsStatus.success,
-          recipes: recipes,
-          filteredRecipes: recipes,
-          savedRecipes: saved,
-          featuredRecipe: featured,
-          selectedRecipe: state.selectedRecipe ?? featured,
-        ),
-      );
+      await _repository?.initialize();
+      await _reloadAll(emit);
     } catch (e) {
       emit(
         state.copyWith(
@@ -163,6 +166,47 @@ class RecommendationsBloc
         ),
       );
     }
+  }
+
+  Future<void> _onExternalReload(
+    _RecommendationsExternalReload event,
+    Emitter<RecommendationsState> emit,
+  ) async {
+    try {
+      await _reloadAll(emit);
+    } catch (_) {}
+  }
+
+  Future<void> _reloadAll(Emitter<RecommendationsState> emit) async {
+    final recipes = await getRecommendedRecipes();
+    final saved = await getSavedRecipes();
+    final filtered = await searchRecipes(
+      query: state.searchQuery,
+      ingredients: state.selectedIngredients,
+      maxCalories: state.maxCalories,
+      minProtein: state.minProtein,
+    );
+    final featured = recipes.isNotEmpty
+        ? recipes.firstWhere((r) => r.isFeatured, orElse: () => recipes.first)
+        : null;
+
+    Recipe? updatedSelected = state.selectedRecipe;
+    if (updatedSelected != null) {
+      updatedSelected = await getRecipeDetails(updatedSelected.id) ?? featured;
+    } else {
+      updatedSelected = featured;
+    }
+
+    emit(
+      state.copyWith(
+        status: RecommendationsStatus.success,
+        recipes: recipes,
+        filteredRecipes: filtered,
+        savedRecipes: saved,
+        featuredRecipe: featured,
+        selectedRecipe: updatedSelected,
+      ),
+    );
   }
 
   Future<void> _onRecipeDetails(
@@ -175,7 +219,7 @@ class RecommendationsBloc
       emit(
         state.copyWith(
           status: RecommendationsStatus.success,
-          selectedRecipe: recipe,
+          selectedRecipe: recipe ?? state.selectedRecipe,
         ),
       );
     } catch (e) {
@@ -279,31 +323,13 @@ class RecommendationsBloc
   ) async {
     try {
       await toggleSaveRecipe(event.id);
-      final recipes = await getRecommendedRecipes();
-      final saved = await getSavedRecipes();
-      final updatedFiltered = state.filteredRecipes
-          .map((r) => r.id == event.id ? r.copyWith(isSaved: !r.isSaved) : r)
-          .toList();
-      final updatedFeatured = state.featuredRecipe?.id == event.id
-          ? state.featuredRecipe!.copyWith(
-              isSaved: !state.featuredRecipe!.isSaved,
-            )
-          : state.featuredRecipe;
-      final updatedSelected = state.selectedRecipe?.id == event.id
-          ? state.selectedRecipe!.copyWith(
-              isSaved: !state.selectedRecipe!.isSaved,
-            )
-          : state.selectedRecipe;
-
-      emit(
-        state.copyWith(
-          recipes: recipes,
-          filteredRecipes: updatedFiltered,
-          savedRecipes: saved,
-          featuredRecipe: updatedFeatured,
-          selectedRecipe: updatedSelected,
-        ),
-      );
+      await _reloadAll(emit);
     } catch (_) {}
+  }
+
+  @override
+  Future<void> close() {
+    _changesSub?.cancel();
+    return super.close();
   }
 }

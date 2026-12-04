@@ -17,4 +17,7 @@ and can be reviewed alongside the implementation.
 ## Technical documentation
 
 - [Architecture](architecture.md)
+- [User data architecture](user-data-architecture.md) (Firestore, Supabase,
+  local data, sync, account deletion)
 - [iOS IPA builds](ios-ipa.md)
+- [Figma reference cache](figma/README.md)

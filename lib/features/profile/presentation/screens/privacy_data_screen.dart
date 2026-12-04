@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -6,427 +8,311 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
+import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
-import '../../../auth/presentation/bloc/auth_session_bloc.dart';
+import '../../../auth/domain/entities/reauth_method.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 import '../bloc/profile_bloc.dart';
+import '../widgets/privacy_data_widgets.dart';
 import '../widgets/profile_widgets.dart';
 
-/// Privacy & Data Management screen matching Figma node 206:5750.
+/// Privacy & Data Management (Figma "Privacy & Data Management", 206:5750,
+/// route `profile-privacy`): the food diary link, AI data
+/// switches, the local data export and clearing food & water logs.
 class PrivacyDataScreen extends StatefulWidget {
   const PrivacyDataScreen({super.key});
+
+  /// Header height below the status bar at the 390 reference width.
+  static const double headerHeight = 160;
+
+  /// How far the green header continues behind the first card.
+  static const double cardOverlap = 38;
 
   @override
   State<PrivacyDataScreen> createState() => _PrivacyDataScreenState();
 }
 
 class _PrivacyDataScreenState extends State<PrivacyDataScreen> {
-  static const double _headerHeight = 198;
-
   bool _showDeleteConfirm = false;
-  bool _acknowledgedPermanent = false;
+  bool _acknowledgeDelete = false;
+  bool _showAccountDeleteConfirm = false;
+  bool _acknowledgeAccountDelete = false;
+  bool _exporting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final bloc = _maybeBloc();
+      if (bloc != null && bloc.state.status == ProfileStatus.initial) {
+        bloc.add(const ProfileStarted());
+      }
+    });
+  }
+
+  ProfileBloc? _maybeBloc() {
+    try {
+      return BlocProvider.of<ProfileBloc>(context, listen: false);
+    } on FlutterError {
+      return null;
+    }
+  }
+
+  void _goBack() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null && router.canPop()) {
+      router.pop();
+    } else {
+      router?.goNamed('profile');
+    }
+  }
+
+  void _closeDeleteConfirm() => setState(() {
+    _showDeleteConfirm = false;
+    _acknowledgeDelete = false;
+  });
+
+  void _closeAccountDeleteConfirm() => setState(() {
+    _showAccountDeleteConfirm = false;
+    _acknowledgeAccountDelete = false;
+  });
+
+  /// Confirms the user's identity, then deletes the account: a password
+  /// account enters its password; a Google account chooses itself again in
+  /// the Google sign-in that the deletion opens.
+  Future<void> _confirmDeleteAccount() async {
+    final bloc = _maybeBloc();
+    if (bloc == null) return;
+    switch (bloc.reauthMethod) {
+      case ReauthMethod.password:
+        final password = await showDialog<String>(
+          context: context,
+          builder: (_) => const DeleteAccountPasswordDialog(),
+        );
+        if (password == null || password.isEmpty) return;
+        bloc.add(ProfileAccountDeletionRequested(password: password));
+      case ReauthMethod.google:
+        bloc.add(const ProfileAccountDeletionRequested());
+      case null:
+        AppToast.show(
+          context,
+          message: 'Sign in again to delete your account.',
+          type: AppToastType.warning,
+        );
+    }
+  }
+
+  Future<void> _showExportDialog(Map<String, dynamic> snapshot) async {
+    final pretty = const JsonEncoder.withIndent('  ').convert(snapshot);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        double v(double base) => AppResponsive.value(dialogContext, base);
+        return AlertDialog(
+          backgroundColor: AppColors.cream,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(v(24)),
+          ),
+          title: Text(
+            'Your NutriVision export',
+            style: TextStyle(
+              color: AppColors.darkGreen,
+              fontSize: AppResponsive.font(dialogContext, 18),
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Container(
+                padding: EdgeInsets.all(v(12)),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(v(14)),
+                  border: Border.all(color: AppColors.borderGreen),
+                ),
+                child: SelectableText(
+                  pretty,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: AppResponsive.font(dialogContext, 11),
+                    color: AppColors.darkGreen,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: pretty));
+                Navigator.of(dialogContext).pop();
+                AppToast.show(
+                  context,
+                  message: 'Export copied to the clipboard.',
+                  type: AppToastType.success,
+                );
+              },
+              child: const Text(
+                'Copy JSON',
+                style: TextStyle(color: AppColors.darkGreen),
+              ),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.green,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Done'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _onProfileChanged(BuildContext context, ProfileState state) {
+    final error = state.errorMessage;
+    if (error != null) {
+      setState(() => _exporting = false);
+      AppToast.show(context, message: error, type: AppToastType.error);
+    } else if (_exporting && state.exportedSnapshot != null) {
+      setState(() => _exporting = false);
+      _showExportDialog(state.exportedSnapshot!);
+    } else if (state.feedbackMessage?.toLowerCase().contains('cleared') ??
+        false) {
+      AppToast.show(
+        context,
+        message: state.feedbackMessage!,
+        type: AppToastType.success,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final headerHeight = AppOverlayScaffold.contentTop(context, _headerHeight);
-
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: BlocConsumer<ProfileBloc, ProfileState>(
-        listenWhen: (prev, curr) => prev.actionNonce != curr.actionNonce,
-        listener: (context, state) {
-          if (state.actionStatus == ProfileActionStatus.exportRequested) {
-            AppToast.show(
-              context,
-              message:
-                  state.message ?? 'Your data export request has been queued.',
-              type: AppToastType.info,
-            );
-          } else if (state.actionStatus == ProfileActionStatus.accountDeleted) {
-            AppToast.show(
-              context,
-              message:
-                  state.message ??
-                  'Your account and local diary data were deleted.',
-              type: AppToastType.success,
-            );
-            context.read<AuthSessionBloc>().add(const SignOutRequested());
-            context.go('/welcome');
-          } else if (state.actionStatus == ProfileActionStatus.failure &&
-              state.message != null) {
-            AppToast.show(
-              context,
-              message: state.message!,
-              type: AppToastType.error,
-            );
-          }
-        },
-        builder: (context, state) {
-          final allowPhotoAi = state.profile.privacy.allowMealPhotoProcessing;
+        listenWhen: (previous, current) =>
+            current.errorMessage != null ||
+            current.feedbackMessage != null ||
+            current.exportedSnapshot != previous.exportedSnapshot,
+        listener: _onProfileChanged,
+        builder: (context, state) => AppOverlayScaffold(
+          header: AppFlowHeader(
+            title: 'Privacy & data management.',
+            subtitle: 'Understand your data and your options.',
+            backLabel: 'Profile & Settings',
+            bodyHeight: PrivacyDataScreen.headerHeight,
+            titleMaxLines: 2,
+            onBack: _goBack,
+          ),
+          foregrounds: const [ProfileFloatingNavBar()],
+          body: _buildBody(context, state),
+        ),
+      ),
+    );
+  }
 
-          return AppOverlayScaffold(
-            header: ProfileHeader(
-              backLabel: 'Profile & Settings',
-              title: 'Privacy & data\nmanagement.',
-              subtitle: 'Understand your data and your options.',
-              height: _headerHeight,
-              onBack: () => context.pop(),
-            ),
-            body: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                AppResponsive.value(context, 20),
-                headerHeight + AppResponsive.value(context, 16),
-                AppResponsive.value(context, 20),
-                AppResponsive.value(context, 114),
+  Widget _buildBody(BuildContext context, ProfileState state) {
+    double v(double base) => AppResponsive.value(context, base);
+    final overlap = v(PrivacyDataScreen.cardOverlap);
+    final settings = state.settings;
+    final bloc = _maybeBloc();
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        0,
+        AppOverlayScaffold.contentTop(context, PrivacyDataScreen.headerHeight) -
+            overlap,
+        0,
+        AppFloatingNavigationBar.bottomOffset(context) + v(96),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The green header continues behind the top of the first card.
+          Stack(
+            children: [
+              Container(
+                height: overlap * 2,
+                decoration: BoxDecoration(
+                  color: AppColors.green,
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(v(48)),
+                  ),
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // View your data
-                  ProfileCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'View your data',
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 16),
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 12)),
-                        ProfileSettingsOptionRow(
-                          icon: Icons.menu_book_outlined,
-                          title: 'Open food diary',
-                          subtitle: 'View & review your logged food entries',
-                          onTap: () => context.pushNamed('meal-details'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 14)),
-
-                  // Privacy & AI data
-                  ProfileCard(
-                    backgroundColor: AppColors.softGreen,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Privacy & AI data',
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 16),
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 12)),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Allow meal photo processing',
-                                    style: TextStyle(
-                                      color: AppColors.darkGreen,
-                                      fontSize: AppResponsive.font(context, 13),
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    height: AppResponsive.value(context, 3),
-                                  ),
-                                  Text(
-                                    'Photo analysis needs your permission to send the selected photo to an AI service.',
-                                    style: TextStyle(
-                                      color: AppColors.mutedGreen,
-                                      fontSize: AppResponsive.font(context, 11),
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SizedBox(width: AppResponsive.value(context, 12)),
-                            Switch.adaptive(
-                              value: allowPhotoAi,
-                              activeTrackColor: AppColors.green,
-                              activeThumbColor: Colors.white,
-                              onChanged: (value) => context
-                                  .read<ProfileBloc>()
-                                  .add(ProfileMealPhotoConsentToggled(value)),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 12)),
-                        const ProfileDivider(),
-                        SizedBox(height: AppResponsive.value(context, 12)),
-                        Text(
-                          'How photos are used',
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 13),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 4)),
-                        Text(
-                          'AI estimates may be inaccurate. Review foods, portions and ingredients. Retention and training use must be explained by the service before consent.',
-                          style: TextStyle(
-                            color: AppColors.mutedGreen,
-                            fontSize: AppResponsive.font(context, 12),
-                            height: 1.45,
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 12)),
-                        const ProfileDivider(),
-                        SizedBox(height: AppResponsive.value(context, 12)),
-                        Text(
-                          'Review AI estimates',
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 13),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 4)),
-                        Text(
-                          'Meal recognition can be inaccurate. Always confirm nutrition values before saving a log entry.',
-                          style: TextStyle(
-                            color: AppColors.mutedGreen,
-                            fontSize: AppResponsive.font(context, 12),
-                            height: 1.45,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 14)),
-
-                  // Manage account data
-                  ProfileCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Manage account data',
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 16),
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 12)),
-                        ProfileSettingsOptionRow(
-                          title: 'Request data export',
-                          subtitle:
-                              'Request a copy of your account and diary data.',
-                          onTap: () => context.read<ProfileBloc>().add(
-                            const ProfileDataExportRequested(),
-                          ),
-                        ),
-                        SizedBox(height: AppResponsive.value(context, 12)),
-                        const ProfileDivider(),
-                        SizedBox(height: AppResponsive.value(context, 12)),
-                        ProfileSettingsOptionRow(
-                          title: 'Delete account & data',
-                          titleColor: kProfileDeleteTextRed,
-                          subtitle:
-                              'Permanently removes your account and all diary history. This cannot be undone.',
-                          showChevron: false,
-                          onTap: () => setState(() {
-                            _showDeleteConfirm = !_showDeleteConfirm;
-                            if (!_showDeleteConfirm) {
-                              _acknowledgedPermanent = false;
-                            }
-                          }),
-                        ),
-                        if (_showDeleteConfirm) ...[
-                          SizedBox(height: AppResponsive.value(context, 12)),
-                          Container(
-                            width: double.infinity,
-                            padding: EdgeInsets.all(
-                              AppResponsive.value(context, 14),
-                            ),
-                            decoration: BoxDecoration(
-                              color: kProfileDeleteSurface,
-                              borderRadius: BorderRadius.circular(
-                                AppResponsive.value(context, 20),
-                              ),
-                              border: Border.all(color: AppColors.peach),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Confirm deletion',
-                                  style: TextStyle(
-                                    color: AppColors.darkGreen,
-                                    fontSize: AppResponsive.font(context, 13),
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                SizedBox(
-                                  height: AppResponsive.value(context, 6),
-                                ),
-                                Text(
-                                  'Your diary, goals and history would be permanently lost. Confirm only if you want to delete this account.',
-                                  style: TextStyle(
-                                    color: AppColors.mutedGreen,
-                                    fontSize: AppResponsive.font(context, 11),
-                                    height: 1.45,
-                                  ),
-                                ),
-                                SizedBox(
-                                  height: AppResponsive.value(context, 10),
-                                ),
-                                InkWell(
-                                  onTap: () => setState(() {
-                                    _acknowledgedPermanent =
-                                        !_acknowledgedPermanent;
-                                  }),
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Row(
-                                    children: [
-                                      SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: Checkbox(
-                                          value: _acknowledgedPermanent,
-                                          activeColor: kProfileDeleteTextRed,
-                                          side: const BorderSide(
-                                            color: AppColors.borderGreen,
-                                            width: 1.5,
-                                          ),
-                                          onChanged: (v) => setState(() {
-                                            _acknowledgedPermanent = v ?? false;
-                                          }),
-                                        ),
-                                      ),
-                                      SizedBox(
-                                        width: AppResponsive.value(context, 8),
-                                      ),
-                                      Expanded(
-                                        child: Text(
-                                          'I understand this is permanent and irreversible',
-                                          style: TextStyle(
-                                            color: AppColors.darkGreen,
-                                            fontSize: AppResponsive.font(
-                                              context,
-                                              11,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(
-                                  height: AppResponsive.value(context, 12),
-                                ),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: SizedBox(
-                                        height: AppResponsive.value(
-                                          context,
-                                          40,
-                                        ),
-                                        child: OutlinedButton(
-                                          onPressed: () => setState(() {
-                                            _showDeleteConfirm = false;
-                                            _acknowledgedPermanent = false;
-                                          }),
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor:
-                                                AppColors.darkGreen,
-                                            side: const BorderSide(
-                                              color: AppColors.borderGreen,
-                                            ),
-                                            shape: const StadiumBorder(),
-                                          ),
-                                          child: Text(
-                                            'Cancel',
-                                            style: TextStyle(
-                                              fontSize: AppResponsive.font(
-                                                context,
-                                                13,
-                                              ),
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: AppResponsive.value(context, 8),
-                                    ),
-                                    Expanded(
-                                      child: SizedBox(
-                                        height: AppResponsive.value(
-                                          context,
-                                          40,
-                                        ),
-                                        child: FilledButton(
-                                          onPressed: state.isSaving
-                                              ? null
-                                              : () {
-                                                  if (!_acknowledgedPermanent) {
-                                                    AppToast.show(
-                                                      context,
-                                                      message:
-                                                          'Please confirm you understand this action is permanent.',
-                                                      type:
-                                                          AppToastType.warning,
-                                                    );
-                                                    return;
-                                                  }
-                                                  context.read<ProfileBloc>().add(
-                                                    const ProfileAccountDeletionRequested(),
-                                                  );
-                                                },
-                                          style: FilledButton.styleFrom(
-                                            backgroundColor:
-                                                kProfileDeleteSurface,
-                                            foregroundColor:
-                                                kProfileDeleteTextRed,
-                                            side: const BorderSide(
-                                              color: AppColors.peach,
-                                            ),
-                                            shape: const StadiumBorder(),
-                                          ),
-                                          child: Text(
-                                            'Delete',
-                                            style: TextStyle(
-                                              fontSize: AppResponsive.font(
-                                                context,
-                                                13,
-                                              ),
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
+              Padding(
+                padding: EdgeInsets.fromLTRB(v(20), overlap, v(20), 0),
+                child: ViewYourDataCard(
+                  onOpenFoodDiary: () =>
+                      GoRouter.maybeOf(context)?.pushNamed('food-diary'),
+                ),
               ),
+            ],
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: v(20)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PrivacyAndAiDataCard(
+                  allowAiContext: settings.allowAiContext,
+                  onToggleAiContext: (value) => bloc?.add(
+                    ProfileSettingsUpdated(
+                      settings.copyWith(allowAiContext: value),
+                    ),
+                  ),
+                ),
+                SizedBox(height: v(16)),
+                ManageAccountDataCard(
+                  showDeleteConfirm: _showDeleteConfirm,
+                  isDeletionConfirmed: _acknowledgeDelete,
+                  isExporting: _exporting,
+                  onToggleDeleteConfirm: () => _showDeleteConfirm
+                      ? _closeDeleteConfirm()
+                      : setState(() {
+                          _showDeleteConfirm = true;
+                          _showAccountDeleteConfirm = false;
+                          _acknowledgeAccountDelete = false;
+                        }),
+                  onRequestDataExport: () {
+                    setState(() => _exporting = true);
+                    bloc?.add(const ProfileExportRequested());
+                  },
+                  onDeletionConfirmationChanged: (value) =>
+                      setState(() => _acknowledgeDelete = value),
+                  onCancelDeletion: _closeDeleteConfirm,
+                  onConfirmDeleteLogs: () {
+                    bloc?.add(const ProfileClearDataRequested());
+                    _closeDeleteConfirm();
+                  },
+                  showAccountDeleteConfirm: _showAccountDeleteConfirm,
+                  isAccountDeletionConfirmed: _acknowledgeAccountDelete,
+                  isDeletingAccount: state.isDeletingAccount,
+                  onToggleAccountDeleteConfirm: () => _showAccountDeleteConfirm
+                      ? _closeAccountDeleteConfirm()
+                      : setState(() {
+                          _showAccountDeleteConfirm = true;
+                          _showDeleteConfirm = false;
+                          _acknowledgeDelete = false;
+                        }),
+                  onAccountDeletionConfirmationChanged: (value) =>
+                      setState(() => _acknowledgeAccountDelete = value),
+                  onCancelAccountDeletion: _closeAccountDeleteConfirm,
+                  onConfirmDeleteAccount: bloc?.deleteAccount == null
+                      ? null
+                      : _confirmDeleteAccount,
+                ),
+              ],
             ),
-            foregrounds: const [ProfileBottomNav()],
-          );
-        },
+          ),
+        ],
       ),
     );
   }

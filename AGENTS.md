@@ -11,8 +11,11 @@ in their standard discovery paths and are indexed there.
 ## Project context
 
 NutriVision is a Flutter/Dart nutrition assistant app. The current app includes
-authentication, onboarding, a home dashboard, shared responsive UI, and an
-in-memory data layer used until a real backend is connected.
+authentication, onboarding, a home dashboard, shared responsive UI, Firebase
+Authentication with the user profile in Cloud Firestore (`users/{uid}`), and a
+Supabase recipe catalog. Other per-user data is still stored on the device and
+is moving to Firestore in phases described in
+[`docs/user-data-architecture.md`](docs/user-data-architecture.md).
 
 The UI is intentionally designed around the existing NutriVision visual
 language: cream backgrounds, dark green headers, floating cards/navigation,
@@ -50,11 +53,20 @@ The app composition root is `lib/app/app.dart`:
 - Do not instantiate repositories repeatedly inside screens or in arbitrary
   widget `build` methods.
 
-Repositories are backend-agnostic. The current `InMemory...Repository`
-implementations are placeholders. When a backend is added, implement the
-existing domain repository contract in `data/`; do not put API, Firebase, or
-storage code in widgets, blocs, or domain entities. Do not add Firebase or any
-other backend merely as an example or without an explicit requirement.
+Repositories are backend-agnostic. Approved backends: Firebase Authentication
+and Cloud Firestore for accounts and per-user data (everything under
+`users/{uid}`), and Supabase for the shared, read-only recipe catalog. AI chat
+history stays on the device; AI answers come from Gemini through one stateless
+Supabase Edge Function (see
+[`docs/ai-assistant-architecture.md`](docs/ai-assistant-architecture.md)).
+Follow
+[`docs/user-data-architecture.md`](docs/user-data-architecture.md) for the
+data model, security rules, sync, and account deletion. Implement the existing
+domain repository contract in `data/` (inject Firestore implementations from
+`lib/main.dart`, keep in-memory ones as test defaults); do not put API,
+Firebase, Supabase, or storage code in widgets, blocs, or domain entities.
+Never copy the recipe catalog to Firestore, never write user data to
+Supabase, and do not add any other backend without an explicit requirement.
 
 ## Bloc and Cubit policy
 
@@ -134,7 +146,9 @@ audit, and handoff.
 Before editing:
 
 - Read this file and [`ARCHITECTURE.md`](ARCHITECTURE.md).
-- Read the relevant skill under [`agents/skills/`](agents/skills/).
+- Read the relevant skill under [`agents/skills/`](agents/skills/). For
+  design-to-code work, read
+  [`agents/skills/figma-design-implementation.md`](agents/skills/figma-design-implementation.md).
 - Inspect the existing feature, tests, router, composition root, and shared
   widgets before creating new code.
 - Preserve unrelated working-tree changes.

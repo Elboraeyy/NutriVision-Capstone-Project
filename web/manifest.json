@@ -1,11 +1,11 @@
 {
-    "name": "nutrivision_capstone_project",
-    "short_name": "nutrivision_capstone_project",
+    "name": "NutriVision",
+    "short_name": "NutriVision",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "NutriVision: an AI nutrition assistant for meal logging, meal plans, and personalized recipes.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

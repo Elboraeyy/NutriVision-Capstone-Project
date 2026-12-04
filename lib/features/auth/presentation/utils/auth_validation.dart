@@ -1,4 +1,10 @@
+import '../../domain/entities/auth_limits.dart';
+
 abstract final class AuthValidation {
+  /// Shown when a typed or pasted name is longer than the profile allows.
+  static const nameTooLongMessage =
+      'Name must be ${AuthLimits.maxNameLength} characters or fewer.';
+
   static bool isValidEmail(String value) {
     return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value.trim());
   }
@@ -33,6 +39,9 @@ abstract final class AuthValidation {
     required bool termsAccepted,
   }) {
     if (name.trim().isEmpty) return 'Please enter your name.';
+    if (name.trim().length > AuthLimits.maxNameLength) {
+      return nameTooLongMessage;
+    }
     if (!isValidEmail(email)) return 'Please enter a valid email.';
     if (!hasMinimumPasswordLength(password)) {
       return 'Password must be at least 8 characters.';

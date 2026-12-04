@@ -1,153 +1,205 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
+import '../../../../core/widgets/app_flow_header.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
+import '../../../../core/widgets/app_toast.dart';
+import '../../domain/entities/meal_scan_exception.dart';
+import '../bloc/meal_scan_bloc.dart';
+import '../bloc/meals_bloc.dart';
 import '../widgets/analyzing_meal_widgets.dart';
+import '../widgets/meal_scan_texts.dart';
 
-/// Thin route screen shown while an uploaded or captured meal photo is analyzed.
-class AnalyzingMealScreen extends StatelessWidget {
-  const AnalyzingMealScreen({super.key, this.onCancel, this.onContinue});
+/// Thin route screen shown while a captured or chosen meal photo is analyzed
+/// by the AI service. When the estimate is ready the review screen opens by
+/// itself (there is no Continue button, owner request 2026-12-04); a failure
+/// returns to the scanner with a message.
+class AnalyzingMealScreen extends StatefulWidget {
+  const AnalyzingMealScreen({super.key, this.onCancel});
 
   final VoidCallback? onCancel;
-  final VoidCallback? onContinue;
 
-  static const double _headerHeight = 165;
+  static const double _headerHeight = AppFlowHeader.height;
+
+  @override
+  State<AnalyzingMealScreen> createState() => _AnalyzingMealScreenState();
+}
+
+class _AnalyzingMealScreenState extends State<AnalyzingMealScreen> {
+  /// The finished estimate is handed to the meals flow once, and a failure
+  /// closes the screen once.
+  bool _delivered = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The analysis can finish before this screen is built; handle that state
+    // too, not only later changes.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final bloc = _maybeScanBloc();
+      if (!mounted || bloc == null) return;
+      if (bloc.state.status == MealScanStatus.idle) {
+        // Nothing is being analyzed any more (the scanner already reported
+        // a failure or the scan was reset): go back.
+        Navigator.maybePop(context);
+        return;
+      }
+      _onScanChanged(context, bloc.state);
+    });
+  }
+
+  MealScanBloc? _maybeScanBloc() {
+    try {
+      return context.read<MealScanBloc>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _handleCancel(BuildContext context) {
+    if (widget.onCancel != null) {
+      widget.onCancel!();
+      return;
+    }
+    try {
+      context.read<MealsBloc>().add(const MealDraftCleared());
+    } catch (_) {}
+    _maybeScanBloc()?.add(const MealScanReset());
+    Navigator.maybePop(context);
+  }
+
+  void _onScanChanged(BuildContext context, MealScanState state) {
+    switch (state.status) {
+      case MealScanStatus.done:
+        final scanned = state.scanned;
+        if (scanned == null || _delivered) return;
+        _delivered = true;
+        try {
+          context.read<MealsBloc>().add(
+            MealScanResultReady(scanned, photoBytes: state.photo?.bytes),
+          );
+        } catch (_) {
+          // Standalone widget tests without MealsBloc.
+        }
+        // Open the review by itself, in place of this screen, so going back
+        // from the review returns to the scanner.
+        GoRouter.maybeOf(context)?.pushReplacementNamed(
+          'meal-review',
+          queryParameters: const {'mode': 'scan'},
+        );
+      case MealScanStatus.failure:
+        if (_failed) return;
+        _failed = true;
+        AppToast.show(
+          context,
+          message: mealScanFailureMessage(
+            state.failure ?? MealScanFailure.unavailable,
+          ),
+          type: AppToastType.error,
+        );
+        _maybeScanBloc()?.add(const MealScanReset());
+        Navigator.maybePop(context);
+      case MealScanStatus.idle:
+      case MealScanStatus.needsConsent:
+      case MealScanStatus.picking:
+      case MealScanStatus.analyzing:
+        break;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final handleCancel = onCancel ?? () => Navigator.maybePop(context);
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    final scanBloc = _maybeScanBloc();
+    Widget screen = AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemUi.greenHeader,
       child: AppOverlayScaffold(
-        header: AnalyzingHeader(
-          headerHeight: _headerHeight,
-          onCancel: handleCancel,
+        header: AppFlowHeader(
+          title: 'A closer look',
+          subtitle: 'Getting to know your meal.',
+          onBack: () => _handleCancel(context),
         ),
         body: _AnalyzingBody(
-          headerHeight: _headerHeight,
-          onContinue: onContinue,
-          onCancel: handleCancel,
+          headerHeight: AnalyzingMealScreen._headerHeight,
+          onCancel: () => _handleCancel(context),
         ),
       ),
     );
+    if (scanBloc != null) {
+      screen = BlocListener<MealScanBloc, MealScanState>(
+        listenWhen: (previous, current) => previous.status != current.status,
+        listener: _onScanChanged,
+        child: screen,
+      );
+    }
+    return screen;
   }
 }
 
 class _AnalyzingBody extends StatelessWidget {
-  const _AnalyzingBody({
-    required this.headerHeight,
-    required this.onContinue,
-    required this.onCancel,
-  });
+  const _AnalyzingBody({required this.headerHeight, required this.onCancel});
 
   final double headerHeight;
-  final VoidCallback? onContinue;
   final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
     final topPadding =
         AppOverlayScaffold.contentTop(context, headerHeight) +
-        AppResponsive.value(context, 14);
+        AppResponsive.value(context, 20);
+    final radius = BorderRadius.circular(AppResponsive.value(context, 30));
+    final imageHeight = AppResponsive.value(context, 260);
+
+    // The user's own photo, kept in memory by MealScanBloc; a stock picture
+    // is shown only when there is no photo (isolated previews).
+    Uint8List? photo;
+    try {
+      photo = context.select((MealScanBloc bloc) => bloc.state.photo?.bytes);
+    } catch (_) {}
+
+    Widget placeholder() => Container(
+      height: imageHeight,
+      color: AppColors.softGreen,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.restaurant_rounded,
+        size: AppResponsive.value(context, 54),
+        color: AppColors.green,
+      ),
+    );
+
+    final image = photo != null
+        ? Image.memory(
+            photo,
+            width: double.infinity,
+            height: imageHeight,
+            fit: BoxFit.cover,
+            semanticLabel: 'Meal photo being analyzed',
+            errorBuilder: (_, _, _) => placeholder(),
+          )
+        : placeholder();
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 18),
+        AppResponsive.value(context, 20),
         topPadding,
-        AppResponsive.value(context, 18),
+        AppResponsive.value(context, 20),
         AppResponsive.value(context, 32),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(
-                AppResponsive.value(context, 24),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.darkGreen.withValues(alpha: 0.08),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(
-                AppResponsive.value(context, 24),
-              ),
-              child: Image.network(
-                'https://images.unsplash.com/photo-1547592180-85f173990554'
-                '?auto=format&fit=crop&w=900&q=85',
-                width: double.infinity,
-                height: AppResponsive.value(context, 260),
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) {
-                  return Container(
-                    height: AppResponsive.value(context, 260),
-                    color: AppColors.softGreen,
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.restaurant_rounded,
-                      size: AppResponsive.value(context, 54),
-                      color: AppColors.green,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 18)),
+          ClipRRect(borderRadius: radius, child: image),
+          SizedBox(height: AppResponsive.value(context, 24)),
           const AnalyzingStatusCard(),
-          SizedBox(height: AppResponsive.value(context, 22)),
-          SizedBox(
-            width: double.infinity,
-            height: AppResponsive.value(context, 48),
-            child: ElevatedButton(
-              onPressed:
-                  onContinue ??
-                  () => GoRouter.maybeOf(context)?.pushNamed('meal-review'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.green,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: const StadiumBorder(),
-              ),
-              child: Text(
-                'Continue to review',
-                style: TextStyle(
-                  fontSize: AppResponsive.font(context, 14),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
+          SizedBox(height: AppResponsive.value(context, 24)),
+          AnalyzingActionButton(label: 'Cancel analysis', onPressed: onCancel),
           SizedBox(height: AppResponsive.value(context, 12)),
-          SizedBox(
-            width: double.infinity,
-            height: AppResponsive.value(context, 46),
-            child: OutlinedButton(
-              onPressed: onCancel,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.darkGreen,
-                side: const BorderSide(color: AppColors.borderGreen),
-                shape: const StadiumBorder(),
-              ),
-              child: Text(
-                'Cancel analysis',
-                style: TextStyle(
-                  fontSize: AppResponsive.font(context, 13),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 16)),
           Text(
             'Nothing has been added to your diary.',
             textAlign: TextAlign.center,

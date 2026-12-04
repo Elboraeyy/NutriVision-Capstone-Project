@@ -29,6 +29,25 @@ finding duplication, or repairing code that drifted from the architecture.
 - Preserve behavior unless the violation itself is the bug.
 - If a broad refactor is required, split it into an approved migration plan.
 
+## Known deferred violations
+
+The project owner deferred three inherited violations and approved repairing
+all of them on 2026-12-01. None is deferred any more; new code must not
+bring these patterns back:
+
+1. Repaired: `add_food_entry_screen.dart` no longer reads
+   `NutritionRepository`; it uses `FoodCatalogBloc` (nutrition) with the
+   `SearchFoods`, `GetFavoriteFoods`, and `ToggleFavoriteFood` use cases.
+2. Repaired: `MealsBloc` no longer imports the data-layer
+   `InMemoryNutritionRepository`; it takes the `FindBestFoodMatch` use case
+   (without it, food names stay unmatched), and `meal_screen.dart`'s food
+   picker uses `FoodCatalogBloc` instead of the static catalog.
+3. Repaired: `AuthSessionBloc` runs `RestoreSession` and `MarkWelcomeSeen`
+   use cases (the reset email already used `SendPasswordResetEmail`).
+
+Tests: `test/features/architecture_repairs_test.dart` and the Add Food tests
+(`add_food_entry_test.dart`, `favorite_foods_live_test.dart`).
+
 ## Review result format
 
 ```text

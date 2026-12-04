@@ -25,7 +25,19 @@ These files are agent-facing but must stay where their tools expect them:
 .github/copilot-instructions.md
 CLAUDE.md
 GEMINI.md
+.claude/settings.json
+.claude/skills/nv-figma-to-flutter/SKILL.md
+.claude/skills/nv-flutter-ui-build/SKILL.md
+.claude/skills/nv-visual-compare/SKILL.md
+.claude/skills/nv-review/SKILL.md
 ```
+
+`.claude/settings.json` holds the shared Claude Code permissions and plugin
+declarations. The `.claude/skills/` files contain Claude-specific tool steps and
+link to the central skills below instead of duplicating them.
+
+Figma design references are cached in `docs/figma/` (see
+`docs/figma/README.md`).
 
 If a rule changes, update the canonical repository rules first and then keep
 the tool-specific file aligned with them.
@@ -46,6 +58,9 @@ agents/
     dependency-maintenance.md
     discovery-planning.md
     documentation-handoff.md
+    figma-design-implementation.md
+    asset-management.md
+    visual-testing.md
     forms-validation.md
     flutter-feature.md
     git-collaboration.md
@@ -75,6 +90,7 @@ agents/
     api-integration-task.md
     bug-fix-task.md
     feature-task.md
+    figma-screen-task.md
     project-lifecycle-task.md
     review-task.md
 ```

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -7,15 +9,18 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_action_button.dart';
-import '../../../../core/widgets/app_green_header.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../domain/entities/auth_limits.dart';
 import '../bloc/auth_session_bloc.dart';
 import '../cubit/sign_up_cubit.dart';
-import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../utils/auth_navigation.dart';
 import '../utils/auth_validation.dart';
-import '../widgets/auth_underlined_text.dart';
+import '../widgets/auth_header.dart';
+import '../widgets/auth_link_text.dart';
+import '../widgets/google_sign_in_button.dart';
+import '../widgets/sign_up_widgets.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -35,6 +40,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   void initState() {
     super.initState();
+    _emailController.addListener(_refreshFormFeedback);
     _passwordController.addListener(_refreshFormFeedback);
     _confirmPasswordController.addListener(_refreshFormFeedback);
     _passwordFocusNode.addListener(_refreshFormFeedback);
@@ -65,6 +71,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
       _passwordHasText &&
       _confirmPasswordHasText &&
       _passwordController.text == _confirmPasswordController.text;
+
+  /// Same consent rule as email sign-up: the checkbox must be ticked.
+  void _continueWithGoogle(BuildContext context) {
+    if (!context.read<SignUpCubit>().state.isTermsAccepted) {
+      AppToast.show(
+        context,
+        message: 'Please accept the terms to continue.',
+        type: AppToastType.warning,
+      );
+      return;
+    }
+    // The terms were accepted with the checkbox above.
+    context.read<AuthSessionBloc>().add(
+      const GoogleSignInRequested(termsAccepted: true),
+    );
+  }
 
   Future<void> _createAccount(BuildContext context) async {
     final formState = context.read<SignUpCubit>().state;
@@ -97,14 +119,18 @@ class _SignUpScreenState extends State<SignUpScreen> {
         value: AppSystemUi.greenHeader,
         child: BlocListener<AuthSessionBloc, AuthSessionState>(
           listener: (context, state) {
+            if (!AuthNavigation.isActive(context)) return;
             if (state.status == AuthSessionStatus.signedIn) {
+              AuthNavigation.afterSignIn(context, state);
+            } else if (state.status == AuthSessionStatus.termsRequired) {
+              AuthNavigation.askForTerms(context);
+            } else if (state.status == AuthSessionStatus.signedOut &&
+                (state.message?.isNotEmpty ?? false)) {
               AppToast.show(
                 context,
-                message: 'Account created. Let’s personalize your plan.',
-                type: AppToastType.success,
+                message: state.message!,
+                type: AuthNavigation.signedOutMessageType(state.message!),
               );
-              context.read<OnboardingBloc>().add(const OnboardingReset());
-              context.pushNamed('onboarding-goal');
             } else if (state.status == AuthSessionStatus.failure) {
               AppToast.show(
                 context,
@@ -114,10 +140,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
             }
           },
           child: AppOverlayScaffold(
-            header: AppGreenHeader(
+            header: AuthHeader(
               title: 'A fresh start, for you.',
               subtitle: 'Create your account. Make room for better habits.',
-              eyebrow: 'YOUR ACCOUNT',
               onBack: () {
                 if (context.canPop()) {
                   context.pop();
@@ -128,20 +153,24 @@ class _SignUpScreenState extends State<SignUpScreen> {
             ),
             body: Padding(
               padding: EdgeInsets.fromLTRB(
-                AppResponsive.value(context, 16),
+                AppResponsive.value(context, 20),
                 0,
-                AppResponsive.value(context, 18),
+                AppResponsive.value(context, 20),
                 0,
               ),
               child: BlocBuilder<SignUpCubit, SignUpState>(
                 builder: (context, state) {
+                  double v(double base) => AppResponsive.value(context, base);
                   return CustomScrollView(
                     slivers: [
                       SliverPadding(
                         padding: EdgeInsets.only(
                           top:
-                              AppOverlayScaffold.contentTop(context, 175) +
-                              AppResponsive.value(context, 18),
+                              AppOverlayScaffold.contentTop(
+                                context,
+                                AuthHeader.height,
+                              ) +
+                              AppResponsive.value(context, 24),
                         ),
                         sliver: SliverFillRemaining(
                           hasScrollBody: false,
@@ -152,25 +181,33 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                 label: 'Name',
                                 hintText: 'Enter your name',
                                 controller: _nameController,
+                                maxLength: AuthLimits.maxNameLength,
+                                maxLengthMessage:
+                                    AuthValidation.nameTooLongMessage,
                                 suffixIcon: const Icon(
                                   Icons.person_outline,
                                   color: AppColors.green,
-                                  size: 17,
+                                  size: 20,
                                 ),
                               ),
-                              SizedBox(height: AppResponsive.value(context, 2)),
+                              SizedBox(height: v(14)),
                               AppTextField(
                                 label: 'Email',
                                 hintText: 'Enter your email',
                                 controller: _emailController,
                                 keyboardType: TextInputType.emailAddress,
-                                suffixIcon: const Icon(
-                                  Icons.mail_outline,
+                                // Figma: a check replaces the mail icon once the email is valid.
+                                suffixIcon: Icon(
+                                  AuthValidation.isValidEmail(
+                                        _emailController.text.trim(),
+                                      )
+                                      ? Icons.check_rounded
+                                      : Icons.mail_outline,
                                   color: AppColors.green,
-                                  size: 17,
+                                  size: 20,
                                 ),
                               ),
-                              SizedBox(height: AppResponsive.value(context, 2)),
+                              SizedBox(height: v(14)),
                               AppTextField(
                                 label: 'Password',
                                 hintText: '••••••••••••',
@@ -181,59 +218,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                     .read<SignUpCubit>()
                                     .togglePasswordVisibility,
                               ),
-                              AnimatedSize(
-                                duration: const Duration(milliseconds: 180),
-                                curve: Curves.easeOut,
-                                child:
-                                    _passwordFocusNode.hasFocus ||
-                                        _passwordHasText
-                                    ? Padding(
-                                        padding: EdgeInsets.only(
-                                          top: AppResponsive.value(context, 6),
-                                          left: AppResponsive.value(context, 4),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              AuthValidation.isValidPassword(
-                                                    _passwordController.text,
-                                                  )
-                                                  ? Icons.check_circle_outline
-                                                  : Icons.info_outline,
-                                              color: AppColors.mutedGreen,
-                                              size: AppResponsive.value(
-                                                context,
-                                                15,
-                                              ),
-                                            ),
-                                            SizedBox(
-                                              width: AppResponsive.value(
-                                                context,
-                                                5,
-                                              ),
-                                            ),
-                                            Expanded(
-                                              child: Text(
-                                                AuthValidation.isValidPassword(
-                                                      _passwordController.text,
-                                                    )
-                                                    ? 'Password meets the requirements.'
-                                                    : 'Use at least 8 characters with a letter and a number.',
-                                                style: TextStyle(
-                                                  color: AppColors.mutedGreen,
-                                                  fontSize: AppResponsive.font(
-                                                    context,
-                                                    12,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      )
-                                    : const SizedBox.shrink(),
+                              SizedBox(height: v(7)),
+                              Text(
+                                'Use at least 8 characters with a letter and '
+                                'a number.',
+                                style: TextStyle(
+                                  color: AppColors.mutedGreen,
+                                  fontSize: AppResponsive.font(context, 12),
+                                ),
                               ),
-                              SizedBox(height: AppResponsive.value(context, 2)),
+                              SizedBox(height: v(12)),
                               AppTextField(
                                 label: 'Confirm password',
                                 hintText: '••••••••••••',
@@ -249,121 +243,69 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                 curve: Curves.easeOut,
                                 child: _confirmPasswordHasText
                                     ? Padding(
-                                        padding: EdgeInsets.only(
-                                          top: AppResponsive.value(context, 6),
-                                          left: AppResponsive.value(context, 4),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              _passwordsMatch
-                                                  ? Icons.check_circle_outline
-                                                  : Icons.info_outline,
-                                              color: _passwordsMatch
-                                                  ? AppColors.green
-                                                  : AppColors.mutedGreen,
-                                              size: AppResponsive.value(
-                                                context,
-                                                15,
-                                              ),
-                                            ),
-                                            SizedBox(
-                                              width: AppResponsive.value(
-                                                context,
-                                                5,
-                                              ),
-                                            ),
-                                            Expanded(
-                                              child: Text(
-                                                _passwordsMatch
-                                                    ? "Passwords match. You're ready to go."
-                                                    : 'Passwords must match.',
-                                                style: TextStyle(
-                                                  color: AppColors.mutedGreen,
-                                                  fontSize: AppResponsive.font(
-                                                    context,
-                                                    12,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
+                                        padding: EdgeInsets.only(top: v(13)),
+                                        child: PasswordMatchHint(
+                                          matches: _passwordsMatch,
                                         ),
                                       )
                                     : const SizedBox.shrink(),
                               ),
-                              SizedBox(height: AppResponsive.value(context, 5)),
-                              GestureDetector(
-                                onTap: context.read<SignUpCubit>().toggleTerms,
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      state.isTermsAccepted
-                                          ? Icons.check_box
-                                          : Icons.check_box_outline_blank,
-                                      color: state.isTermsAccepted
-                                          ? AppColors.green
-                                          : AppColors.borderGreen,
-                                      size: 19,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Expanded(
-                                      child: Text(
-                                        'I agree to the Terms of Service and Privacy Policy.',
-                                        style: TextStyle(
-                                          color: AppColors.mutedGreen,
-                                          fontSize: AppResponsive.font(
-                                            context,
-                                            12,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                              SizedBox(height: v(12)),
+                              TermsAgreement(
+                                accepted: state.isTermsAccepted,
+                                onToggle: context
+                                    .read<SignUpCubit>()
+                                    .toggleTerms,
+                              ),
+                              SizedBox(height: v(16)),
+                              Text(
+                                'Personal details come later, and they’re '
+                                'optional.',
+                                style: TextStyle(
+                                  color: AppColors.mutedGreen,
+                                  fontSize: AppResponsive.font(context, 11),
                                 ),
                               ),
+                              SizedBox(height: v(24)),
                               const Spacer(),
-                              SizedBox(height: AppResponsive.value(context, 7)),
-                              Center(
-                                child: Text(
-                                  'Personal details come later, and they’re optional.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: AppColors.mutedGreen,
-                                    fontSize: AppResponsive.font(context, 12),
-                                  ),
+                              // Disabled while a request runs, so a double
+                              // tap cannot submit twice.
+                              BlocBuilder<AuthSessionBloc, AuthSessionState>(
+                                buildWhen: (previous, current) =>
+                                    previous.status != current.status,
+                                builder: (context, session) => AppActionButton(
+                                  label: 'Create account',
+                                  onPressed:
+                                      session.status ==
+                                          AuthSessionStatus.loading
+                                      ? null
+                                      : () => _createAccount(context),
                                 ),
                               ),
-                              SizedBox(height: AppResponsive.value(context, 7)),
-                              AppActionButton(
-                                label: 'Create account',
-                                onPressed: () => _createAccount(context),
+                              const AuthOrDivider(),
+                              BlocBuilder<AuthSessionBloc, AuthSessionState>(
+                                buildWhen: (previous, current) =>
+                                    previous.status != current.status,
+                                builder: (context, session) =>
+                                    GoogleSignInButton(
+                                      onPressed:
+                                          session.status ==
+                                              AuthSessionStatus.loading
+                                          ? null
+                                          : () => _continueWithGoogle(context),
+                                    ),
                               ),
+                              AuthFooterLink(
+                                prompt: 'Already have an account?',
+                                action: 'Sign In',
+                                onPressed: () => context.go('/sign-in'),
+                              ),
+                              // Keeps the footer above the home indicator.
                               SizedBox(
-                                height: AppResponsive.value(context, 12),
-                              ),
-                              Center(
-                                child: GestureDetector(
-                                  onTap: () => context.go('/sign-in'),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Text(
-                                        'Already have an account?',
-                                        style: TextStyle(
-                                          color: AppColors.darkGreen,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 3),
-                                      const AuthUnderlinedText(text: 'Sign In'),
-                                    ],
-                                  ),
+                                height: math.max(
+                                  MediaQuery.paddingOf(context).bottom,
+                                  v(12),
                                 ),
-                              ),
-                              SizedBox(
-                                height: AppResponsive.value(context, 18),
                               ),
                             ],
                           ),

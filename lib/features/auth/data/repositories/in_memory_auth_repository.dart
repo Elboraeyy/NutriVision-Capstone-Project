@@ -1,47 +1,67 @@
-import '../../domain/entities/auth_user.dart';
-import '../../domain/repositories/auth_repository.dart';
+import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Temporary repository with local session persistence until a remote backend
-/// is connected.
+import '../../domain/entities/auth_exception.dart';
+import '../../domain/entities/auth_sign_in_result.dart';
+import '../../domain/entities/auth_user.dart';
+import '../../domain/entities/reauth_method.dart';
+import '../../domain/repositories/auth_repository.dart';
+
+/// In-memory [AuthRepository] for tests and for running the app without
+/// Firebase. Production uses `FirebaseAuthRepository`.
+///
+/// Accounts and the session live only in memory for the lifetime of this
+/// object; nothing about accounts or passwords is written to the device.
+/// Only the device-level "welcome seen" flag is persisted.
 class InMemoryAuthRepository implements AuthRepository {
   static const _seenWelcomeKey = 'auth.seen_welcome';
-  static const _signedInKey = 'auth.signed_in';
-  static const _userIdKey = 'auth.user_id';
-  static const _userNameKey = 'auth.user_name';
-  static const _userEmailKey = 'auth.user_email';
-  static const _registeredNameKey = 'auth.registered_name';
-  static const _registeredEmailKey = 'auth.registered_email';
 
   AuthUser? _currentUser;
   SharedPreferences? _preferences;
   bool _hasSeenWelcome = false;
   bool _initialized = false;
 
+  /// email → {name, digest}; memory only.
+  final Map<String, Map<String, String>> _accounts = {};
+  final StreamController<AuthUser?> _userController =
+      StreamController<AuthUser?>.broadcast();
+
   @override
   AuthUser? get currentUser => _currentUser;
+
+  @override
+  Future<AuthUser> updateName(String name) async {
+    final user = _currentUser;
+    if (user == null) {
+      throw const AuthException('Sign in to change your name.');
+    }
+    _currentUser = AuthUser(
+      id: user.id,
+      name: name,
+      email: user.email,
+      photoUrl: user.photoUrl,
+    );
+    _userController.add(_currentUser);
+    return _currentUser!;
+  }
+
+  @override
+  String get currentScopeId => _currentUser?.id ?? 'guest';
 
   @override
   bool get hasSeenWelcome => _hasSeenWelcome;
 
   @override
+  Stream<AuthUser?> get userChanges => _userController.stream;
+
+  @override
   Future<void> initialize() async {
     if (_initialized) return;
-
     _preferences = await _loadPreferences();
-    if (_preferences != null) {
-      _hasSeenWelcome = _preferences!.getBool(_seenWelcomeKey) ?? false;
-      final isSignedIn = _preferences!.getBool(_signedInKey) ?? false;
-      final id = _preferences!.getString(_userIdKey);
-      final name = _preferences!.getString(_userNameKey);
-      final email = _preferences!.getString(_userEmailKey);
-
-      if (isSignedIn && id != null && name != null && email != null) {
-        _currentUser = AuthUser(id: id, name: name, email: email);
-      }
-    }
-
+    _hasSeenWelcome = _preferences?.getBool(_seenWelcomeKey) ?? false;
     _initialized = true;
+    _userController.add(_currentUser);
   }
 
   @override
@@ -57,16 +77,13 @@ class InMemoryAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    _currentUser = AuthUser(
-      id: email.toLowerCase(),
-      name: name,
-      email: email.toLowerCase(),
-    );
-    await _persistCurrentUser();
-    final preferences = _preferences ??= await _loadPreferences();
-    await preferences?.setString(_registeredNameKey, name);
-    await preferences?.setString(_registeredEmailKey, email.toLowerCase());
-    return _currentUser!;
+    final normalizedEmail = email.trim().toLowerCase();
+    final trimmedName = name.trim();
+    _accounts[normalizedEmail] = {
+      'name': trimmedName,
+      'digest': _hashPassword(normalizedEmail, password),
+    };
+    return _startSession(normalizedEmail, trimmedName);
   }
 
   @override
@@ -74,55 +91,153 @@ class InMemoryAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    final normalizedEmail = email.toLowerCase();
-    final preferences = _preferences ??= await _loadPreferences();
-    final registeredEmail = preferences?.getString(_registeredEmailKey);
-    final registeredName = preferences?.getString(_registeredNameKey);
-    final name =
-        registeredEmail == normalizedEmail &&
-            registeredName != null &&
-            registeredName.trim().isNotEmpty
-        ? registeredName.trim()
-        : 'Mohamed';
+    final normalizedEmail = email.trim().toLowerCase();
+    final existing = _accounts[normalizedEmail];
 
-    _currentUser = AuthUser(
-      id: normalizedEmail,
-      name: name,
-      email: normalizedEmail,
-    );
-    await _persistCurrentUser();
-    return _currentUser!;
+    if (existing != null &&
+        existing['digest'] != _hashPassword(normalizedEmail, password)) {
+      throw const AuthException(
+        'Incorrect email or password.',
+        code: AuthErrorCode.invalidCredentials,
+      );
+    }
+
+    final storedName = existing?['name']?.trim();
+    final displayName = (storedName != null && storedName.isNotEmpty)
+        ? storedName
+        : _deriveNameFromEmail(normalizedEmail);
+
+    // Unknown emails get a local account, which keeps widget tests simple.
+    _accounts[normalizedEmail] ??= {
+      'name': displayName,
+      'digest': _hashPassword(normalizedEmail, password),
+    };
+    return _startSession(normalizedEmail, displayName);
+  }
+
+  /// Google is only available through Firebase.
+  @override
+  Future<AuthSignInResult> signInWithGoogle({bool termsAccepted = false}) =>
+      throw const AuthException(
+        'Google sign-in is not available in this build.',
+        code: AuthErrorCode.unavailable,
+      );
+
+  @override
+  Future<AuthUser> acceptTerms() => throw const AuthException(
+    'There is no new account waiting. Please sign in again.',
+    code: AuthErrorCode.unknown,
+  );
+
+  @override
+  Future<void> declineTerms() async {}
+
+  /// Local accounts have no mailbox; this only validates the address the way
+  /// the Firebase flow does.
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    await initialize();
+    if (email.trim().isEmpty) {
+      throw const AuthException(
+        'Please enter your registered email address.',
+        code: AuthErrorCode.invalidEmail,
+      );
+    }
   }
 
   @override
   Future<void> signOut() async {
     _currentUser = null;
-    final preferences = _preferences ??= await _loadPreferences();
-    await preferences?.setBool(_signedInKey, false);
-    await preferences?.remove(_userIdKey);
-    await preferences?.remove(_userNameKey);
-    await preferences?.remove(_userEmailKey);
+    _userController.add(null);
   }
 
-  Future<void> _persistCurrentUser() async {
+  /// Nothing is sent to a server, so nothing is left unsynced.
+  @override
+  bool get lastSignOutLeftUnsyncedChanges => false;
+
+  /// Local accounts cannot be disabled remotely.
+  @override
+  Future<void> revalidateSession() async {}
+
+  /// Local accounts always use a password.
+  @override
+  ReauthMethod? get reauthMethod =>
+      _currentUser == null ? null : ReauthMethod.password;
+
+  @override
+  Future<void> reauthenticate({String? password}) async {
+    final user = _currentUser;
+    if (user == null) {
+      throw const AuthException(
+        'Your session has expired. Please sign in again.',
+        code: AuthErrorCode.sessionExpired,
+      );
+    }
+    final digest = _accounts[user.email]?['digest'];
+    if (password == null || _hashPassword(user.email, password) != digest) {
+      throw const AuthException(
+        'Incorrect email or password.',
+        code: AuthErrorCode.invalidCredentials,
+      );
+    }
+  }
+
+  @override
+  Future<void> prepareAccountDeletion() async {}
+
+  bool _endingByDeletion = false;
+
+  @override
+  bool get lastSessionEndWasAccountDeletion => _endingByDeletion;
+
+  /// Local test accounts have no server token.
+  @override
+  Future<String?> getIdToken() async => null;
+
+  @override
+  Future<void> deleteAccount() async {
     final user = _currentUser;
     if (user == null) return;
+    _accounts.remove(user.email);
+    _endingByDeletion = true;
+    await signOut();
+  }
 
-    final preferences = _preferences ??= await _loadPreferences();
-    await preferences?.setBool(_signedInKey, true);
-    await preferences?.setString(_userIdKey, user.id);
-    await preferences?.setString(_userNameKey, user.name);
-    await preferences?.setString(_userEmailKey, user.email);
-    await preferences?.setBool(_seenWelcomeKey, true);
-    _hasSeenWelcome = true;
+  Future<AuthUser> _startSession(String email, String name) async {
+    _endingByDeletion = false;
+    _currentUser = AuthUser(id: email, name: name, email: email);
+    await markWelcomeSeen();
+    _userController.add(_currentUser);
+    return _currentUser!;
+  }
+
+  String _hashPassword(String email, String password) {
+    // Memory-only check so the test accounts reject a wrong password.
+    var hash = 0x811c9dc5;
+    for (final unit in '$email::$password'.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
+
+  String _deriveNameFromEmail(String email) {
+    final local = email.split('@').first.trim();
+    if (local.isEmpty) return 'Friend';
+    final parts = local
+        .split(RegExp(r'[._-]+'))
+        .where((p) => p.isNotEmpty)
+        .map((p) => p[0].toUpperCase() + (p.length > 1 ? p.substring(1) : ''));
+    final joined = parts.join(' ').trim();
+    return joined.isEmpty ? 'Friend' : joined;
   }
 
   Future<SharedPreferences?> _loadPreferences() async {
     try {
-      return await SharedPreferences.getInstance();
+      return await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 2),
+      );
     } catch (_) {
-      // Keep the repository usable in unit tests where platform plugins may
-      // not be registered. The real app uses SharedPreferences normally.
       return null;
     }
   }

@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(flutter analyze *)",
+      "PowerShell(flutter analyze *)",
+      "Bash(flutter test *)",
+      "PowerShell(flutter test *)",
+      "Bash(dart analyze *)",
+      "PowerShell(dart analyze *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "PowerShell(git status *)",
+      "PowerShell(git diff *)",
+      "PowerShell(git log *)",
+      "PowerShell(git show *)",
+      "mcp__plugin_dart-flutter_dart-mcp-server__analyze_files",
+      "mcp__plugin_dart-flutter_dart-mcp-server__lsp",
+      "mcp__plugin_dart-flutter_dart-mcp-server__read_package_uris",
+      "mcp__plugin_dart-flutter_dart-mcp-server__rip_grep_packages",
+      "mcp__plugin_dart-flutter_dart-mcp-server__get_runtime_errors",
+      "mcp__plugin_dart-flutter_dart-mcp-server__widget_inspector",
+      "mcp__plugin_dart-flutter_dart-mcp-server__dtd",
+      "mcp__plugin_dart-flutter_dart-mcp-server__hot_reload",
+      "mcp__plugin_dart-flutter_dart-mcp-server__hot_restart"
+    ],
+    "ask": [
+      "Edit",
+      "Bash(dart format *)",
+      "PowerShell(dart format *)",
+      "Bash(dart fix *)",
+      "PowerShell(dart fix *)",
+      "Bash(flutter pub *)",
+      "PowerShell(flutter pub *)",
+      "Bash(dart pub *)",
+      "PowerShell(dart pub *)",
+      "Bash(flutter clean *)",
+      "PowerShell(flutter clean *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git pull *)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git branch *)",
+      "Bash(git merge *)",
+      "Bash(git rebase *)",
+      "Bash(git stash *)",
+      "Bash(git restore *)",
+      "Bash(git tag *)",
+      "PowerShell(git add *)",
+      "PowerShell(git commit *)",
+      "PowerShell(git push *)",
+      "PowerShell(git pull *)",
+      "PowerShell(git checkout *)",
+      "PowerShell(git switch *)",
+      "PowerShell(git branch *)",
+      "PowerShell(git merge *)",
+      "PowerShell(git rebase *)",
+      "PowerShell(git stash *)",
+      "PowerShell(git restore *)",
+      "PowerShell(git tag *)",
+      "mcp__plugin_dart-flutter_dart-mcp-server__pub",
+      "mcp__plugin_dart-flutter_dart-mcp-server__pub_dev_search",
+      "mcp__plugin_dart-flutter_dart-mcp-server__roots",
+      "mcp__plugin_dart-flutter_dart-mcp-server__flutter_driver_command",
+      "mcp__figma__*"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(**/key.properties)",
+      "Read(**/*.jks)",
+      "Read(**/*.keystore)",
+      "Read(**/*.p12)",
+      "Read(**/*.pem)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "PowerShell(git reset --hard *)",
+      "PowerShell(git clean *)",
+      "PowerShell(git push --force *)",
+      "PowerShell(git push -f *)",
+      "mcp__figma__use_figma",
+      "mcp__figma__generate_figma_design",
+      "mcp__figma__create_new_file",
+      "mcp__figma__upload_assets",
+      "mcp__figma__send_code_to_figma",
+      "mcp__figma__create_branch",
+      "mcp__figma__add_code_connect_map",
+      "mcp__figma__send_code_connect_mappings",
+      "mcp__figma__weave_*"
+    ],
+    "disableBypassPermissionsMode": "disable"
+  },
+  "enabledPlugins": {
+    "dart-flutter@dart-flutter": true,
+    "figma@claude-plugins-official": true
+  },
+  "extraKnownMarketplaces": {
+    "dart-flutter": {
+      "source": {
+        "source": "github",
+        "repo": "flutter/agent-plugins"
+      }
+    },
+    "claude-plugins-official": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
+      }
+    }
+  }
+}

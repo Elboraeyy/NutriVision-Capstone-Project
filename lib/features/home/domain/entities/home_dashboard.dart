@@ -1,17 +1,24 @@
 class HomeDashboard {
   const HomeDashboard({
     required this.dayLabel,
+    this.greetingLabel = 'Welcome back, ',
     required this.nutrition,
     required this.water,
-    required this.recentMeal,
-    required this.suggestion,
+    this.recentMeal,
+    this.suggestion,
+    this.hasLoggedMeals = true,
   });
 
   final String dayLabel;
+  final String greetingLabel;
   final NutritionSummary nutrition;
   final WaterSummary water;
-  final RecentMeal recentMeal;
-  final MealSuggestion suggestion;
+  final RecentMeal? recentMeal;
+  final MealSuggestion? suggestion;
+
+  /// Whether the user has ever logged a meal. A new user (false) sees the
+  /// "Get started" card on Home.
+  final bool hasLoggedMeals;
 }
 
 class NutritionSummary {
@@ -30,6 +37,13 @@ class NutritionSummary {
   final MacroSummary protein;
   final MacroSummary carbs;
   final MacroSummary fat;
+
+  double get caloriesProgress => goalCalories > 0
+      ? (consumedCalories / goalCalories).clamp(0.0, 1.0)
+      : 0.0;
+
+  int get overCalories =>
+      consumedCalories > goalCalories ? consumedCalories - goalCalories : 0;
 }
 
 class MacroSummary {
@@ -53,18 +67,23 @@ class WaterSummary {
 
 class RecentMeal {
   const RecentMeal({
+    this.id = '',
     required this.title,
     required this.time,
     required this.calories,
+    this.imageUrl = '',
   });
 
+  final String id;
   final String title;
   final String time;
   final int calories;
+  final String imageUrl;
 }
 
 class MealSuggestion {
   const MealSuggestion({
+    this.recipeId = '',
     required this.title,
     required this.description,
     required this.calories,
@@ -72,8 +91,10 @@ class MealSuggestion {
     required this.carbsGrams,
     required this.fatGrams,
     required this.tag,
+    this.imageUrl = '',
   });
 
+  final String recipeId;
   final String title;
   final String description;
   final int calories;
@@ -81,4 +102,5 @@ class MealSuggestion {
   final int carbsGrams;
   final int fatGrams;
   final String tag;
+  final String imageUrl;
 }

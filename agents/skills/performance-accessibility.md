@@ -23,6 +23,20 @@ layout, accessibility behavior, or a screen that must work across devices.
   direction where applicable.
 - Test long text, empty data, error states, and large accessibility text.
 
+## Responsive sizing from Figma
+
+- `AppResponsive` scales from a 390×844 reference phone, clamped to 0.84–1.14.
+- If a Figma frame is not 390 wide, convert first:
+  `value390 = figmaValue × 390 / frameWidth`, then use
+  `AppResponsive.value(context, value390)` for sizes and spacing and
+  `AppResponsive.font(context, value390)` for font sizes.
+- Translate Figma auto-layout and constraints into `Row`, `Column`, `Wrap`,
+  `Expanded`, `Flexible`, and `Align`; never fix widths to one device.
+- Respect `MediaQuery` safe areas and keep the transparent space around headers
+  and the floating navigation.
+- Verify at 320×568, 390×844, and 430×932 logical pixels with text scale 1.0
+  and 1.3, with no overflow or clipping (see [`visual-testing.md`](visual-testing.md)).
+
 ## Workflow
 
 1. Define the performance or accessibility acceptance criterion.

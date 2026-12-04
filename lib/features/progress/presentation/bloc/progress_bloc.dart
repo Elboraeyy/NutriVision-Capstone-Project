@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/nutrient_comparison.dart';
+import '../../domain/repositories/progress_repository.dart';
 import '../../domain/usecases/get_progress_snapshot.dart';
 import 'progress_event.dart';
 import 'progress_state.dart';
@@ -10,13 +13,25 @@ export 'progress_state.dart';
 
 /// Bloc orchestrating Progress and Insights loading across time ranges.
 class ProgressBloc extends Bloc<ProgressEvent, ProgressState> {
-  ProgressBloc({required this.getProgressSnapshot})
-    : super(const ProgressState()) {
+  ProgressBloc({
+    required this.getProgressSnapshot,
+    ProgressRepository? repository,
+  }) : _repository = repository,
+       super(const ProgressState()) {
     on<ProgressStarted>(_onStarted);
     on<ProgressRangeChanged>(_onRangeChanged);
+    on<ProgressRefreshRequested>(_onRefreshRequested);
+
+    _changesSub = _repository?.changes.listen((_) {
+      if (!isClosed) {
+        add(const ProgressRefreshRequested());
+      }
+    });
   }
 
   final GetProgressSnapshot getProgressSnapshot;
+  final ProgressRepository? _repository;
+  StreamSubscription<void>? _changesSub;
 
   Future<void> _onStarted(
     ProgressStarted event,
@@ -30,6 +45,22 @@ class ProgressBloc extends Bloc<ProgressEvent, ProgressState> {
     Emitter<ProgressState> emit,
   ) async {
     await _loadRange(event.range, emit);
+  }
+
+  Future<void> _onRefreshRequested(
+    ProgressRefreshRequested event,
+    Emitter<ProgressState> emit,
+  ) async {
+    try {
+      final snapshot = await getProgressSnapshot(state.selectedRange);
+      emit(
+        state.copyWith(
+          status: ProgressStatus.success,
+          snapshot: snapshot,
+          clearError: true,
+        ),
+      );
+    } catch (_) {}
   }
 
   Future<void> _loadRange(
@@ -63,5 +94,11 @@ class ProgressBloc extends Bloc<ProgressEvent, ProgressState> {
         ),
       );
     }
+  }
+
+  @override
+  Future<void> close() {
+    _changesSub?.cancel();
+    return super.close();
   }
 }

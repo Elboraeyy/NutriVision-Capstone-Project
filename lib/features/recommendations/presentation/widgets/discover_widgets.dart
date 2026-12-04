@@ -2,9 +2,17 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_network_image.dart';
 import '../../domain/entities/recipe.dart';
+import '../../../../core/widgets/app_motion.dart';
 
-/// Discover screen curved forest green header.
+// Discover sections, matching the Figma "Discover Home" frame (206:6851) at
+// the 390 reference width. See
+// docs/figma/recommendations/discover-home/design-notes.md. Recipe Search and
+// Saved Recipes reuse the header, search bar and recipe card.
+
+/// Left-aligned green header: "NutriVision" (or "‹ Back"), an optional
+/// "Saved recipes" link, title and subtitle.
 class DiscoverHeader extends StatelessWidget {
   const DiscoverHeader({
     super.key,
@@ -14,7 +22,13 @@ class DiscoverHeader extends StatelessWidget {
     this.savedCount = 0,
     this.showBack = false,
     this.onBackTap,
+    this.backLabel = 'Back',
+    this.savedSelected = false,
+    this.height = AppResponsive.standardHeaderHeight,
   });
+
+  /// Discover tab header height below the status bar (the 171 Figma header).
+  static const double discoverHeight = 125;
 
   final String title;
   final String subtitle;
@@ -23,150 +37,198 @@ class DiscoverHeader extends StatelessWidget {
   final bool showBack;
   final VoidCallback? onBackTap;
 
+  /// Back link text, e.g. "Discover" on Saved Recipes.
+  final String backLabel;
+
+  /// Shows "Saved recipes" as the current page: filled icon, not a link.
+  final bool savedSelected;
+
+  /// Height below the status bar at the 390 reference width.
+  final double height;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: AppColors.green,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(AppResponsive.value(context, 42)),
-          bottomRight: Radius.circular(AppResponsive.value(context, 42)),
+    final topInset = MediaQuery.paddingOf(context).top;
+    final radius = Radius.circular(AppResponsive.value(context, 48));
+    final labelStyle = TextStyle(
+      color: Colors.white,
+      fontSize: AppResponsive.font(context, 15),
+      fontWeight: FontWeight.w700,
+    );
+
+    // Fixed-height header: text scales with the system setting up to 1.15.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: Container(
+        width: double.infinity,
+        height: topInset + AppResponsive.value(context, height),
+        padding: EdgeInsets.fromLTRB(
+          AppResponsive.value(context, 20),
+          topInset + AppResponsive.value(context, 2),
+          AppResponsive.value(context, 20),
+          AppResponsive.value(context, 22),
         ),
-      ),
-      padding: EdgeInsets.only(
-        top:
-            MediaQuery.paddingOf(context).top +
-            AppResponsive.value(context, 10),
-        bottom: AppResponsive.value(context, 24),
-        left: AppResponsive.value(context, 20),
-        right: AppResponsive.value(context, 20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              if (showBack)
-                InkWell(
-                  onTap: onBackTap ?? () => Navigator.of(context).maybePop(),
-                  borderRadius: BorderRadius.circular(100),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.chevron_left_rounded,
-                        color: Colors.white,
-                        size: AppResponsive.value(context, 20),
+        decoration: BoxDecoration(
+          color: AppColors.green,
+          borderRadius: BorderRadius.only(
+            bottomLeft: radius,
+            bottomRight: radius,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: AppResponsive.value(context, 40),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Both sides shrink with an ellipsis instead of overflowing
+                  // with wide fonts or large text.
+                  Flexible(
+                    child: showBack
+                        ? _HeaderLink(
+                            label: backLabel,
+                            semanticsLabel: backLabel == 'Back'
+                                ? 'Back'
+                                : 'Back to $backLabel',
+                            icon: Icons.chevron_left_rounded,
+                            style: labelStyle,
+                            onTap:
+                                onBackTap ??
+                                () => Navigator.of(context).maybePop(),
+                          )
+                        : Text(
+                            'NutriVision',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: labelStyle,
+                          ),
+                  ),
+                  SizedBox(width: AppResponsive.value(context, 12)),
+                  if (onSavedTap != null || savedSelected)
+                    Flexible(
+                      child: _HeaderLink(
+                        label: 'Saved recipes',
+                        semanticsLabel: savedSelected
+                            ? 'Saved recipes, current page'
+                            : savedCount > 0
+                            ? 'Saved recipes, $savedCount saved'
+                            : 'Saved recipes',
+                        icon: savedSelected
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_outline_rounded,
+                        style: labelStyle.copyWith(fontWeight: FontWeight.w600),
+                        onTap: savedSelected ? null : onSavedTap,
                       ),
-                      SizedBox(width: AppResponsive.value(context, 2)),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: AppResponsive.font(context, 30),
+                            fontWeight: FontWeight.w800,
+                            height: 1.15,
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: AppResponsive.value(context, 8)),
                       Text(
-                        'Back',
+                        subtitle,
+                        maxLines: 1,
                         style: TextStyle(
-                          color: Colors.white,
-                          fontSize: AppResponsive.font(context, 12),
-                          fontWeight: FontWeight.w700,
+                          color: AppColors.softGreen,
+                          fontSize: AppResponsive.font(context, 14),
                         ),
                       ),
                     ],
                   ),
-                )
-              else
-                Flexible(
-                  child: Text(
-                    'NutriVision',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: AppResponsive.font(context, 13),
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.2,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
                 ),
-              if (onSavedTap != null)
-                Flexible(
-                  child: InkWell(
-                    onTap: onSavedTap,
-                    borderRadius: BorderRadius.circular(100),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: AppResponsive.value(context, 8),
-                        vertical: AppResponsive.value(context, 4),
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(100),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.bookmark_outline_rounded,
-                            color: Colors.white,
-                            size: AppResponsive.value(context, 15),
-                          ),
-                          SizedBox(width: AppResponsive.value(context, 4)),
-                          Flexible(
-                            child: Text(
-                              savedCount > 0
-                                  ? 'Saved ($savedCount)'
-                                  : 'Saved recipes',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: AppResponsive.font(context, 11),
-                                fontWeight: FontWeight.w700,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 16)),
-          Center(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: AppResponsive.font(context, 28),
-                    fontWeight: FontWeight.w800,
-                    height: 1.15,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 6)),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.softGreen,
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w400,
-                    height: 1.45,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Pill-shaped search bar for discovering recipes.
+class _HeaderLink extends StatelessWidget {
+  const _HeaderLink({
+    required this.label,
+    required this.semanticsLabel,
+    required this.icon,
+    required this.style,
+    required this.onTap,
+  });
+
+  final String label;
+  final String semanticsLabel;
+  final IconData icon;
+  final TextStyle style;
+
+  /// Null shows a static label (the current page).
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: onTap != null,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: AppResponsive.value(context, 40),
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: AppResponsive.value(context, 2),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  color: Colors.white,
+                  size: AppResponsive.value(context, 22),
+                ),
+                SizedBox(width: AppResponsive.value(context, 6)),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// White pill search bar with a search icon and an optional filter action.
 class DiscoverSearchBar extends StatelessWidget {
   const DiscoverSearchBar({
     super.key,
@@ -188,30 +250,24 @@ class DiscoverSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: AppResponsive.value(context, 48),
+      constraints: BoxConstraints(minHeight: AppResponsive.value(context, 48)),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(100),
-        border: Border.all(color: const Color(0xFFDCE1D2)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(AppResponsive.value(context, 30)),
+        border: Border.all(color: AppColors.borderGreen),
       ),
-      padding: EdgeInsets.symmetric(
-        horizontal: AppResponsive.value(context, 14),
+      padding: EdgeInsets.only(
+        left: AppResponsive.value(context, 18),
+        right: AppResponsive.value(context, onFilterTap == null ? 18 : 6),
       ),
       child: Row(
         children: [
           Icon(
             Icons.search_rounded,
-            color: AppColors.mutedGreen,
-            size: AppResponsive.value(context, 18),
+            color: AppColors.darkGreen,
+            size: AppResponsive.value(context, 24),
           ),
-          SizedBox(width: AppResponsive.value(context, 10)),
+          SizedBox(width: AppResponsive.value(context, 12)),
           Expanded(
             child: TextField(
               controller: controller,
@@ -220,19 +276,19 @@ class DiscoverSearchBar extends StatelessWidget {
               onChanged: onChanged,
               style: TextStyle(
                 color: AppColors.darkGreen,
-                fontSize: AppResponsive.font(context, 13),
-                fontWeight: FontWeight.w500,
+                fontSize: AppResponsive.font(context, 15),
               ),
               decoration: InputDecoration(
                 hintText: hintText,
                 hintStyle: TextStyle(
                   color: AppColors.mutedGreen,
-                  fontSize: AppResponsive.font(context, 13),
-                  fontWeight: FontWeight.w400,
+                  fontSize: AppResponsive.font(context, 15),
                 ),
                 isDense: true,
                 filled: false,
-                contentPadding: EdgeInsets.zero,
+                contentPadding: EdgeInsets.symmetric(
+                  vertical: AppResponsive.value(context, 12),
+                ),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
@@ -242,16 +298,13 @@ class DiscoverSearchBar extends StatelessWidget {
             ),
           ),
           if (onFilterTap != null)
-            InkWell(
-              onTap: onFilterTap,
-              borderRadius: BorderRadius.circular(100),
-              child: Padding(
-                padding: EdgeInsets.all(AppResponsive.value(context, 4)),
-                child: Icon(
-                  Icons.tune_rounded,
-                  color: AppColors.green,
-                  size: AppResponsive.value(context, 18),
-                ),
+            IconButton(
+              tooltip: 'Search filters',
+              onPressed: onFilterTap,
+              icon: Icon(
+                Icons.tune_rounded,
+                color: AppColors.darkGreen,
+                size: AppResponsive.value(context, 24),
               ),
             ),
         ],
@@ -260,28 +313,31 @@ class DiscoverSearchBar extends StatelessWidget {
   }
 }
 
-/// Small preference reassurance banner.
+/// Small reassurance line about preference and allergy filtering.
 class PreferenceNotice extends StatelessWidget {
-  const PreferenceNotice({super.key});
+  const PreferenceNotice({super.key, this.summary});
+
+  final String? summary;
 
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(
           Icons.verified_user_outlined,
-          color: AppColors.mutedGreen,
-          size: AppResponsive.value(context, 16),
+          color: AppColors.darkGreen,
+          size: AppResponsive.value(context, 18),
         ),
-        SizedBox(width: AppResponsive.value(context, 8)),
+        SizedBox(width: AppResponsive.value(context, 10)),
         Expanded(
           child: Text(
-            'Uses your saved food preferences & allergy settings.',
+            summary ??
+                'Filtered by your saved preferences and each recipe’s listed ingredients.',
             style: TextStyle(
               color: AppColors.mutedGreen,
-              fontSize: AppResponsive.font(context, 11),
-              fontWeight: FontWeight.w400,
-              height: 1.4,
+              fontSize: AppResponsive.font(context, 13),
+              height: 1.35,
             ),
           ),
         ),
@@ -290,7 +346,140 @@ class PreferenceNotice extends StatelessWidget {
   }
 }
 
-/// Large featured recipe card matching Figma node 206:6882.
+/// Recipe photo with an icon fallback (no local images; see the meal image
+/// decision in the project notes).
+class _RecipePhoto extends StatelessWidget {
+  const _RecipePhoto({
+    required this.imageUrl,
+    required this.width,
+    required this.height,
+    required this.radius,
+  });
+
+  final String imageUrl;
+  final double? width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget fallback() => Container(
+      color: AppColors.softGreen,
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.restaurant_rounded,
+        size: AppResponsive.value(context, 36),
+        color: AppColors.green.withValues(alpha: .6),
+      ),
+    );
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(
+          AppResponsive.value(context, radius),
+        ),
+        child: SizedBox(
+          width: width == null
+              ? double.infinity
+              : AppResponsive.value(context, width!),
+          height: AppResponsive.value(context, height),
+          child: AppNetworkImage(
+            url: imageUrl,
+            placeholder: const ColoredBox(color: AppColors.softGreen),
+            fallback: fallback(),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// White circular bookmark toggle with a label that names the recipe and
+/// its saved state.
+class RecipeBookmarkButton extends StatelessWidget {
+  const RecipeBookmarkButton({
+    super.key,
+    required this.recipe,
+    required this.onPressed,
+  });
+
+  final Recipe recipe;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = AppResponsive.value(context, 36);
+    return Semantics(
+      button: true,
+      toggled: recipe.isSaved,
+      label: recipe.isSaved
+          ? 'Remove ${recipe.title} from saved recipes'
+          : 'Save ${recipe.title}',
+      excludeSemantics: true,
+      child: SizedBox(
+        width: AppResponsive.value(context, 44),
+        height: AppResponsive.value(context, 44),
+        child: Center(
+          // Saved: lime circle with a checked bookmark (Figma Saved Recipes);
+          // the icon shape also differs, so the state is not colour alone.
+          child: Material(
+            color: recipe.isSaved ? AppColors.lime : Colors.white,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onPressed,
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: Icon(
+                  recipe.isSaved
+                      ? Icons.bookmark_added_outlined
+                      : Icons.bookmark_outline_rounded,
+                  color: AppColors.darkGreen,
+                  size: AppResponsive.value(context, 20),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+TextStyle _recipeMetaStyle(BuildContext context) => TextStyle(
+  color: AppColors.mutedGreen,
+  fontSize: AppResponsive.font(context, 13),
+);
+
+TextStyle _recipeNutritionStyle(BuildContext context) => TextStyle(
+  color: AppColors.darkGreen,
+  fontSize: AppResponsive.font(context, 15),
+  fontWeight: FontWeight.w700,
+);
+
+String _recipeNutrition(Recipe recipe) =>
+    'Est. ${recipe.calories} kcal · ${recipe.protein} protein';
+
+/// "30 min · Easy"; the difficulty is not repeated when the time label
+/// already includes it.
+String _recipeMeta(Recipe recipe) {
+  final time = recipe.totalTime.trim();
+  final difficulty = recipe.difficulty.trim();
+  if (difficulty.isEmpty ||
+      time.toLowerCase().contains(difficulty.toLowerCase())) {
+    return time;
+  }
+  return '$time · $difficulty';
+}
+
+/// Title and, when known, time · difficulty for semantic labels.
+String _recipeLabel(Recipe recipe) => [
+  recipe.title,
+  _recipeMeta(recipe),
+].where((part) => part.isNotEmpty).join(', ');
+
+/// Large featured recipe card: photo, title, bookmark, time · difficulty,
+/// calories · protein and tagline.
 class FeaturedRecipeCard extends StatelessWidget {
   const FeaturedRecipeCard({
     super.key,
@@ -305,118 +494,80 @@ class FeaturedRecipeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'You might like these Meals',
-          style: TextStyle(
-            color: AppColors.darkGreen,
-            fontSize: AppResponsive.font(context, 17),
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
-        ),
-        SizedBox(height: AppResponsive.value(context, 12)),
-        InkWell(
+    double v(double base) => AppResponsive.value(context, base);
+    return AppPressable(
+      scale: .98,
+      child: Material(
+        color: AppColors.surfaceGreen,
+        borderRadius: BorderRadius.circular(v(28)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          child: Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(AppResponsive.value(context, 10)),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEDF0E1),
-              borderRadius: BorderRadius.circular(24),
-            ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(v(10), v(10), v(10), v(14)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: SizedBox(
-                    height: AppResponsive.value(context, 175),
-                    width: double.infinity,
-                    child: Image.network(
-                      recipe.imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        color: const Color(0xFFDCE1D2),
-                        child: Center(
-                          child: Icon(
-                            Icons.restaurant_rounded,
-                            size: AppResponsive.value(context, 48),
-                            color: AppColors.green.withValues(alpha: 0.5),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                _RecipePhoto(
+                  imageUrl: recipe.imageUrl,
+                  width: null,
+                  height: 175,
+                  radius: 18,
                 ),
                 Padding(
-                  padding: EdgeInsets.all(AppResponsive.value(context, 6)),
+                  padding: EdgeInsets.fromLTRB(v(4), v(10), 0, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
-                            child: Text(
-                              recipe.title,
-                              style: TextStyle(
-                                color: AppColors.darkGreen,
-                                fontSize: AppResponsive.font(context, 19),
-                                fontWeight: FontWeight.w800,
-                                height: 1.25,
+                            child: Semantics(
+                              button: true,
+                              label:
+                                  '${_recipeLabel(recipe)}, '
+                                  '${_recipeNutrition(recipe)}. Open recipe',
+                              excludeSemantics: true,
+                              child: Text(
+                                recipe.title,
+                                style: TextStyle(
+                                  color: AppColors.darkGreen,
+                                  fontSize: AppResponsive.font(context, 21),
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.2,
+                                ),
                               ),
                             ),
                           ),
-                          InkWell(
-                            onTap: onSaveTap,
-                            borderRadius: BorderRadius.circular(100),
-                            child: Container(
-                              width: AppResponsive.value(context, 32),
-                              height: AppResponsive.value(context, 32),
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                recipe.isSaved
-                                    ? Icons.bookmark_rounded
-                                    : Icons.bookmark_outline_rounded,
-                                color: AppColors.green,
-                                size: AppResponsive.value(context, 18),
-                              ),
-                            ),
+                          RecipeBookmarkButton(
+                            recipe: recipe,
+                            onPressed: onSaveTap,
                           ),
                         ],
                       ),
-                      SizedBox(height: AppResponsive.value(context, 4)),
-                      Text(
-                        '${recipe.totalTime} · ${recipe.difficulty}',
-                        style: TextStyle(
-                          color: AppColors.mutedGreen,
-                          fontSize: AppResponsive.font(context, 11),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      SizedBox(height: AppResponsive.value(context, 4)),
-                      Text(
-                        'Est. ${recipe.calories} kcal · ${recipe.protein} protein',
-                        style: TextStyle(
-                          color: AppColors.green,
-                          fontSize: AppResponsive.font(context, 12),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      SizedBox(height: AppResponsive.value(context, 2)),
-                      Text(
-                        recipe.tagline,
-                        style: TextStyle(
-                          color: AppColors.mutedGreen,
-                          fontSize: AppResponsive.font(context, 11),
-                          fontWeight: FontWeight.w400,
+                      ExcludeSemantics(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_recipeMeta(recipe).isNotEmpty) ...[
+                              Text(
+                                _recipeMeta(recipe),
+                                style: _recipeMetaStyle(context),
+                              ),
+                              SizedBox(height: v(8)),
+                            ],
+                            Text(
+                              _recipeNutrition(recipe),
+                              style: _recipeNutritionStyle(context),
+                            ),
+                            if (recipe.tagline.isNotEmpty) ...[
+                              SizedBox(height: v(8)),
+                              Text(
+                                recipe.tagline,
+                                style: _recipeMetaStyle(context),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ],
@@ -426,12 +577,13 @@ class FeaturedRecipeCard extends StatelessWidget {
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
 
-/// Horizontal recipe item matching Figma everyday recipes list (206:6894).
+/// Horizontal recipe card: photo on the left, title with bookmark, time ·
+/// difficulty, and calories · protein.
 class EverydayRecipeCard extends StatelessWidget {
   const EverydayRecipeCard({
     super.key,
@@ -446,162 +598,239 @@ class EverydayRecipeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.all(AppResponsive.value(context, 10)),
-        decoration: BoxDecoration(
-          color: const Color(0xFFEDF0E1),
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: SizedBox(
-                width: AppResponsive.value(context, 96),
-                height: AppResponsive.value(context, 120),
-                child: Image.network(
-                  recipe.imageUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    color: const Color(0xFFDCE1D2),
-                    child: Center(
-                      child: Icon(
-                        Icons.lunch_dining_rounded,
-                        size: AppResponsive.value(context, 32),
-                        color: AppColors.green.withValues(alpha: 0.5),
-                      ),
-                    ),
-                  ),
+    double v(double base) => AppResponsive.value(context, base);
+    return AppPressable(
+      scale: .98,
+      child: Material(
+        color: AppColors.surfaceGreen,
+        borderRadius: BorderRadius.circular(v(28)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.all(v(10)),
+            child: Row(
+              children: [
+                _RecipePhoto(
+                  imageUrl: recipe.imageUrl,
+                  width: 96,
+                  height: 130,
+                  radius: 18,
                 ),
-              ),
-            ),
-            SizedBox(width: AppResponsive.value(context, 12)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                SizedBox(width: v(12)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          recipe.title,
-                          style: TextStyle(
-                            color: AppColors.darkGreen,
-                            fontSize: AppResponsive.font(context, 16),
-                            fontWeight: FontWeight.w800,
-                            height: 1.2,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(top: v(10)),
+                              child: Semantics(
+                                button: true,
+                                label:
+                                    '${_recipeLabel(recipe)}, '
+                                    '${_recipeNutrition(recipe)}. Open recipe',
+                                excludeSemantics: true,
+                                child: Text(
+                                  recipe.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.darkGreen,
+                                    fontSize: AppResponsive.font(context, 16),
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.2,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                          RecipeBookmarkButton(
+                            recipe: recipe,
+                            onPressed: onSaveTap,
+                          ),
+                        ],
                       ),
-                      InkWell(
-                        onTap: onSaveTap,
-                        borderRadius: BorderRadius.circular(100),
-                        child: Container(
-                          width: AppResponsive.value(context, 28),
-                          height: AppResponsive.value(context, 28),
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            recipe.isSaved
-                                ? Icons.bookmark_rounded
-                                : Icons.bookmark_outline_rounded,
-                            color: AppColors.green,
-                            size: AppResponsive.value(context, 16),
-                          ),
+                      SizedBox(height: v(8)),
+                      ExcludeSemantics(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_recipeMeta(recipe).isNotEmpty) ...[
+                              Text(
+                                _recipeMeta(recipe),
+                                style: _recipeMetaStyle(context),
+                              ),
+                              SizedBox(height: v(8)),
+                            ],
+                            Text(
+                              _recipeNutrition(recipe),
+                              style: _recipeNutritionStyle(context).copyWith(
+                                fontSize: AppResponsive.font(context, 14),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  SizedBox(height: AppResponsive.value(context, 6)),
-                  Text(
-                    '${recipe.totalTime} · ${recipe.difficulty}',
-                    style: TextStyle(
-                      color: AppColors.mutedGreen,
-                      fontSize: AppResponsive.font(context, 11),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 4)),
-                  Text(
-                    'Est. ${recipe.calories} kcal · ${recipe.protein} protein',
-                    style: TextStyle(
-                      color: AppColors.green,
-                      fontSize: AppResponsive.font(context, 12),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Chat with AI floating action banner matching Figma.
+/// "Chat with AI" primary pill with a lime ✦ circle. With [floating] it
+/// shrink-wraps its label and casts a shadow, for use as a floating action
+/// above the bottom navigation; a floating banner that is not [expanded]
+/// animates down to the ✦ circle alone.
 class ChatWithAiBanner extends StatelessWidget {
-  const ChatWithAiBanner({super.key, required this.onTap});
+  const ChatWithAiBanner({
+    super.key,
+    required this.onTap,
+    this.floating = false,
+    this.expanded = true,
+  });
+
+  final VoidCallback onTap;
+  final bool floating;
+
+  /// Floating only: false collapses the pill to its icon circle.
+  final bool expanded;
+
+  static const Duration _resizeDuration = Duration(milliseconds: 220);
+
+  @override
+  Widget build(BuildContext context) {
+    final circle = AppResponsive.value(context, 40);
+    final label = Text(
+      'Chat with AI',
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: AppColors.lime,
+        fontSize: AppResponsive.font(context, floating ? 16 : 17),
+        fontWeight: FontWeight.w800,
+      ),
+    );
+    return Semantics(
+      button: true,
+      label: 'Chat with AI',
+      hint: 'Opens the AI nutrition assistant',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.green,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        elevation: floating ? 6 : 0,
+        shadowColor: AppColors.darkGreen.withValues(alpha: .45),
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: AppResponsive.value(context, 52),
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: AppResponsive.value(context, floating ? 6 : 20),
+                right: AppResponsive.value(context, 6),
+              ),
+              child: Row(
+                mainAxisSize: floating ? MainAxisSize.min : MainAxisSize.max,
+                children: [
+                  if (floating)
+                    // Grows from / shrinks into the circle: width and opacity
+                    // follow the same 0–1 value.
+                    Flexible(
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: expanded ? 1 : 0),
+                        duration: _resizeDuration,
+                        curve: Curves.easeOutCubic,
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            left: AppResponsive.value(context, 14),
+                            right: AppResponsive.value(context, 12),
+                          ),
+                          child: label,
+                        ),
+                        builder: (context, t, child) => ClipRect(
+                          child: Align(
+                            key: const ValueKey('chatWithAiLabel'),
+                            alignment: Alignment.centerLeft,
+                            widthFactor: t,
+                            child: Opacity(opacity: t, child: child),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Expanded(child: label),
+                  Container(
+                    width: circle,
+                    height: circle,
+                    decoration: const BoxDecoration(
+                      color: AppColors.lime,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.auto_awesome_outlined,
+                      color: AppColors.green,
+                      size: AppResponsive.value(context, 20),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Outline pill that opens the full recipe search.
+class DiscoverSeeAllLink extends StatelessWidget {
+  const DiscoverSeeAllLink({super.key, required this.onTap});
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(100),
-      child: Container(
-        width: double.infinity,
-        height: AppResponsive.value(context, 54),
-        padding: EdgeInsets.symmetric(
-          horizontal: AppResponsive.value(context, 20),
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.green,
-          borderRadius: BorderRadius.circular(100),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.green.withValues(alpha: 0.25),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: AppResponsive.value(context, 48)),
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.darkGreen,
+          backgroundColor: AppColors.cream,
+          side: const BorderSide(color: AppColors.borderGreen),
+          shape: const StadiumBorder(),
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              'Chat with AI',
-              style: TextStyle(
-                color: const Color(0xFFBDE274),
-                fontSize: AppResponsive.font(context, 16),
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.2,
+            Flexible(
+              child: Text(
+                'See all recipes',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: AppResponsive.font(context, 15),
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            Container(
-              width: AppResponsive.value(context, 34),
-              height: AppResponsive.value(context, 34),
-              decoration: const BoxDecoration(
-                color: Color(0xFFBDE274),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.auto_awesome_rounded,
-                color: AppColors.green,
-                size: AppResponsive.value(context, 18),
-              ),
+            SizedBox(width: AppResponsive.value(context, 6)),
+            Icon(
+              Icons.arrow_forward_rounded,
+              size: AppResponsive.value(context, 18),
             ),
           ],
         ),
@@ -610,282 +839,69 @@ class ChatWithAiBanner extends StatelessWidget {
   }
 }
 
-/// Refine recipes filter card matching Figma node 206:6769.
-class RefineRecipesPanel extends StatelessWidget {
-  const RefineRecipesPanel({
+/// Loading, failure or empty message for the recommendations list.
+class DiscoverStatusMessage extends StatelessWidget {
+  const DiscoverStatusMessage({
     super.key,
-    required this.selectedIngredients,
-    required this.onIngredientToggled,
-    required this.maxCalories,
-    required this.onCaloriesChanged,
-    required this.minProtein,
-    required this.onProteinChanged,
-    required this.onReset,
-    required this.onApply,
-    required this.matchesCount,
+    required this.title,
+    this.message,
+    this.actionLabel,
+    this.onAction,
   });
 
-  final List<String> selectedIngredients;
-  final ValueChanged<String> onIngredientToggled;
-  final int maxCalories;
-  final ValueChanged<int> onCaloriesChanged;
-  final int minProtein;
-  final ValueChanged<int> onProteinChanged;
-  final VoidCallback onReset;
-  final VoidCallback onApply;
-  final int matchesCount;
-
-  static const _availablePantry = [
-    'Oats',
-    'Berries',
-    'Salmon',
-    'Chicken',
-    'Quinoa',
-    'Chickpeas',
-    'Spinach',
-    'Avocado',
-  ];
+  final String title;
+  final String? message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(AppResponsive.value(context, 16)),
+      padding: EdgeInsets.all(AppResponsive.value(context, 20)),
       decoration: BoxDecoration(
-        color: const Color(0xFFEDF0E1),
-        borderRadius: BorderRadius.circular(24),
+        color: AppColors.surfaceGreen,
+        borderRadius: BorderRadius.circular(AppResponsive.value(context, 28)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Refine your recipes',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 17),
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              InkWell(
-                onTap: onReset,
-                borderRadius: BorderRadius.circular(100),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppResponsive.value(context, 6),
-                    vertical: AppResponsive.value(context, 2),
-                  ),
-                  child: Text(
-                    'Reset',
-                    style: TextStyle(
-                      color: AppColors.green,
-                      fontSize: AppResponsive.font(context, 12),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 14)),
           Text(
-            'Ingredients you have',
+            title,
+            textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.darkGreen,
-              fontSize: AppResponsive.font(context, 13),
-              fontWeight: FontWeight.w700,
+              fontSize: AppResponsive.font(context, 16),
+              fontWeight: FontWeight.w800,
             ),
           ),
-          SizedBox(height: AppResponsive.value(context, 8)),
-          Wrap(
-            spacing: AppResponsive.value(context, 8),
-            runSpacing: AppResponsive.value(context, 8),
-            children: _availablePantry.map((item) {
-              final isSelected = selectedIngredients.contains(item);
-              return FilterChip(
-                label: Text(item),
-                selected: isSelected,
-                onSelected: (_) => onIngredientToggled(item),
-                selectedColor: AppColors.green,
-                backgroundColor: Colors.white,
-                checkmarkColor: Colors.white,
-                labelStyle: TextStyle(
-                  color: isSelected ? Colors.white : AppColors.darkGreen,
-                  fontSize: AppResponsive.font(context, 12),
-                  fontWeight: FontWeight.w700,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(100),
-                  side: BorderSide(
-                    color: isSelected
-                        ? AppColors.green
-                        : const Color(0xFFDCE1D2),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-          SizedBox(height: AppResponsive.value(context, 6)),
-          Text(
-            'Example pantry selections · Edit anytime',
-            style: TextStyle(
-              color: AppColors.mutedGreen,
-              fontSize: AppResponsive.font(context, 11),
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 16)),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Calories',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+          if (message != null) ...[
+            SizedBox(height: AppResponsive.value(context, 4)),
+            Text(
+              message!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.mutedGreen,
+                fontSize: AppResponsive.font(context, 13),
               ),
-              Text(
-                'Up to $maxCalories kcal',
+            ),
+          ],
+          if (actionLabel != null && onAction != null) ...[
+            SizedBox(height: AppResponsive.value(context, 8)),
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.darkGreen,
+                minimumSize: Size(0, AppResponsive.value(context, 44)),
+              ),
+              child: Text(
+                actionLabel!,
                 style: TextStyle(
-                  color: AppColors.green,
-                  fontSize: AppResponsive.font(context, 12),
+                  fontSize: AppResponsive.font(context, 14),
                   fontWeight: FontWeight.w700,
                 ),
               ),
-            ],
-          ),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              activeTrackColor: AppColors.green,
-              inactiveTrackColor: const Color(0xFFDCE1D2),
-              thumbColor: const Color(0xFFBDE274),
-              trackHeight: 3,
             ),
-            child: Slider(
-              value: maxCalories.toDouble(),
-              min: 100,
-              max: 800,
-              divisions: 14,
-              onChanged: (v) => onCaloriesChanged(v.round()),
-            ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '100 kcal',
-                style: TextStyle(
-                  color: AppColors.mutedGreen,
-                  fontSize: AppResponsive.font(context, 11),
-                ),
-              ),
-              Text(
-                '800 kcal',
-                style: TextStyle(
-                  color: AppColors.mutedGreen,
-                  fontSize: AppResponsive.font(context, 11),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 12)),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Protein',
-                  style: TextStyle(
-                    color: AppColors.darkGreen,
-                    fontSize: AppResponsive.font(context, 13),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Text(
-                'At least $minProtein g',
-                style: TextStyle(
-                  color: AppColors.green,
-                  fontSize: AppResponsive.font(context, 12),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              activeTrackColor: AppColors.green,
-              inactiveTrackColor: const Color(0xFFDCE1D2),
-              thumbColor: const Color(0xFFBDE274),
-              trackHeight: 3,
-            ),
-            child: Slider(
-              value: minProtein.toDouble(),
-              min: 0,
-              max: 50,
-              divisions: 10,
-              onChanged: (v) => onProteinChanged(v.round()),
-            ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '0 g',
-                style: TextStyle(
-                  color: AppColors.mutedGreen,
-                  fontSize: AppResponsive.font(context, 11),
-                ),
-              ),
-              Text(
-                '50 g+',
-                style: TextStyle(
-                  color: AppColors.mutedGreen,
-                  fontSize: AppResponsive.font(context, 11),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 16)),
-          InkWell(
-            onTap: onApply,
-            borderRadius: BorderRadius.circular(100),
-            child: Container(
-              width: double.infinity,
-              height: AppResponsive.value(context, 48),
-              decoration: BoxDecoration(
-                color: AppColors.green,
-                borderRadius: BorderRadius.circular(100),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Show $matchesCount ${matchesCount == 1 ? 'recipe' : 'recipes'}',
-                    style: TextStyle(
-                      color: const Color(0xFFBDE274),
-                      fontSize: AppResponsive.font(context, 15),
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  SizedBox(width: AppResponsive.value(context, 8)),
-                  Icon(
-                    Icons.search_rounded,
-                    color: const Color(0xFFBDE274),
-                    size: AppResponsive.value(context, 18),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          ],
         ],
       ),
     );

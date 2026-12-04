@@ -17,7 +17,11 @@ void main() {
 
     expect(find.byType(SplashScreen), findsOneWidget);
 
-    await tester.pump(const Duration(milliseconds: 1200));
+    // The logo fades in over 750 ms and is announced once visible.
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.bySemanticsLabel('NutriVision'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
     expect(find.byType(WelcomeScreen), findsOneWidget);

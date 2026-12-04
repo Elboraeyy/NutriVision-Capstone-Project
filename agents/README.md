@@ -53,10 +53,29 @@ introduced by another team member.
 | [`skills/release-ci-observability.md`](skills/release-ci-observability.md) | Prepare CI, release checks, logging, metrics, and rollback plans. |
 | [`skills/git-collaboration.md`](skills/git-collaboration.md) | Work safely with branches, merges, and pull requests. |
 | [`skills/documentation-handoff.md`](skills/documentation-handoff.md) | Keep docs and agent handoffs useful and synchronized. |
+| [`skills/figma-design-implementation.md`](skills/figma-design-implementation.md) | Turn a Figma design into NutriVision tokens, widgets, and layers. |
+| [`skills/asset-management.md`](skills/asset-management.md) | Add, name, register, and reuse icons, images, and illustrations. |
+| [`skills/visual-testing.md`](skills/visual-testing.md) | Render screens locally and compare them with the Figma reference. |
 | [`tests/README.md`](tests/README.md) | Stage-by-stage test artifacts and quality gates. |
 | [`templates/feature-task.md`](templates/feature-task.md) | Prompt template for implementing a new feature. |
 | [`templates/bug-fix-task.md`](templates/bug-fix-task.md) | Prompt template for diagnosing and fixing a bug. |
 | [`templates/review-task.md`](templates/review-task.md) | Prompt template for reviewing a change. |
+| [`templates/figma-screen-task.md`](templates/figma-screen-task.md) | Prompt template for implementing a Figma frame. |
+
+## Claude Code skills
+
+Claude Code discovers project skills in `.claude/skills/`. They contain only
+Claude-specific tool steps and link back to the guides above instead of
+duplicating them:
+
+| Claude skill | Guides it applies |
+| --- | --- |
+| `nv-figma-to-flutter` | `figma-design-implementation.md`, `discovery-planning.md`, `flutter-feature.md` |
+| `nv-flutter-ui-build` | `ui-implementation.md`, `design-system.md`, `state-management.md`, `performance-accessibility.md`, `asset-management.md` |
+| `nv-visual-compare` | `visual-testing.md`, `tests/stages/03-ui-test.md` |
+| `nv-review` | `architecture-audit-refactor.md`, `tests/quality-gates.md`, `templates/review-task.md` |
+
+Figma references are cached in [`../docs/figma/`](../docs/figma/README.md).
 
 ## Canonical paths that must remain in place
 

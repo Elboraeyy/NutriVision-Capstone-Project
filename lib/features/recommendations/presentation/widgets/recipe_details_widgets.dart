@@ -1,427 +1,310 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
+import '../../../../core/widgets/app_network_image.dart';
 import '../../../../core/widgets/app_toast.dart';
+import '../../../meal_plan/presentation/bloc/meal_plan_bloc.dart';
+import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../domain/entities/recipe.dart';
+import '../../domain/entities/recipe_ingredient.dart';
+import '../../domain/entities/recipe_step.dart';
+import 'discover_widgets.dart';
+import 'recipe_add_to_plan_sheet.dart';
+import '../../../../core/utils/display_name.dart';
 
-class RecipeDetailsHeader extends StatelessWidget {
-  const RecipeDetailsHeader({super.key, required this.headerHeight});
+/// Fallback recipe used only when [RecipeDetailsScreen] is rendered without
+/// an active [RecommendationsBloc] in isolated widget tests.
+const Recipe fallbackDetailsRecipe = Recipe(
+  id: 'rec_lemon_salmon',
+  title: 'Lemon salmon & couscous',
+  description:
+      'Bright lemon, flaky salmon and a fluffy couscous base. '
+      'Simple ingredients, a satisfying bowl.',
+  totalTime: '25 min total',
+  difficulty: 'Easy',
+  proteinPerServing: '30 g protein / serving',
+  calories: 420,
+  protein: '30g',
+  carbs: '48g',
+  fat: '12g',
+  imageUrl:
+      'https://images.unsplash.com/photo-1467003909585-2f8a72700288'
+      '?auto=format&fit=crop&w=900&q=85',
+  prepTime: '10',
+  cookTime: '15 min',
+  tagline: 'A fresh favorite, step by step.',
+  allergens: {'Fish'},
+  dietaryTags: {'pescatarian', 'high-protein'},
+  mealTypes: {'Lunch', 'Dinner'},
+  ingredients: [
+    RecipeIngredient(name: 'Salmon fillets', amount: '240 g · 2 × 120 g'),
+    RecipeIngredient(name: 'Dry couscous', amount: '100 g'),
+    RecipeIngredient(name: 'Broccoli florets', amount: '160 g'),
+    RecipeIngredient(name: 'Cherry tomatoes', amount: '100 g'),
+    RecipeIngredient(name: 'Lemon', amount: '1 · zest & juice'),
+    RecipeIngredient(name: 'Olive oil', amount: '2 small spoon'),
+    RecipeIngredient(name: 'Salt & black pepper', amount: '¼ small spoon each'),
+    RecipeIngredient(name: 'Boiling water', amount: '120 ml'),
+  ],
+  steps: [
+    RecipeStep(
+      number: '1',
+      title: 'Prep the oven & vegetables',
+      description:
+          'Heat the oven to 200°C / 180°C fan. Pat the salmon dry. '
+          'Cut the broccoli into small florets and halve the tomatoes. '
+          'Zest and juice the lemon.',
+    ),
+    RecipeStep(
+      number: '2',
+      title: 'Season & roast',
+      description:
+          'Place salmon, broccoli and tomatoes on a lined tray. '
+          'Toss with 2 small spoon olive oil, half the lemon juice, all the zest, '
+          '¼ small spoon salt and ¼ small spoon pepper. Roast for 12–15 min, until salmon '
+          'reaches 63°C in the thickest part and vegetables are tender.',
+    ),
+    RecipeStep(
+      number: '3',
+      title: 'Fluff the couscous',
+      description:
+          'While the tray roasts, put 100 g couscous in a heatproof bowl. '
+          'Pour over 120 ml boiling water. Cover for 5 min, or follow pack '
+          'directions, then fluff with a fork. Stir in the remaining lemon juice.',
+    ),
+    RecipeStep(
+      number: '4',
+      title: 'Plate & enjoy',
+      description:
+          'Divide couscous and vegetables equally between 2 bowls. '
+          'Add one 120 g salmon fillet to each. Serve warm. '
+          'Refrigerate leftovers within 2 hours and eat within 2 days.',
+    ),
+  ],
+);
 
-  final double headerHeight;
+// Recipe Details sections, matching the Figma "Recipe Details" frame
+// (206:6617) at the 390 reference width. See
+// docs/figma/recommendations/recipe-details/design-notes.md. The header comes
+// from discover_widgets.dart.
+
+TextStyle _sectionTitleStyle(BuildContext context) => TextStyle(
+  color: AppColors.darkGreen,
+  fontSize: AppResponsive.font(context, 20),
+  fontWeight: FontWeight.w800,
+);
+
+/// Recipe photo (icon fallback) with the bookmark toggle in the corner.
+class RecipeHeroCard extends StatelessWidget {
+  const RecipeHeroCard({super.key, this.recipe, this.onSaveTap});
+
+  final Recipe? recipe;
+
+  /// Toggles the saved state; null hides the bookmark.
+  final VoidCallback? onSaveTap;
 
   @override
   Widget build(BuildContext context) {
-    final topInset = MediaQuery.paddingOf(context).top;
-    return Container(
+    final activeRecipe = recipe ?? fallbackDetailsRecipe;
+    final height = AppResponsive.value(context, 230);
+    Widget fallback() => Container(
+      height: height,
       width: double.infinity,
-      height: topInset + AppResponsive.value(context, headerHeight),
-      padding: EdgeInsets.fromLTRB(
-        AppResponsive.value(context, 20),
-        topInset + AppResponsive.value(context, 10),
-        AppResponsive.value(context, 20),
-        AppResponsive.value(context, 18),
+      color: AppColors.softGreen,
+      child: Icon(
+        Icons.restaurant_rounded,
+        size: AppResponsive.value(context, 48),
+        color: AppColors.green.withValues(alpha: .6),
       ),
-      decoration: BoxDecoration(
-        color: AppColors.green,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(AppResponsive.value(context, 38)),
-          bottomRight: Radius.circular(AppResponsive.value(context, 38)),
+    );
+    return Stack(
+      children: [
+        ExcludeSemantics(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(
+              AppResponsive.value(context, 20),
+            ),
+            child: SizedBox(
+              height: height,
+              width: double.infinity,
+              child: AppNetworkImage(
+                url: activeRecipe.imageUrl,
+                placeholder: const ColoredBox(color: AppColors.softGreen),
+                fallback: fallback(),
+              ),
+            ),
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => Navigator.maybePop(context),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppResponsive.value(context, 4),
-                      vertical: AppResponsive.value(context, 4),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white,
-                          size: AppResponsive.value(context, 15),
-                        ),
-                        SizedBox(width: AppResponsive.value(context, 6)),
-                        Text(
-                          'Back',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: AppResponsive.font(context, 13),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 10),
-                  vertical: AppResponsive.value(context, 4),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.softGreen.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.explore_rounded,
-                      color: AppColors.lime,
-                      size: AppResponsive.value(context, 13),
-                    ),
-                    SizedBox(width: AppResponsive.value(context, 4)),
-                    Text(
-                      'DISCOVER',
-                      style: TextStyle(
-                        color: AppColors.lime,
-                        fontSize: AppResponsive.font(context, 10),
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 10)),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Recipe details',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: AppResponsive.font(context, 26),
-                fontWeight: FontWeight.w800,
-                height: 1.15,
-              ),
+        if (onSaveTap != null)
+          Positioned(
+            top: AppResponsive.value(context, 6),
+            right: AppResponsive.value(context, 6),
+            child: RecipeBookmarkButton(
+              recipe: activeRecipe,
+              onPressed: onSaveTap!,
             ),
           ),
-          SizedBox(height: AppResponsive.value(context, 4)),
-          Text(
-            'A fresh favorite, step by step.',
-            style: TextStyle(
-              color: AppColors.softGreen,
-              fontSize: AppResponsive.font(context, 13),
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
 
-class RecipeHeroCard extends StatelessWidget {
-  const RecipeHeroCard({super.key});
+/// Title, time / difficulty / protein chips and description.
+class RecipeTitleSection extends StatelessWidget {
+  const RecipeTitleSection({super.key, this.recipe});
+
+  final Recipe? recipe;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
+    final activeRecipe = recipe ?? fallbackDetailsRecipe;
+    double v(double base) => AppResponsive.value(context, base);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            activeRecipe.title,
+            style: TextStyle(
+              color: AppColors.darkGreen,
+              fontSize: AppResponsive.font(context, 25),
+              fontWeight: FontWeight.w800,
+              height: 1.2,
+            ),
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 24)),
-        child: Stack(
+        ),
+        SizedBox(height: v(12)),
+        Wrap(
+          spacing: v(8),
+          runSpacing: v(8),
           children: [
-            Image.network(
-              'https://images.unsplash.com/photo-1467003909585-2f8a72700288'
-              '?auto=format&fit=crop&w=900&q=85',
-              height: AppResponsive.value(context, 200),
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) {
-                return Container(
-                  height: AppResponsive.value(context, 200),
-                  width: double.infinity,
-                  color: AppColors.softGreen,
-                  child: Icon(
-                    Icons.restaurant_rounded,
-                    size: AppResponsive.value(context, 50),
-                    color: AppColors.green,
-                  ),
-                );
-              },
-            ),
-            Positioned(
-              top: AppResponsive.value(context, 12),
-              right: AppResponsive.value(context, 12),
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppResponsive.value(context, 10),
-                  vertical: AppResponsive.value(context, 5),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.darkGreen.withValues(alpha: 0.85),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.local_fire_department_rounded,
-                      color: AppColors.lime,
-                      size: AppResponsive.value(context, 14),
-                    ),
-                    SizedBox(width: AppResponsive.value(context, 4)),
-                    Text(
-                      '420 kcal',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: AppResponsive.font(context, 11),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
+            if (activeRecipe.totalTime.isNotEmpty)
+              _RecipeChip(text: activeRecipe.totalTime, outlined: true),
+            if (activeRecipe.difficulty.isNotEmpty)
+              _RecipeChip(
+                text: activeRecipe.difficulty,
+                color: AppColors.yellow,
               ),
-            ),
+            if (activeRecipe.proteinPerServing.isNotEmpty)
+              _RecipeChip(
+                text: activeRecipe.proteinPerServing,
+                color: AppColors.softGreen,
+              ),
           ],
         ),
-      ),
+        SizedBox(height: v(14)),
+        Text(
+          activeRecipe.description,
+          style: TextStyle(
+            color: AppColors.mutedGreen,
+            fontSize: AppResponsive.font(context, 14),
+            height: 1.45,
+          ),
+        ),
+      ],
     );
   }
 }
 
-class RecipeTitleSection extends StatelessWidget {
-  const RecipeTitleSection({super.key});
+class _RecipeChip extends StatelessWidget {
+  const _RecipeChip({required this.text, this.color, this.outlined = false});
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(AppResponsive.value(context, 16)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 22)),
-        border: Border.all(color: AppColors.softGreen, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Lemon salmon & couscous',
-            style: TextStyle(
-              fontSize: AppResponsive.font(context, 21),
-              fontWeight: FontWeight.w800,
-              color: AppColors.darkGreen,
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 10)),
-          Wrap(
-            spacing: AppResponsive.value(context, 8),
-            runSpacing: AppResponsive.value(context, 8),
-            children: const [
-              RecipeInfoChip(
-                icon: Icons.schedule_rounded,
-                text: '25 min total',
-                backgroundColor: AppColors.softGreen,
-              ),
-              RecipeInfoChip(
-                icon: Icons.auto_awesome_rounded,
-                text: 'Easy',
-                backgroundColor: AppColors.yellow,
-              ),
-              RecipeInfoChip(
-                icon: Icons.fitness_center_rounded,
-                text: '30 g protein / serving',
-                backgroundColor: AppColors.peach,
-              ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 12)),
-          Text(
-            'Bright lemon, flaky salmon and a fluffy couscous base. '
-            'Simple ingredients, a satisfying bowl.',
-            style: TextStyle(
-              fontSize: AppResponsive.font(context, 13),
-              height: 1.5,
-              color: AppColors.mutedGreen,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class RecipeInfoChip extends StatelessWidget {
-  const RecipeInfoChip({
-    super.key,
-    required this.icon,
-    required this.text,
-    required this.backgroundColor,
-  });
-
-  final IconData icon;
   final String text;
-  final Color backgroundColor;
+  final Color? color;
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
     return Container(
+      constraints: BoxConstraints(minHeight: AppResponsive.value(context, 32)),
       padding: EdgeInsets.symmetric(
-        horizontal: AppResponsive.value(context, 10),
+        horizontal: AppResponsive.value(context, 12),
         vertical: AppResponsive.value(context, 6),
       ),
       decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(20),
+        color: outlined ? Colors.transparent : color,
+        borderRadius: BorderRadius.circular(AppResponsive.value(context, 20)),
+        border: outlined ? Border.all(color: AppColors.borderGreen) : null,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: AppResponsive.value(context, 13),
-            color: AppColors.darkGreen,
-          ),
-          SizedBox(width: AppResponsive.value(context, 4)),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: AppResponsive.font(context, 11),
-              color: AppColors.darkGreen,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
+      child: Text(
+        text,
+        style: TextStyle(
+          color: AppColors.darkGreen,
+          fontSize: AppResponsive.font(context, 13),
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
 }
 
+/// "Estimated nutrition" card: per-serving calories and macro tiles.
 class RecipeNutritionBreakdownCard extends StatelessWidget {
-  const RecipeNutritionBreakdownCard({super.key});
+  const RecipeNutritionBreakdownCard({super.key, this.recipe});
+
+  final Recipe? recipe;
 
   @override
   Widget build(BuildContext context) {
+    final activeRecipe = recipe ?? fallbackDetailsRecipe;
+    double v(double base) => AppResponsive.value(context, base);
+    final tiles = [
+      ('${activeRecipe.calories}', 'kcal', AppColors.softGreen),
+      ('${activeRecipe.proteinGrams} g', 'Protein', AppColors.softGreen),
+      ('${activeRecipe.carbsGrams} g', 'Carbs', AppColors.yellow),
+      ('${activeRecipe.fatGrams} g', 'Fat', AppColors.peach),
+    ];
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(AppResponsive.value(context, 16)),
+      padding: EdgeInsets.fromLTRB(v(18), v(20), v(18), v(20)),
       decoration: BoxDecoration(
-        color: AppColors.softGreen,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 22)),
+        color: AppColors.surfaceGreen,
+        borderRadius: BorderRadius.circular(v(28)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Estimated nutrition',
-                      style: TextStyle(
-                        fontSize: AppResponsive.font(context, 15),
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.darkGreen,
-                      ),
-                    ),
-                    SizedBox(height: AppResponsive.value(context, 4)),
-                    Text(
-                      'Per serving · Original recipe, no substitutions',
-                      style: TextStyle(
-                        fontSize: AppResponsive.font(context, 11),
-                        color: AppColors.mutedGreen,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '420',
-                    style: TextStyle(
-                      fontSize: AppResponsive.font(context, 28),
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.darkGreen,
-                      height: 1,
-                    ),
-                  ),
-                  SizedBox(height: AppResponsive.value(context, 3)),
-                  Text(
-                    'kcal',
-                    style: TextStyle(
-                      fontSize: AppResponsive.font(context, 11),
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.mutedGreen,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+          Semantics(
+            header: true,
+            child: Text(
+              'Estimated nutrition',
+              style: _sectionTitleStyle(context),
+            ),
           ),
-          SizedBox(height: AppResponsive.value(context, 12)),
-          Row(
-            children: const [
-              Expanded(
-                child: _MacroPill(
-                  label: 'Protein',
-                  value: '30 g',
-                  color: AppColors.cream,
-                ),
-              ),
-              SizedBox(width: 8),
-              Expanded(
-                child: _MacroPill(
-                  label: 'Carbs',
-                  value: '48 g',
-                  color: AppColors.yellow,
-                ),
-              ),
-              SizedBox(width: 8),
-              Expanded(
-                child: _MacroPill(
-                  label: 'Fat',
-                  value: '12 g',
-                  color: AppColors.peach,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: AppResponsive.value(context, 10)),
+          SizedBox(height: v(10)),
           Text(
-            'Estimates vary with brands, portions and cooking. Not medical advice.',
+            'Per serving · Original recipe, no substitutions',
             style: TextStyle(
-              fontSize: AppResponsive.font(context, 10),
-              height: 1.4,
               color: AppColors.mutedGreen,
+              fontSize: AppResponsive.font(context, 13),
+            ),
+          ),
+          SizedBox(height: v(14)),
+          Row(
+            children: [
+              for (var i = 0; i < tiles.length; i++) ...[
+                if (i > 0) SizedBox(width: v(8)),
+                Expanded(
+                  child: _NutritionTile(
+                    value: tiles[i].$1,
+                    label: tiles[i].$2,
+                    color: tiles[i].$3,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          SizedBox(height: v(14)),
+          Text(
+            'Estimates vary with brands, portions and cooking. Not medical '
+            'advice.',
+            style: TextStyle(
+              color: AppColors.mutedGreen,
+              fontSize: AppResponsive.font(context, 13),
+              height: 1.4,
             ),
           ),
         ],
@@ -430,143 +313,143 @@ class RecipeNutritionBreakdownCard extends StatelessWidget {
   }
 }
 
-class _MacroPill extends StatelessWidget {
-  const _MacroPill({
-    required this.label,
+class _NutritionTile extends StatelessWidget {
+  const _NutritionTile({
     required this.value,
+    required this.label,
     required this.color,
   });
 
-  final String label;
   final String value;
+  final String label;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        vertical: AppResponsive.value(context, 10),
-        horizontal: AppResponsive.value(context, 8),
-      ),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 14)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: AppResponsive.font(context, 15),
-                fontWeight: FontWeight.w800,
-                color: AppColors.darkGreen,
-              ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 3)),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: AppResponsive.font(context, 10),
-              fontWeight: FontWeight.w600,
-              color: AppColors.darkGreen,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class RecipeIngredientsSection extends StatelessWidget {
-  const RecipeIngredientsSection({super.key});
-
-  static const _ingredients = [
-    ('Salmon fillets', '240 g · 2 × 120 g'),
-    ('Dry couscous', '100 g'),
-    ('Broccoli florets', '160 g'),
-    ('Cherry tomatoes', '100 g'),
-    ('Lemon', '1 · zest & juice'),
-    ('Olive oil', '2 tsp'),
-    ('Salt & black pepper', '¼ tsp each'),
-    ('Boiling water', '120 ml'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Semantics(
+      label: '$value $label',
+      excludeSemantics: true,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(
+          AppResponsive.value(context, 10),
+          AppResponsive.value(context, 10),
+          AppResponsive.value(context, 6),
+          AppResponsive.value(context, 10),
+        ),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(AppResponsive.value(context, 18)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
               child: Text(
-                'What you’ll need',
+                value,
+                maxLines: 1,
                 style: TextStyle(
-                  fontSize: AppResponsive.font(context, 18),
-                  fontWeight: FontWeight.w800,
                   color: AppColors.darkGreen,
+                  fontSize: AppResponsive.font(context, 20),
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppResponsive.value(context, 9),
-                vertical: AppResponsive.value(context, 4),
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.softGreen,
-                borderRadius: BorderRadius.circular(16),
-              ),
+            SizedBox(height: AppResponsive.value(context, 4)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
               child: Text(
-                '8 ingredients',
+                label,
+                maxLines: 1,
                 style: TextStyle(
-                  fontSize: AppResponsive.font(context, 11),
-                  fontWeight: FontWeight.w700,
                   color: AppColors.darkGreen,
+                  fontSize: AppResponsive.font(context, 12),
                 ),
               ),
             ),
           ],
         ),
-        SizedBox(height: AppResponsive.value(context, 10)),
-        Container(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(
-            horizontal: AppResponsive.value(context, 16),
-            vertical: AppResponsive.value(context, 6),
-          ),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(
-              AppResponsive.value(context, 22),
-            ),
-            border: Border.all(color: AppColors.softGreen, width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.darkGreen.withValues(alpha: 0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Column(
-            children: List.generate(_ingredients.length, (index) {
-              final item = _ingredients[index];
-              final isLast = index == _ingredients.length - 1;
-              return _RecipeIngredientRow(
-                name: item.$1,
-                amount: item.$2,
-                isLast: isLast,
-              );
-            }),
-          ),
+      ),
+    );
+  }
+}
+
+/// "What you'll need": ingredient rows with dividers, plus a notice when
+/// the recipe contains one of the user's saved allergens.
+class RecipeIngredientsSection extends StatelessWidget {
+  const RecipeIngredientsSection({super.key, this.recipe});
+
+  final Recipe? recipe;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeRecipe = recipe ?? fallbackDetailsRecipe;
+    final ingredients = activeRecipe.ingredients;
+    double v(double base) => AppResponsive.value(context, base);
+
+    Set<String> userAllergies = const {};
+    try {
+      userAllergies = BlocProvider.of<OnboardingBloc>(
+        context,
+        listen: true,
+      ).state.profile.activeAllergies;
+    } on FlutterError {
+      // No onboarding state above this widget (isolated tests).
+    }
+    final matchedAllergens = activeRecipe.allergens
+        .where(
+          (a) => userAllergies.any((ua) => ua.toLowerCase() == a.toLowerCase()),
+        )
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text('What you’ll need', style: _sectionTitleStyle(context)),
         ),
+        if (matchedAllergens.isNotEmpty) ...[
+          SizedBox(height: v(12)),
+          Container(
+            padding: EdgeInsets.all(v(12)),
+            decoration: BoxDecoration(
+              color: AppColors.peach,
+              borderRadius: BorderRadius.circular(v(18)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  color: AppColors.darkGreen,
+                  size: v(20),
+                ),
+                SizedBox(width: v(10)),
+                Expanded(
+                  child: Text(
+                    'Allergen notice: contains ${matchedAllergens.join(', ')}, '
+                    'which you’ve saved as an allergy.',
+                    style: TextStyle(
+                      color: AppColors.darkGreen,
+                      fontSize: AppResponsive.font(context, 13),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        SizedBox(height: v(8)),
+        for (var i = 0; i < ingredients.length; i++)
+          _RecipeIngredientRow(
+            // Names start with a capital (owner request, 2026-12-04).
+            name: capitalizeFirst(ingredients[i].name),
+            amount: ingredients[i].amount,
+            isLast: i == ingredients.length - 1,
+          ),
       ],
     );
   }
@@ -585,230 +468,193 @@ class _RecipeIngredientRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(vertical: AppResponsive.value(context, 11)),
-      decoration: BoxDecoration(
-        border: isLast
-            ? null
-            : const Border(
-                bottom: BorderSide(color: AppColors.cream, width: 1.5),
+    final style = TextStyle(
+      color: AppColors.darkGreen,
+      fontSize: AppResponsive.font(context, 15),
+    );
+    return Semantics(
+      label: amount.isEmpty ? name : '$name, $amount',
+      excludeSemantics: true,
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          vertical: AppResponsive.value(context, 12),
+        ),
+        decoration: BoxDecoration(
+          border: isLast
+              ? null
+              : const Border(bottom: BorderSide(color: AppColors.trackGreen)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: Text(name, style: style)),
+            if (amount.isNotEmpty) ...[
+              SizedBox(width: AppResponsive.value(context, 12)),
+              // The amount hugs the right edge and wraps past half the width.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * .5,
+                ),
+                child: Text(
+                  amount,
+                  textAlign: TextAlign.right,
+                  style: style.copyWith(fontWeight: FontWeight.w700),
+                ),
               ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: AppResponsive.value(context, 8),
-            height: AppResponsive.value(context, 8),
-            decoration: const BoxDecoration(
-              color: AppColors.lime,
-              shape: BoxShape.circle,
-            ),
-          ),
-          SizedBox(width: AppResponsive.value(context, 10)),
-          Expanded(
-            child: Text(
-              name,
-              style: TextStyle(
-                fontSize: AppResponsive.font(context, 13),
-                fontWeight: FontWeight.w600,
-                color: AppColors.darkGreen,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: AppResponsive.value(context, 8),
-              vertical: AppResponsive.value(context, 3),
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.cream,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              amount,
-              style: TextStyle(
-                fontSize: AppResponsive.font(context, 11),
-                fontWeight: FontWeight.w700,
-                color: AppColors.darkGreen,
-              ),
-            ),
-          ),
-        ],
+            ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class RecipeCookingStepsSection extends StatelessWidget {
-  const RecipeCookingStepsSection({super.key});
+/// "Prep 10 · Cook 15 min". The data may already include the words ("Prep
+/// 10", "No cook"), so they are only added when missing.
+String _recipeTiming(Recipe recipe) {
+  String part(String value, String word) {
+    final text = value.trim();
+    if (text.isEmpty) return '';
+    final lower = text.toLowerCase();
+    return lower.startsWith(word.toLowerCase()) || lower.startsWith('no ')
+        ? text
+        : '$word $text';
+  }
 
-  static const _steps = [
-    (
-      '1',
-      'Prep the oven & vegetables',
-      'Heat the oven to 200°C / 180°C fan. Pat the salmon dry. '
-          'Cut the broccoli into small florets and halve the tomatoes. '
-          'Zest and juice the lemon.',
-    ),
-    (
-      '2',
-      'Season & roast',
-      'Place salmon, broccoli and tomatoes on a lined tray. '
-          'Toss with 2 tsp olive oil, half the lemon juice, all the zest, '
-          '¼ tsp salt and ¼ tsp pepper. Roast for 12–15 min, until salmon '
-          'reaches 63°C in the thickest part and vegetables are tender.',
-    ),
-    (
-      '3',
-      'Fluff the couscous',
-      'While the tray roasts, put 100 g couscous in a heatproof bowl. '
-          'Pour over 120 ml boiling water. Cover for 5 min, or follow pack '
-          'directions, then fluff with a fork. Stir in the remaining lemon juice.',
-    ),
-    (
-      '4',
-      'Plate & enjoy',
-      'Divide couscous and vegetables equally between 2 bowls. '
-          'Add one 120 g salmon fillet to each. Serve warm. '
-          'Refrigerate leftovers within 2 hours and eat within 2 days.',
-    ),
-  ];
+  return [
+    part(recipe.prepTime, 'Prep'),
+    part(recipe.cookTime, 'Cook'),
+  ].where((p) => p.isNotEmpty).join(' · ');
+}
+
+/// "Let's get cooking" with prep/cook time and numbered steps.
+class RecipeCookingStepsSection extends StatelessWidget {
+  const RecipeCookingStepsSection({super.key, this.recipe});
+
+  final Recipe? recipe;
 
   @override
   Widget build(BuildContext context) {
+    final activeRecipe = recipe ?? fallbackDetailsRecipe;
+    final steps = activeRecipe.steps;
+    final timing = _recipeTiming(activeRecipe);
+    double v(double base) => AppResponsive.value(context, base);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
-              child: Text(
-                'Let’s get cooking',
-                style: TextStyle(
-                  fontSize: AppResponsive.font(context, 18),
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.darkGreen,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Let’s get cooking',
+                  style: _sectionTitleStyle(context),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppResponsive.value(context, 9),
-                vertical: AppResponsive.value(context, 4),
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.yellow,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.timer_outlined,
-                    size: AppResponsive.value(context, 13),
+            if (timing.isNotEmpty) ...[
+              SizedBox(width: v(8)),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * .45,
+                ),
+                child: Text(
+                  timing,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
                     color: AppColors.darkGreen,
+                    fontSize: AppResponsive.font(context, 14),
+                    fontWeight: FontWeight.w700,
                   ),
-                  SizedBox(width: AppResponsive.value(context, 4)),
-                  Text(
-                    'Prep 10 · Cook 15 min',
-                    style: TextStyle(
-                      fontSize: AppResponsive.font(context, 11),
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.darkGreen,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
           ],
         ),
-        SizedBox(height: AppResponsive.value(context, 12)),
-        ..._steps.map(
-          (step) => Padding(
-            padding: EdgeInsets.only(bottom: AppResponsive.value(context, 10)),
-            child: _RecipeStepCard(
-              number: step.$1,
-              title: step.$2,
-              description: step.$3,
-            ),
+        SizedBox(height: v(16)),
+        for (var i = 0; i < steps.length; i++) ...[
+          if (i > 0) SizedBox(height: v(18)),
+          _RecipeStepRow(
+            // Numbered by position (1…n) in the order the data provides,
+            // which is step_number order for catalog recipes.
+            number: '${i + 1}',
+            total: steps.length,
+            title: steps[i].title,
+            description: steps[i].description,
           ),
-        ),
+        ],
       ],
     );
   }
 }
 
-class _RecipeStepCard extends StatelessWidget {
-  const _RecipeStepCard({
+class _RecipeStepRow extends StatelessWidget {
+  const _RecipeStepRow({
     required this.number,
+    required this.total,
     required this.title,
     required this.description,
   });
 
   final String number;
+  final int total;
   final String title;
   final String description;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(AppResponsive.value(context, 14)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 18)),
-        border: Border.all(color: AppColors.softGreen, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    double v(double base) => AppResponsive.value(context, base);
+    final hasTitle = title.trim().isNotEmpty;
+    return Semantics(
+      label: hasTitle
+          ? 'Step $number of $total. $title. $description'
+          : 'Step $number of $total. $description',
+      excludeSemantics: true,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: AppResponsive.value(context, 28),
-            height: AppResponsive.value(context, 28),
+            width: v(28),
+            height: v(28),
             alignment: Alignment.center,
             decoration: const BoxDecoration(
-              color: AppColors.green,
+              color: AppColors.softGreen,
               shape: BoxShape.circle,
             ),
             child: Text(
               number,
               style: TextStyle(
-                fontSize: AppResponsive.font(context, 12),
+                color: AppColors.darkGreen,
+                fontSize: AppResponsive.font(context, 13),
                 fontWeight: FontWeight.w800,
-                color: Colors.white,
               ),
             ),
           ),
-          SizedBox(width: AppResponsive.value(context, 12)),
+          SizedBox(width: v(16)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: AppResponsive.font(context, 14),
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkGreen,
+                // Catalog steps have no title; only the instruction shows.
+                if (hasTitle) ...[
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: AppColors.darkGreen,
+                      fontSize: AppResponsive.font(context, 15),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                SizedBox(height: AppResponsive.value(context, 4)),
+                  SizedBox(height: v(6)),
+                ],
                 Text(
                   description,
                   style: TextStyle(
-                    fontSize: AppResponsive.font(context, 12),
-                    height: 1.45,
                     color: AppColors.mutedGreen,
+                    fontSize: AppResponsive.font(context, 14),
+                    height: 1.45,
                   ),
                 ),
               ],
@@ -821,54 +667,69 @@ class _RecipeStepCard extends StatelessWidget {
 }
 
 class RecipeActionSection extends StatelessWidget {
-  const RecipeActionSection({super.key});
+  const RecipeActionSection({super.key, this.recipe});
+
+  final Recipe? recipe;
+
+  MealPlanBloc? _maybeMealPlanBloc(BuildContext context) {
+    try {
+      return BlocProvider.of<MealPlanBloc>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final activeRecipe = recipe ?? fallbackDetailsRecipe;
+    final mealPlanBloc = _maybeMealPlanBloc(context);
+
+    double v(double base) => AppResponsive.value(context, base);
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          width: double.infinity,
-          height: AppResponsive.value(context, 48),
-          child: ElevatedButton.icon(
-            onPressed: () => AppToast.show(
-              context,
-              message: 'Meal plan feature coming soon!',
-              type: AppToastType.info,
-            ),
-            icon: Icon(
-              Icons.calendar_month_rounded,
-              size: AppResponsive.value(context, 18),
-            ),
+          height: v(56),
+          child: OutlinedButton.icon(
+            onPressed: () {
+              if (mealPlanBloc != null) {
+                showRecipeAddToPlanSheet(
+                  context,
+                  recipe: activeRecipe,
+                  mealPlanBloc: mealPlanBloc,
+                );
+              } else {
+                AppToast.show(
+                  context,
+                  message: 'Open Meal Plan from home to schedule recipes.',
+                  type: AppToastType.info,
+                );
+              }
+            },
+            icon: Icon(Icons.edit_calendar_outlined, size: v(22)),
             label: Text(
               'Add to Meal Plan',
               style: TextStyle(
-                fontSize: AppResponsive.font(context, 14),
-                fontWeight: FontWeight.w700,
+                fontSize: AppResponsive.font(context, 16),
+                fontWeight: FontWeight.w800,
               ),
             ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.green,
-              foregroundColor: Colors.white,
-              elevation: 0,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.darkGreen,
+              side: const BorderSide(color: AppColors.borderGreen),
               shape: const StadiumBorder(),
             ),
           ),
         ),
-        SizedBox(height: AppResponsive.value(context, 10)),
-        Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: AppResponsive.value(context, 10),
-          ),
-          child: Text(
-            'Review serving, date and meal before confirming. '
-            'Saving or planning doesn’t log consumption.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: AppResponsive.font(context, 11),
-              height: 1.4,
-              color: AppColors.mutedGreen,
-            ),
+        SizedBox(height: v(12)),
+        Text(
+          'Review serving, date and meal before confirming. Saving or '
+          'planning doesn’t log consumption.',
+          style: TextStyle(
+            color: AppColors.mutedGreen,
+            fontSize: AppResponsive.font(context, 13),
+            height: 1.4,
           ),
         ),
       ],

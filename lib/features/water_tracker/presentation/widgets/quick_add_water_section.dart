@@ -10,6 +10,8 @@ class QuickAddWaterSection extends StatelessWidget {
     required this.onAddWater,
   });
 
+  static const List<int> amountsMl = [150, 250, 500];
+
   final int selectedAmountMl;
   final ValueChanged<int> onAddWater;
 
@@ -24,34 +26,23 @@ class QuickAddWaterSection extends StatelessWidget {
             color: AppColors.darkGreen,
             fontSize: AppResponsive.font(context, 16),
             fontWeight: FontWeight.w800,
+            height: 1.45,
           ),
         ),
         SizedBox(height: AppResponsive.value(context, 10)),
         Row(
           children: [
-            Expanded(
-              child: _QuickAddButton(
-                amountMl: 150,
-                isSelected: selectedAmountMl == 150,
-                onTap: () => onAddWater(150),
+            for (final amount in amountsMl) ...[
+              if (amount != amountsMl.first)
+                SizedBox(width: AppResponsive.value(context, 8)),
+              Expanded(
+                child: _QuickAddButton(
+                  amountMl: amount,
+                  isSelected: selectedAmountMl == amount,
+                  onTap: () => onAddWater(amount),
+                ),
               ),
-            ),
-            SizedBox(width: AppResponsive.value(context, 10)),
-            Expanded(
-              child: _QuickAddButton(
-                amountMl: 250,
-                isSelected: selectedAmountMl == 250,
-                onTap: () => onAddWater(250),
-              ),
-            ),
-            SizedBox(width: AppResponsive.value(context, 10)),
-            Expanded(
-              child: _QuickAddButton(
-                amountMl: 500,
-                isSelected: selectedAmountMl == 500,
-                onTap: () => onAddWater(500),
-              ),
-            ),
+            ],
           ],
         ),
       ],
@@ -73,46 +64,57 @@ class _QuickAddButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final backgroundColor = isSelected
-        ? AppColors.darkGreen
-        : AppColors.softGreen;
-    final textColor = isSelected ? Colors.white : AppColors.darkGreen;
-    final plusColor = isSelected ? AppColors.lime : AppColors.darkGreen;
+        ? AppColors.green
+        : AppColors.surfaceGreen;
+    final textColor = isSelected ? Colors.white : AppColors.green;
+    final iconColor = isSelected ? AppColors.lime : AppColors.green;
+    final radius = BorderRadius.circular(AppResponsive.value(context, 16));
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppResponsive.value(context, 16)),
-        child: Ink(
-          height: AppResponsive.value(context, 68),
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(
-              AppResponsive.value(context, 16),
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: 'Add $amountMl ml water',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Ink(
+            // Grows with large text instead of clipping the label.
+            padding: EdgeInsets.symmetric(
+              vertical: AppResponsive.value(context, 4),
             ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '+',
-                style: TextStyle(
-                  color: plusColor,
-                  fontSize: AppResponsive.font(context, 16),
-                  fontWeight: FontWeight.w800,
-                  height: 1,
-                ),
+            decoration: BoxDecoration(
+              color: backgroundColor,
+              borderRadius: radius,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: AppResponsive.value(context, 64 - 8),
               ),
-              SizedBox(height: AppResponsive.value(context, 2)),
-              Text(
-                '$amountMl ml',
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: AppResponsive.font(context, 13),
-                  fontWeight: FontWeight.w800,
-                ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.add,
+                    color: iconColor,
+                    size: AppResponsive.value(context, 16),
+                  ),
+                  SizedBox(height: AppResponsive.value(context, 3)),
+                  Text(
+                    '$amountMl ml',
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: AppResponsive.font(context, 13),
+                      fontWeight: FontWeight.w700,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

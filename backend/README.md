@@ -9,9 +9,19 @@ inside the Flutter client:
 - AI output schema validation and safety filters.
 - Server-side aggregation or scheduled jobs.
 
-The current repository does not select Firebase Functions, Supabase Edge
-Functions, or another provider yet, so this is a documented scaffold rather
-than an active backend. Select one provider before adding runtime code.
+The one active server-side entry point is the Supabase Edge Function
+`supabase/functions/ai-chat/` (Gemini proxy, approved by the owner on
+2026-12-01); see
+[`docs/ai-assistant-architecture.md`](../docs/ai-assistant-architecture.md).
+It answers chat questions and, in `scan` mode, meal photos. It is a stateless proxy: it stores nothing and keeps the model key as a
+secret. The other folders below remain a documented scaffold. Select a
+provider with the owner before adding other runtime code.
+
+The app already uses Firebase Authentication, Cloud Firestore (per-user data
+under `users/{uid}`), and Supabase (read-only recipe catalog) directly from the
+client; see [`docs/user-data-architecture.md`](../docs/user-data-architecture.md).
+Account deletion is client-side by owner decision, so nothing here is
+required for it.
 
 ## Security rules
 
@@ -21,11 +31,12 @@ than an active backend. Select one provider before adding runtime code.
 - Keep provider credentials in the deployment environment.
 - Add rate limits, timeout handling, and an explicit unavailable fallback.
 
-## Planned folders
+## Folders
 
 ```text
 backend/
-  functions/  protected HTTP or callable entry points
+  supabase/functions/ai-chat/  Gemini proxy (index.ts, logic.ts, tests)
+  functions/  protected HTTP or callable entry points (planned)
   prompts/    versioned prompts without credentials
   schemas/    request/response and AI output schemas
   tests/      backend and AI evaluation tests
