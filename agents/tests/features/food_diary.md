@@ -135,3 +135,18 @@ The shared clip still showed red in the card's rounded corners while swiping.
 "Delete" as its own rounded pill on the right, growing with the swipe with an
 8 px gap. Test: "the red delete pill is separate from the swiping card"
 (failed first: the red started at the card's left edge).
+
+## Meal type from the meal order (owner decision, 2026-12-04)
+
+The meal type of a new entry no longer comes from the clock, because people
+sleep at different hours. `MealSlotResolver` (meals domain) starts the
+user's eating day after the last gap of 6 hours or more without eating
+(sleep): its first meal is Breakfast, then Lunch, then Dinner, then Snacks
+(snacks do not move the order on; a skipped meal does not come back). With
+nothing ever logged, the clock decides. It is used for new, scanned and
+manual entries (MealsBloc, Add food, Review), Home's suggestion and "Add to
+diary", the chat's meal slot and "Add to diary", and Progress tips. The user
+can still change the type. Tests: `meal_slot_resolver_test.dart` (rule cases
+and MealsBloc: breakfast an hour ago gives Lunch at any hour, which failed
+with the clock rule at 6:30 PM), and the suggestion case in
+`food_diary_test.dart`.

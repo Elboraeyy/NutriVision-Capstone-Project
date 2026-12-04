@@ -8,7 +8,6 @@ import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../meals/domain/entities/logged_meal.dart';
-import '../../../meals/domain/entities/meal_draft.dart';
 import '../../../meals/domain/entities/meal_food_item.dart';
 import '../../../meals/domain/entities/meal_nutrition.dart';
 import '../../../meals/presentation/bloc/meals_bloc.dart';
@@ -25,6 +24,7 @@ import '../bloc/ai_assistant_bloc.dart';
 import '../widgets/ai_conversation_widgets.dart';
 import '../widgets/ai_generated_recipe_mapper.dart';
 import '../../../../core/utils/calendar_days.dart';
+import '../../../meals/domain/services/meal_slot_resolver.dart';
 
 /// AI Conversation (Figma "AI Conversation", 206:6461, route `ai-chat`).
 ///
@@ -175,8 +175,13 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
   static const _slots = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 
   /// The meal slot the user asked about in [question] ("…for dinner?"),
-  /// else the recipe's first slot, else the slot for the current time.
-  static String _slotFor(Recipe recipe, {String question = ''}) {
+  /// else the recipe's first slot, else [next], the next meal by the order
+  /// of what was eaten.
+  static String _slotFor(
+    Recipe recipe, {
+    String question = '',
+    required String next,
+  }) {
     final asked = question.toLowerCase();
     for (final slot in _slots) {
       if (asked.contains(slot.toLowerCase())) return slot;
@@ -186,7 +191,7 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
         return slot;
       }
     }
-    return MealDraft.inferCategoryForTime(DateTime.now());
+    return next;
   }
 
   /// The user message answered by the assistant message at [index].
@@ -482,6 +487,10 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
       for (final id in message.suggestedRecipeIds)
         ...recipes.where((r) => r.id == id).take(1),
     ];
+    final next = MealSlotResolver.nextSlot(
+      _maybeRead<MealsBloc>(context)?.state.meals ?? const [],
+      DateTime.now(),
+    );
     final hasGenerated = message.generatedRecipes.isNotEmpty;
     final localNote = message.fromAi
         ? null
@@ -495,7 +504,7 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
         'Checked against the ingredients the recipes list, which may be '
         'incomplete. Always read the label for allergens.'
         '${hasGenerated ? ' Recipes written by the AI have estimated values.' : ''}';
-    final firstSlot = _slotFor(found.first, question: question);
+    final firstSlot = _slotFor(found.first, question: question, next: next);
     return [
       AiAssistantBubble(
         text: message.text,
@@ -506,7 +515,7 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
         Builder(
           builder: (context) {
             final recipe = found[i];
-            final slot = _slotFor(recipe, question: question);
+            final slot = _slotFor(recipe, question: question, next: next);
             final slotName = slot.toLowerCase();
             final isLast = i == found.length - 1;
             return AppMealSuggestionCard(
@@ -530,7 +539,7 @@ class _AiConversationScreenState extends State<AiConversationScreen> {
               onRefresh: canRefresh && isLast
                   ? () => _send(
                       'Could you suggest another '
-                      '${_slotFor(found.first, question: question).toLowerCase()}?',
+                      '${_slotFor(found.first, question: question, next: next).toLowerCase()}?',
                     )
                   : null,
               refreshLabel: 'Suggest another ${firstSlot.toLowerCase()}',

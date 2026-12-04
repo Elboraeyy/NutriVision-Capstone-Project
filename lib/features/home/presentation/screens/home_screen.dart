@@ -19,7 +19,6 @@ import '../../../../core/widgets/app_shrinking_pinned_card.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../auth/presentation/bloc/auth_session_bloc.dart';
 import '../../../meals/domain/entities/logged_meal.dart';
-import '../../../meals/domain/entities/meal_draft.dart';
 import '../../../meals/domain/entities/meal_food_item.dart';
 import '../../../meals/domain/entities/meal_nutrition.dart';
 import '../../../meals/presentation/bloc/meals_bloc.dart';
@@ -31,6 +30,7 @@ import '../../../water_tracker/presentation/bloc/water_bloc.dart';
 import '../../../../core/widgets/app_motion.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../profile/presentation/bloc/profile_identity_bloc.dart';
+import '../../../meals/domain/services/meal_slot_resolver.dart';
 
 part '../widgets/home_widgets.dart';
 

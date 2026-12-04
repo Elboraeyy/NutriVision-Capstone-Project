@@ -11,6 +11,7 @@ import '../../../water_tracker/domain/repositories/water_repository.dart';
 import '../../domain/entities/home_dashboard.dart';
 import '../services/home_suggestion_ranker.dart';
 import '../../domain/repositories/home_repository.dart';
+import '../../../meals/domain/services/meal_slot_resolver.dart';
 
 /// Aggregates real user nutrition targets, logged meals, hydration, and
 /// personalized safe meal suggestions for the Home dashboard.
@@ -139,7 +140,9 @@ class InMemoryHomeRepository implements HomeRepository {
           meal.recipeId!,
     };
     final suggestion = await _buildSuggestion(
-      hour: now.hour,
+      // The next meal by the order of what was eaten, not the clock (owner
+      // decision, 2026-12-04).
+      mealSlot: MealSlotResolver.nextSlot(allMeals, now),
       recentRecipeIds: recentRecipeIds,
       remainingCalories: remainingCalories,
       remainingProtein: goalProtein > consumedProtein
@@ -174,7 +177,7 @@ class InMemoryHomeRepository implements HomeRepository {
   }
 
   Future<MealSuggestion?> _buildSuggestion({
-    required int hour,
+    required String mealSlot,
     Set<String> recentRecipeIds = const {},
     required int remainingCalories,
     required int remainingProtein,
@@ -191,7 +194,6 @@ class InMemoryHomeRepository implements HomeRepository {
     }
     if (recipes.isEmpty) return null;
 
-    final mealSlot = _slotForHour(hour);
     final tagLabel = switch (mealSlot) {
       'Breakfast' => 'For breakfast',
       'Lunch' => 'For lunch',
@@ -257,13 +259,6 @@ class InMemoryHomeRepository implements HomeRepository {
     if (hour < 12) return 'Good morning, ';
     if (hour < 17) return 'Good afternoon, ';
     return 'Good evening, ';
-  }
-
-  String _slotForHour(int hour) {
-    if (hour >= 5 && hour < 11) return 'Breakfast';
-    if (hour >= 11 && hour < 16) return 'Lunch';
-    if (hour >= 16 && hour < 22) return 'Dinner';
-    return 'Snack';
   }
 
   void dispose() {

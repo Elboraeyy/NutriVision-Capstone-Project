@@ -153,17 +153,13 @@ void main() {
       );
     });
 
-    test('slots are read from English and Arabic, and from the hour', () {
+    test('slots are read from English and Arabic', () {
       expect(AiRecipeRanker.slotFromQuestion('What for lunch?'), 'Lunch');
       expect(AiRecipeRanker.slotFromQuestion('عايزة فطار خفيف'), 'Breakfast');
       expect(AiRecipeRanker.slotFromQuestion('اقترح عشاء'), 'Dinner');
       expect(AiRecipeRanker.slotFromQuestion('وجبة خفيفة'), 'Snack');
       expect(AiRecipeRanker.slotFromQuestion('hello'), isNull);
 
-      expect(AiRecipeRanker.slotForTime(DateTime(2026, 1, 1, 8)), 'Breakfast');
-      expect(AiRecipeRanker.slotForTime(DateTime(2026, 1, 1, 13)), 'Lunch');
-      expect(AiRecipeRanker.slotForTime(DateTime(2026, 1, 1, 19)), 'Dinner');
-      expect(AiRecipeRanker.slotForTime(DateTime(2026, 1, 1, 3)), 'Late night');
       expect(AiRecipeRanker.recipeSlotFor('Late night'), 'Snack');
     });
   });

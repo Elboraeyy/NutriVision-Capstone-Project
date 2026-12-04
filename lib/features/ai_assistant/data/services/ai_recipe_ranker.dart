@@ -88,16 +88,6 @@ abstract final class AiRecipeRanker {
     return null;
   }
 
-  /// The slot for the hour of [time]; late nights and early mornings are
-  /// "Late night", which suggests something light.
-  static String slotForTime(DateTime time) {
-    final hour = time.hour;
-    if (hour >= 5 && hour < 11) return 'Breakfast';
-    if (hour >= 11 && hour < 16) return 'Lunch';
-    if (hour >= 16 && hour < 22) return 'Dinner';
-    return 'Late night';
-  }
-
   /// The meal types of recipes that suit [slot] ("Late night" suits snacks).
   static String recipeSlotFor(String slot) =>
       slot == 'Late night' ? 'Snack' : slot;
