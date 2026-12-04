@@ -6,13 +6,12 @@ const double _kHomeHeaderHeight = 178;
 const double _kNutritionCardTop = 106;
 const double _kNutritionCardHeight = 244;
 
-/// Height of the compact nutrition card pinned after scrolling down.
+/// Height of the compact nutrition card pinned at the top.
 const double _kCompactNutritionCardHeight = 70;
 
-/// Scroll offsets that pin and unpin the compact card, once the full card
-/// has scrolled under the pinned header; the gap keeps it from flickering.
-const double _kPinAfter = 240;
-const double _kUnpinBefore = 180;
+/// How much closer the card may come back before it grows again; keeps it
+/// from flickering at the top edge.
+const double _kUnpinSlack = 4;
 const double _kHomeSidePadding = 20;
 const double _kHomeCardRadius = 30;
 
@@ -21,10 +20,11 @@ final NumberFormat _homeNumberFormat = NumberFormat.decimalPattern();
 String _formatNumber(int value) => _homeNumberFormat.format(value);
 
 /// The Home dashboard: green header, the scrollable content, the floating
-/// navigation, and the nutrition card overlaid on top. Like Progress (owner
-/// request, 2026-12-04), the header and the full card move up with the page;
-/// once they have gone, a green header and the compact card slide in and stay
-/// at the top. Tapping the compact card returns to the top.
+/// navigation, and the nutrition card overlaid on top (owner request,
+/// 2026-12-04). The green header stays still while the page scrolls under
+/// it; the nutrition card moves up with the page, and once it reaches the
+/// top of the screen it shrinks into a compact card that stays there.
+/// Tapping the compact card returns to the top.
 class _HomeLayout extends StatefulWidget {
   const _HomeLayout({
     required this.dashboard,
@@ -62,11 +62,19 @@ class _HomeLayoutState extends State<_HomeLayout> {
     super.dispose();
   }
 
+  /// How far the page scrolls before the card reaches the top of the screen.
+  double get _travel =>
+      AppResponsive.value(context, _kNutritionCardTop) -
+      AppResponsive.value(context, AppShrinkingPinnedCard.topGap);
+
+  double get _offset =>
+      _scroll.hasClients ? _scroll.offset.clamp(0.0, double.infinity) : 0.0;
+
   void _onScroll() {
-    final offset = _scroll.offset;
+    final offset = _offset;
     final pinned = _pinned
-        ? offset > AppResponsive.value(context, _kUnpinBefore)
-        : offset > AppResponsive.value(context, _kPinAfter);
+        ? offset > _travel - AppResponsive.value(context, _kUnpinSlack)
+        : offset >= _travel;
     if (pinned != _pinned) setState(() => _pinned = pinned);
   }
 
@@ -83,75 +91,99 @@ class _HomeLayoutState extends State<_HomeLayout> {
     }
   }
 
-  /// Moves [child] up by how far the page has scrolled, so it scrolls with
-  /// the page while staying in the overlay.
-  Widget _scrollingWithPage(Widget child) => AnimatedBuilder(
-    animation: _scroll,
-    child: child,
-    builder: (context, child) {
-      final offset = _scroll.hasClients
-          ? _scroll.offset.clamp(0.0, double.infinity)
-          : 0.0;
-      return Transform.translate(offset: Offset(0, -offset), child: child);
-    },
-  );
-
   @override
   Widget build(BuildContext context) {
-    final topInset = MediaQuery.paddingOf(context).top;
+    final summary = widget.dashboard.nutrition;
     return AppOverlayScaffold(
-      // The header has a fixed height behind the floating card, so its text
-      // scales less than the scrollable content.
-      header: _scrollingWithPage(
-        MediaQuery.withClampedTextScaling(
+      // The header stays still. Its text fades as the card rises over it.
+      header: AnimatedBuilder(
+        animation: _scroll,
+        // Fixed height behind the card: its text scales less than the page.
+        builder: (context, child) => MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.15,
           child: _HomeHeader(
             dashboard: widget.dashboard,
             userName: widget.userName,
+            contentOpacity: (1 - _offset / _travel).clamp(0.0, 1.0),
           ),
         ),
       ),
-      body: _HomeBody(
-        dashboard: widget.dashboard,
-        scrollController: _scroll,
-        onScrollToTop: _scrollToTop,
-        onScanMeal: widget.onScanMeal,
-        selectedTab: widget.selectedTab,
-        onTabSelected: widget.onTabSelected,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: _HomeBody(
+              dashboard: widget.dashboard,
+              scrollController: _scroll,
+              onScrollToTop: _scrollToTop,
+              onScanMeal: widget.onScanMeal,
+              selectedTab: widget.selectedTab,
+              onTabSelected: widget.onTabSelected,
+            ),
+          ),
+          // While pinned, the rest of the full card keeps scrolling with the
+          // page under the header, so no gap is left where it was.
+          if (_pinned)
+            Positioned(
+              top: AppOverlayScaffold.contentTop(context, _kNutritionCardTop),
+              left: AppResponsive.value(context, _kHomeSidePadding),
+              right: AppResponsive.value(context, _kHomeSidePadding),
+              child: ExcludeSemantics(
+                child: AnimatedBuilder(
+                  animation: _scroll,
+                  child: _FloatingNutritionCard(
+                    summary: summary,
+                    onOpenDiary: () => context.goNamed('food-diary'),
+                  ),
+                  builder: (context, child) => Transform.translate(
+                    offset: Offset(0, -_offset),
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
       foregrounds: [
-        // Always drawn: under the pinned header it keeps moving with the
-        // page, so it is already in place when the header slides away.
+        // The full card moves up with the page over the header; while
+        // pinned, the shrunk card at the top takes its place.
         Positioned(
           top: AppOverlayScaffold.contentTop(context, _kNutritionCardTop),
           left: AppResponsive.value(context, _kHomeSidePadding),
           right: AppResponsive.value(context, _kHomeSidePadding),
-          child: _scrollingWithPage(
-            _FloatingNutritionCard(
-              summary: widget.dashboard.nutrition,
-              // Its totals come from the Diary, so it opens it.
-              onOpenDiary: () => context.goNamed('food-diary'),
+          child: Visibility(
+            visible: !_pinned,
+            maintainState: true,
+            maintainAnimation: true,
+            maintainSize: true,
+            child: AnimatedBuilder(
+              animation: _scroll,
+              // Dragging the card scrolls the page too.
+              child: AppScrollForwarder(
+                controller: _scroll,
+                child: _FloatingNutritionCard(
+                  summary: summary,
+                  // Its totals come from the Diary, so it opens it.
+                  onOpenDiary: () => context.goNamed('food-diary'),
+                ),
+              ),
+              builder: (context, child) => Transform.translate(
+                offset: Offset(0, -_offset),
+                child: child,
+              ),
             ),
           ),
         ),
-        // The status bar stays green while the header scrolls away.
         Positioned(
           top: 0,
           left: 0,
           right: 0,
-          height: topInset,
-          child: const ColoredBox(color: AppColors.green),
-        ),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: AppPinnedSummaryHeader(
-            title: 'Today',
-            visible: _pinned,
-            summaryHeight: _kCompactNutritionCardHeight,
-            summary: _CompactNutritionCard(
-              summary: widget.dashboard.nutrition,
+          child: AppShrinkingPinnedCard(
+            pinned: _pinned,
+            fullHeight: AppResponsive.value(context, _kNutritionCardHeight),
+            compactHeight: _kCompactNutritionCardHeight,
+            full: _NutritionCard(summary: summary),
+            compact: _CompactNutritionCard(
+              summary: summary,
               onTap: _scrollToTop,
             ),
           ),
@@ -218,10 +250,17 @@ class _HomeBody extends StatelessWidget {
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({required this.dashboard, required this.userName});
+  const _HomeHeader({
+    required this.dashboard,
+    required this.userName,
+    this.contentOpacity = 1,
+  });
 
   final HomeDashboard dashboard;
   final String? userName;
+
+  /// The text fades out as the nutrition card rises over the header.
+  final double contentOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -248,62 +287,72 @@ class _HomeHeader extends StatelessWidget {
         ),
       ),
       alignment: Alignment.topLeft,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: AppResponsive.value(context, 40),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'NutriVision',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: AppResponsive.font(context, 15),
-                    fontWeight: FontWeight.w700,
-                  ),
+      child: IgnorePointer(
+        ignoring: contentOpacity < .5,
+        child: Opacity(
+          opacity: contentOpacity,
+          child: _headerContent(context, name),
+        ),
+      ),
+    );
+  }
+
+  Widget _headerContent(BuildContext context, String name) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: AppResponsive.value(context, 40),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'NutriVision',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: AppResponsive.font(context, 15),
+                  fontWeight: FontWeight.w700,
                 ),
-                _ProfileAvatarButton(onTap: () => context.go('/profile')),
+              ),
+              _ProfileAvatarButton(onTap: () => context.go('/profile')),
+            ],
+          ),
+        ),
+        SizedBox(height: AppResponsive.value(context, 4)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: dashboard.greetingLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w300),
+                ),
+                TextSpan(
+                  text: '$name.',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
               ],
             ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 4)),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: dashboard.greetingLabel,
-                    style: const TextStyle(fontWeight: FontWeight.w300),
-                  ),
-                  TextSpan(
-                    text: '$name.',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ],
-              ),
-              maxLines: 1,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: AppResponsive.font(context, 29),
-                height: 1.13,
-              ),
-            ),
-          ),
-          SizedBox(height: AppResponsive.value(context, 6)),
-          Text(
-            dashboard.dayLabel,
+            maxLines: 1,
             style: TextStyle(
-              color: AppColors.softGreen,
-              fontSize: AppResponsive.font(context, 12),
+              color: Colors.white,
+              fontSize: AppResponsive.font(context, 29),
+              height: 1.13,
             ),
           ),
-        ],
-      ),
+        ),
+        SizedBox(height: AppResponsive.value(context, 6)),
+        Text(
+          dashboard.dayLabel,
+          style: TextStyle(
+            color: AppColors.softGreen,
+            fontSize: AppResponsive.font(context, 12),
+          ),
+        ),
+      ],
     );
   }
 }

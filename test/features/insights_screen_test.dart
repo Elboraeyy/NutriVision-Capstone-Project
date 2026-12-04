@@ -151,6 +151,13 @@ Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
     200,
     scrollable: find.byType(Scrollable).first,
   );
+  // The header is fixed above the page (owner request, 2026-12-04): bring
+  // the target to the middle of the screen, out from under it.
+  await tester.runAsync(
+    () => Scrollable.ensureVisible(tester.element(finder), alignment: .5),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
 Future<void> _choosePeriod(WidgetTester tester, ProgressRange range) async {

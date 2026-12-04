@@ -5,36 +5,44 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_progress_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
-import '../../../../core/widgets/app_pinned_summary_header.dart';
+import '../../../../core/widgets/app_scroll_forwarder.dart';
+import '../../../../core/widgets/app_shrinking_pinned_card.dart';
 import '../../domain/entities/nutrient_comparison.dart';
 
-/// Progress and Nutrition insights frame (owner request, 2026-12-03): the
-/// page scrolls with its full header and nutrition card; once the card has
-/// scrolled away, a green header with [title] stays fixed at the top with a
-/// compact summary of [comparisons] under it. Tapping the summary returns to
-/// the top.
+/// Progress and Nutrition insights frame (owner request, 2026-12-04, same
+/// as Home): the green header stays still while the page scrolls under it.
+/// The page's nutrition card (wrapped with the `pinnable` callback of [body])
+/// moves up with the page over the header, and once it reaches the top of
+/// the screen it shrinks into a compact summary of [comparisons] that stays
+/// there. Tapping the summary returns to the top.
 class ProgressScrollFrame extends StatefulWidget {
   const ProgressScrollFrame({
     super.key,
-    required this.title,
     required this.comparisons,
+    required this.header,
     required this.body,
     required this.navigation,
   });
 
-  final String title;
-
   /// Empty while loading: nothing is pinned then.
   final List<NutrientComparison> comparisons;
 
-  /// The scrollable page, built on the frame's controller.
-  final Widget Function(ScrollController controller) body;
+  /// The fixed green header; its content fades by the given opacity as the
+  /// card rises over it.
+  final Widget Function(double contentOpacity) header;
+
+  /// The scrollable page, built on the frame's controller. Wrap the
+  /// nutrition card with `pinnable` so it can rise over the header and
+  /// shrink at the top.
+  final Widget Function(
+    ScrollController controller,
+    Widget Function(Widget card) pinnable,
+  )
+  body;
   final Widget navigation;
 
-  /// Scroll offsets (390 reference) that pin and unpin the summary; the gap
-  /// keeps it from flickering at the edge.
-  static const double pinAfter = 220;
-  static const double unpinBefore = 160;
+  /// Height of the compact summary at the 390 reference width.
+  static const double compactHeight = 66;
 
   @override
   State<ProgressScrollFrame> createState() => _ProgressScrollFrameState();
@@ -42,7 +50,13 @@ class ProgressScrollFrame extends StatefulWidget {
 
 class _ProgressScrollFrameState extends State<ProgressScrollFrame> {
   final _scroll = ScrollController();
+  final _cardKey = GlobalKey();
+  final _overlayKey = GlobalKey();
   bool _pinned = false;
+
+  /// The page's card and where it sits in the page (scroll offset 0).
+  Widget? _card;
+  Rect? _cardRect;
 
   @override
   void initState() {
@@ -58,12 +72,73 @@ class _ProgressScrollFrameState extends State<ProgressScrollFrame> {
     super.dispose();
   }
 
+  double get _offset =>
+      _scroll.hasClients ? _scroll.offset.clamp(0.0, double.infinity) : 0.0;
+
+  /// How far the page scrolls before the card reaches the top of the screen.
+  double? get _travel {
+    final rect = _cardRect;
+    if (rect == null) return null;
+    return rect.top - AppShrinkingPinnedCard.pinnedTop(context);
+  }
+
   void _onScroll() {
-    final offset = _scroll.offset;
+    final travel = _travel;
+    if (travel == null || widget.comparisons.isEmpty) return;
+    final offset = _offset;
     final pinned = _pinned
-        ? offset > AppResponsive.value(context, ProgressScrollFrame.unpinBefore)
-        : offset > AppResponsive.value(context, ProgressScrollFrame.pinAfter);
+        ? offset > travel - AppResponsive.value(context, 4)
+        : offset >= travel;
     if (pinned != _pinned) setState(() => _pinned = pinned);
+  }
+
+  /// Reads where the page laid the card out, after each frame that built it.
+  void _measure() {
+    if (!mounted) return;
+    final box = _cardKey.currentContext?.findRenderObject() as RenderBox?;
+    final frame = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize || frame == null) {
+      if (_cardRect != null) setState(() => _cardRect = null);
+      return;
+    }
+    // Relative to this frame, so a route transition moving the whole
+    // screen does not shift it.
+    final global = box.localToGlobal(Offset.zero, ancestor: frame);
+    // While the card is drawn above the header, the page holds a placeholder
+    // of its size; the drawn card gives the height.
+    final overlay =
+        _overlayKey.currentContext?.findRenderObject() as RenderBox?;
+    final height = overlay != null && overlay.attached && overlay.hasSize
+        ? overlay.size.height
+        : box.size.height;
+    final rect = Rect.fromLTWH(
+      global.dx,
+      global.dy + _offset,
+      box.size.width,
+      height,
+    );
+    final old = _cardRect;
+    if (old == null ||
+        (old.top - rect.top).abs() > .5 ||
+        (old.height - rect.height).abs() > .5 ||
+        (old.left - rect.left).abs() > .5 ||
+        (old.width - rect.width).abs() > .5) {
+      setState(() => _cardRect = rect);
+      _onScroll();
+    }
+  }
+
+  Widget _pinnable(Widget card) {
+    _card = card;
+    final rect = _cardRect;
+    // The card itself is in the page until it is measured, and while pinned
+    // (then it scrolls on under the header, leaving no gap). Otherwise it is
+    // drawn above the header and the page keeps its space.
+    final inPage = rect == null || _pinned;
+    return KeyedSubtree(
+      key: _cardKey,
+      child: inPage ? card : SizedBox(height: rect.height),
+    );
   }
 
   void _toTop() {
@@ -81,32 +156,66 @@ class _ProgressScrollFrameState extends State<ProgressScrollFrame> {
 
   @override
   Widget build(BuildContext context) {
-    final show = _pinned && widget.comparisons.isNotEmpty;
+    _card = null;
+    final body = widget.body(_scroll, _pinnable);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    final card = _card;
+    final rect = _card == null ? null : _cardRect;
+    final hasSummary = widget.comparisons.isNotEmpty && card != null;
     // The page's controller is the primary one, so tapping the current tab
     // still returns to the top.
     return PrimaryScrollController(
       controller: _scroll,
       child: AppOverlayScaffold(
-        // A strip behind the status bar is always green.
-        header: Container(
-          height: MediaQuery.paddingOf(context).top,
-          color: AppColors.green,
+        header: AnimatedBuilder(
+          animation: _scroll,
+          builder: (context, _) {
+            final travel = _travel;
+            final opacity = travel == null || travel <= 0
+                ? 1.0
+                : (1 - _offset / travel).clamp(0.0, 1.0);
+            return widget.header(opacity);
+          },
         ),
-        body: widget.body(_scroll),
+        body: body,
         foregrounds: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: AppPinnedSummaryHeader(
-              title: widget.title,
-              visible: show,
-              summary: _CompactSummary(
-                comparisons: widget.comparisons,
-                onTap: _toTop,
+          // Keyed: the list changes when the copy goes, and the shrinking
+          // card must keep its state to animate.
+          if (card != null && rect != null && !_pinned)
+            Positioned(
+              key: const ValueKey('card-over-header'),
+              top: 0,
+              left: rect.left,
+              width: rect.width,
+              child: AnimatedBuilder(
+                animation: _scroll,
+                child: AppScrollForwarder(
+                  controller: _scroll,
+                  child: KeyedSubtree(key: _overlayKey, child: card),
+                ),
+                builder: (context, child) => Transform.translate(
+                  offset: Offset(0, rect.top - _offset),
+                  child: child,
+                ),
               ),
             ),
-          ),
+          if (hasSummary && rect != null)
+            Positioned(
+              key: const ValueKey('shrinking-card'),
+              top: 0,
+              left: 0,
+              right: 0,
+              child: AppShrinkingPinnedCard(
+                pinned: _pinned,
+                fullHeight: rect.height,
+                compactHeight: ProgressScrollFrame.compactHeight,
+                full: card,
+                compact: _CompactSummary(
+                  comparisons: widget.comparisons,
+                  onTap: _toTop,
+                ),
+              ),
+            ),
           widget.navigation,
         ],
       ),

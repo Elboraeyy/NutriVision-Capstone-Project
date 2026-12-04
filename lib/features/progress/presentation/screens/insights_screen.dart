@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/theme/app_system_ui.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
+import '../../../../core/widgets/app_overlay_scaffold.dart';
 import '../../domain/entities/nutrient_comparison.dart';
 import '../../domain/entities/progress_snapshot.dart';
 import '../bloc/progress_bloc.dart';
@@ -151,9 +152,22 @@ class InsightsScreen extends StatelessWidget {
       value: AppSystemUi.greenHeader,
       child: BlocBuilder<ProgressBloc, ProgressState>(
         builder: (context, state) => ProgressScrollFrame(
-          title: 'Nutrition insights',
           comparisons: state.snapshot?.comparisons ?? const [],
-          body: (controller) => _buildBody(context, state, controller),
+          header: (contentOpacity) => ProgressTabHeader(
+            title: 'Nutrition insights.',
+            subtitle: 'Small, practical steps. No guesswork.',
+            bodyHeight: headerHeight,
+            backLabel: 'Progress',
+            onBack: () => _goBack(context),
+            onProfileTap: () => _onNavSelected(context, 4),
+            contentOpacity: contentOpacity,
+            bottom: InsightsPeriodPill(
+              label: periodLabel(state.selectedRange, DateTime.now()),
+              onTap: () => _openPeriodPicker(context, state.selectedRange),
+            ),
+          ),
+          body: (controller, pinnable) =>
+              _buildBody(context, state, controller, pinnable),
           navigation: Positioned(
             left: AppResponsive.value(context, 14),
             right: AppResponsive.value(context, 14),
@@ -172,6 +186,7 @@ class InsightsScreen extends StatelessWidget {
     BuildContext context,
     ProgressState state,
     ScrollController controller,
+    Widget Function(Widget card) pinnable,
   ) {
     double v(double base) => AppResponsive.value(context, base);
     final today = DateTime.now();
@@ -185,7 +200,7 @@ class InsightsScreen extends StatelessWidget {
 
     final Widget content;
     if (ready) {
-      content = _buildCards(context, snapshot, today);
+      content = _buildCards(context, snapshot, today, pinnable);
     } else if (failed) {
       content = Container(
         padding: EdgeInsets.all(v(20)),
@@ -241,17 +256,9 @@ class InsightsScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ProgressTabHeader(
-            title: 'Nutrition insights.',
-            subtitle: 'Small, practical steps. No guesswork.',
-            bodyHeight: headerHeight,
-            backLabel: 'Progress',
-            onBack: () => _goBack(context),
-            onProfileTap: () => _onNavSelected(context, 4),
-            bottom: InsightsPeriodPill(
-              label: periodLabel(range, today),
-              onTap: () => _openPeriodPicker(context, range),
-            ),
+          // Room for the header, fixed above the page.
+          SizedBox(
+            height: AppOverlayScaffold.contentTop(context, headerHeight),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(v(20), v(12), v(20), 0),
@@ -266,6 +273,7 @@ class InsightsScreen extends StatelessWidget {
     BuildContext context,
     ProgressSnapshot snapshot,
     DateTime today,
+    Widget Function(Widget card) pinnable,
   ) {
     double v(double base) => AppResponsive.value(context, base);
     final isToday = snapshot.range == ProgressRange.today;
@@ -282,23 +290,25 @@ class InsightsScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TodayNutritionCard(
-          comparisons: List<NutrientComparison>.of(snapshot.comparisons),
-          title: isToday
-              ? 'Today vs. your targets'
-              : 'Daily average vs. your targets',
-          chipLabel: progressDateSpan(isToday ? today : windowStart, today),
-          dateLabel: isToday
-              ? 'Based only on today’s logged food, not an average for the '
-                    'week.'
-              : snapshot.dataScopeLabel,
-          valueSuffix: isToday ? 'logged' : 'avg / day',
-          showRemaining: true,
-          footnote: isToday
-              ? 'Filled bars = logged amounts. Full tracks = your daily '
-                    'targets. Values are labeled in kcal or g.'
-              : 'Filled bars = average per logged day. Full tracks = your '
-                    'daily targets. Values are labeled in kcal or g.',
+        pinnable(
+          TodayNutritionCard(
+            comparisons: List<NutrientComparison>.of(snapshot.comparisons),
+            title: isToday
+                ? 'Today vs. your targets'
+                : 'Daily average vs. your targets',
+            chipLabel: progressDateSpan(isToday ? today : windowStart, today),
+            dateLabel: isToday
+                ? 'Based only on today’s logged food, not an average for the '
+                      'week.'
+                : snapshot.dataScopeLabel,
+            valueSuffix: isToday ? 'logged' : 'avg / day',
+            showRemaining: true,
+            footnote: isToday
+                ? 'Filled bars = logged amounts. Full tracks = your daily '
+                      'targets. Values are labeled in kcal or g.'
+                : 'Filled bars = average per logged day. Full tracks = your '
+                      'daily targets. Values are labeled in kcal or g.',
+          ),
         ),
         SizedBox(height: v(20)),
         NextMealIdeaCard(

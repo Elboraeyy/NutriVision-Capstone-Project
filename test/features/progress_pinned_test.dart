@@ -38,45 +38,45 @@ void main() {
       .fold<double>(0, (most, p) => p.pixels > most ? p.pixels : most);
 
   for (final (route, title) in const [
-    ('/progress', 'Progress'),
-    ('/progress/insights', 'Nutrition insights'),
+    ('/progress', 'Your progress.'),
+    ('/progress/insights', 'Nutrition insights.'),
   ]) {
-    testWidgets('$title pins its header and a compact summary', (tester) async {
+    // Owner request, 2026-12-04 (same as Home): the green header stays still,
+    // the nutrition card rises with the page and, at the top of the screen,
+    // shrinks with an animation into the compact summary.
+    testWidgets('$title keeps its header still and shrinks the card at the '
+        'top', (tester) async {
       await open(tester, route, const Size(390, 844));
+      expect(pinned(), findsNothing);
+      final headerTop = tester.getRect(find.text(title)).top;
+
+      await tester.dragFrom(const Offset(195, 600), const Offset(0, -60));
+      await settle(tester);
+      expect(offset(tester), greaterThan(20));
+      expect(tester.getRect(find.text(title)).top, headerTop);
       expect(pinned(), findsNothing);
 
       await tester.dragFrom(const Offset(195, 600), const Offset(0, -400));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      final card = find.byKey(const ValueKey('pinned-card'));
+      final mid = tester.getRect(card).height;
+      expect(mid, greaterThan(66));
+
       await settle(tester);
-
       expect(pinned(), findsOneWidget);
-      // The pinned title (Progress is also the tab's label).
-      expect(find.text(title), findsWidgets);
-
-      // Owner report, 2026-12-04: the page showed through around the pinned
-      // card. A cream backdrop covers everything from the top of the screen
-      // to below the card, so only the card shows there.
-      final backdrop = find.byKey(const ValueKey('pinned-backdrop'));
-      expect(backdrop, findsOneWidget);
-      final backdropRect = tester.getRect(backdrop);
-      final cardRect = tester.getRect(pinned());
-      expect(backdropRect.top, 0);
-      expect(backdropRect.left, 0);
-      expect(backdropRect.right, 390);
-      expect(backdropRect.bottom, greaterThan(cardRect.bottom));
-      // Solid cream at the top, fading out under the card instead of
-      // cutting the page off (owner report, 2026-12-04).
-      final gradient =
-          (tester.widget<Container>(backdrop).decoration! as BoxDecoration)
-                  .gradient!
-              as LinearGradient;
-      expect(gradient.colors.first, const Color(0xFFF7F4EC));
-      expect(gradient.colors.last.a, 0);
+      expect(tester.getRect(card).height, closeTo(66, .5));
+      expect(tester.getRect(card).height, lessThan(mid));
+      expect(tester.getRect(card).top, closeTo(8, .5));
+      // The header did not move.
+      expect(tester.getRect(find.text(title)).top, headerTop);
 
       // Tapping the summary goes back to the top, where the full card is.
       await tester.tap(pinned());
       await settle(tester);
       expect(offset(tester), lessThan(1));
       expect(pinned(), findsNothing);
+      expect(card, findsNothing);
     });
 
     for (final size in const [Size(320, 568), Size(430, 932)]) {
