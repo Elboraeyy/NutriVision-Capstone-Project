@@ -12,6 +12,7 @@ import '../bloc/meal_plan_bloc.dart';
 import '../../domain/entities/planned_meal.dart';
 import '../widgets/planned_ai_recipe.dart';
 import '../widgets/meal_plan_widgets.dart';
+import '../../../profile/presentation/bloc/profile_bloc.dart';
 
 /// Edit Meal Plan (Figma "Edit Meal Plan", 206:5118). Changes are saved as
 /// they are made: "Generate new meal" and "Replace" update the plan directly.
@@ -85,6 +86,16 @@ class _EditMealPlanBody extends StatelessWidget {
 
   /// Opens the meal's recipe on top of Edit Plan, so going back returns here
   /// with the plan unchanged. Meals without a recipe are not tappable.
+  /// The AI writes some alternatives when the user allows sharing their
+  /// context with it (owner request, 2026-12-04).
+  static bool _aiAllowed(BuildContext context) {
+    try {
+      return context.read<ProfileBloc>().state.settings.allowAiContext;
+    } catch (_) {
+      return false;
+    }
+  }
+
   VoidCallback? _recipeTap(BuildContext context, PlannedMeal meal) {
     // A recipe the AI wrote opens from the plan itself.
     final aiRecipe = plannedAiRecipe(meal);
@@ -153,6 +164,7 @@ class _EditMealPlanBody extends StatelessWidget {
                   MealPlanAlternativeCycled(
                     mealId: plan.meals[i].id,
                     isForDraft: false,
+                    includeAiRecipes: _aiAllowed(context),
                   ),
                 ),
                 onReplaceFromDiscover: () =>

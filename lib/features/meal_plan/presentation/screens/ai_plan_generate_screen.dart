@@ -24,6 +24,14 @@ import '../widgets/planned_meal_preview.dart';
 /// 206:4892). Draft inputs are local to this screen; generating, editing and
 /// approving the draft go through [MealPlanBloc].
 class AiPlanGenerateScreen extends StatefulWidget {
+  /// Shown when a plan came out without AI recipes (owner report,
+  /// 2026-12-04: it was unclear why plans used saved recipes only).
+  static const aiOffMessage =
+      'Plan made from saved recipes. Turn on AI context in Privacy & Data '
+      'to add AI recipes.';
+  static const aiUnavailableMessage =
+      'Plan made from saved recipes: AI recipes weren’t available this time.';
+
   const AiPlanGenerateScreen({super.key, this.initialDurationDays = 1});
 
   final int initialDurationDays;
@@ -142,8 +150,12 @@ class _AiPlanGenerateScreenState extends State<AiPlanGenerateScreen> {
     if (picked != null && mounted) setState(() => _startDate = picked);
   }
 
+  /// Whether the last generation asked for AI recipes.
+  bool _askedForAi = false;
+
   void _generate(OnboardingProfile? profile) {
     FocusScope.of(context).unfocus();
+    _askedForAi = _aiAllowed();
     context.read<MealPlanBloc>().add(
       MealPlanAiGenerationRequested(
         goal: _goalFor(profile),
@@ -153,7 +165,7 @@ class _AiPlanGenerateScreenState extends State<AiPlanGenerateScreen> {
         mealPattern: _mealPattern,
         // The catalog is small, so the AI writes some meals too (owner
         // request, 2026-12-04), when the user allows sharing their context.
-        includeAiRecipes: _aiAllowed(),
+        includeAiRecipes: _askedForAi,
       ),
     );
   }
@@ -242,11 +254,24 @@ class _AiPlanGenerateScreenState extends State<AiPlanGenerateScreen> {
       AppToast.show(context, message: error, type: AppToastType.error);
       return;
     }
-    AppToast.show(
-      context,
-      message: state.feedbackMessage ?? 'Draft plan ready.',
-      type: AppToastType.success,
+    final hasAiMeals = state.draftDays.any(
+      (day) => day.meals.any((meal) => meal.isAiGenerated),
     );
+    if (hasAiMeals) {
+      AppToast.show(
+        context,
+        message: state.feedbackMessage ?? 'Draft plan ready.',
+        type: AppToastType.success,
+      );
+    } else {
+      AppToast.show(
+        context,
+        message: _askedForAi
+            ? AiPlanGenerateScreen.aiUnavailableMessage
+            : AiPlanGenerateScreen.aiOffMessage,
+        type: AppToastType.info,
+      );
+    }
     // The draft appears below the fold; bring it into view.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _draftKey.currentContext;
@@ -373,6 +398,7 @@ class _AiPlanGenerateScreenState extends State<AiPlanGenerateScreen> {
                   MealPlanAlternativeCycled(
                     mealId: draft.meals[i].id,
                     isForDraft: true,
+                    includeAiRecipes: _aiAllowed(),
                   ),
                 ),
                 onReplaceFromDiscover: () =>

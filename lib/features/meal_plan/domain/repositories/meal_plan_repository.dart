@@ -20,7 +20,14 @@ abstract class MealPlanRepository {
     required String mealPattern,
     bool includeAiRecipes = false,
   });
-  Future<PlannedMeal> cycleAlternativeMeal(String mealId);
+
+  /// Another meal for the slot of [mealId]. With [includeAiRecipes] (the
+  /// user allows sharing their context with the AI), AI-written meals that
+  /// fit the user's targets alternate with catalog ones.
+  Future<PlannedMeal> cycleAlternativeMeal(
+    String mealId, {
+    bool includeAiRecipes = false,
+  });
 
   /// Replaces only the meal with [mealId] in the plan saved for [date].
   Future<void> replaceMeal(DateTime date, String mealId, PlannedMeal newMeal);

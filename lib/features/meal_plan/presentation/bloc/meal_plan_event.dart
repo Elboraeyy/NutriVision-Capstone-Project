@@ -54,10 +54,14 @@ class MealPlanAlternativeCycled extends MealPlanEvent {
   const MealPlanAlternativeCycled({
     required this.mealId,
     this.isForDraft = false,
+    this.includeAiRecipes = false,
   });
 
   final String mealId;
   final bool isForDraft;
+
+  /// AI-written meals may be offered (the user allows the AI context).
+  final bool includeAiRecipes;
 }
 
 /// Dispatched to replace a meal with a specific item.

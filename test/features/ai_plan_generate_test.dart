@@ -471,7 +471,9 @@ void main() {
     await _generate(tester);
 
     final draft = harness.bloc.state.draftPlan!;
-    expect(find.text('Draft plan ready. Review the meals below.'), findsOne);
+    // No AI context here, so the plan is from saved recipes and the toast
+    // says how to add AI recipes (owner report, 2026-12-04).
+    expect(find.text(AiPlanGenerateScreen.aiOffMessage), findsOne);
     expect(find.text('Make it your own'), findsOneWidget);
     expect(
       find.textContaining('Generated draft · Review meals'),
