@@ -49,26 +49,30 @@ itself after the first logged meal; nothing is stored. `HomeDashboard.hasLoggedM
 (true by default) carries the state. Tests: `test/features/home_screen_test.dart`
 ("Get started card").
 
-## Collapsing nutrition card (owner request, 2026-12-03)
+## Pinned nutrition summary (owner requests, 2026-12-03 and 2026-12-04)
 
-The floating "Today’s nutrition" card shrinks when the user scrolls down and
-stays at the top as a compact bar (76 high at the 390 reference): a small
-calorie ring, consumed calories in the progress text colour, remaining or
-over goal, and P/C/F grams with small bars coloured by progress. It collapses
-past 48 px of scroll and expands again under 16 px (no flicker at the edge),
-with a 260 ms height and cross-fade animation (instant when the system turns
-animations off). Tapping the compact bar scrolls back to the top, where the
-full card returns. Each layout is drawn at its own height and clipped, so
-neither overflows during the animation. Screen readers hear one label with
+Home now scrolls like Progress (owner request, 2026-12-04, replacing the
+2026-12-03 in-place collapse). The green header and the full "Today’s
+nutrition" card move up with the page (the status bar strip stays green).
+Past 240 px of scroll (unpinned again under 180 px, no flicker) a green
+"Today" header and the compact card (70 high at the 390 reference: calorie
+ring, consumed calories, remaining or over goal, P/C/F with small bars) slide
+in from the top with the 240 ms fade-and-size animation shared with Progress
+(`AppPinnedSummaryHeader` in `lib/core/widgets/`, instant when the system
+turns animations off). A cream backdrop hides the page behind them. Tapping
+the compact card scrolls back to the top. Screen readers hear one label with
 every value and "Double tap to show the full card".
 
-State: the collapsed flag is local presentation state in `_HomeLayout`
-(scroll controller listener), not a Bloc.
+State: the pinned flag is local presentation state in `_HomeLayout` (scroll
+controller listener), not a Bloc.
 
-Executable tests: `test/features/home_screen_test.dart`, group collapsing
-nutrition card (collapse and restore, tap to top, no overflow at 320/390/430
-and text scale 1.0/1.3; all failed first: there was no compact card).
-Local renders: `build/visual_review/home/full.png` and `compact.png`.
+Executable tests: `test/features/home_screen_test.dart`, group pinned
+nutrition summary (a short scroll moves the full card with the page; past it
+the header, compact card and backdrop are pinned and scrolling back restores
+the full card; tap to top; no overflow at 320/390/430 and text scale 1.0/1.3).
+The first two failed first (the card collapsed in place, with no backdrop).
+Local renders: `build/visual_review/b/home-0.png`, `home-130.png`,
+`home-300.png`.
 
 ## New day refresh (audit, 2026-12-03)
 

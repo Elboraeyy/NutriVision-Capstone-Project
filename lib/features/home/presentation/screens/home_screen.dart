@@ -13,6 +13,7 @@ import '../../../../core/utils/display_name.dart';
 import '../../../../core/widgets/app_floating_navigation_bar.dart';
 import '../../../../core/widgets/app_network_image.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
+import '../../../../core/widgets/app_pinned_summary_header.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../auth/presentation/bloc/auth_session_bloc.dart';
 import '../../../meals/domain/entities/logged_meal.dart';
