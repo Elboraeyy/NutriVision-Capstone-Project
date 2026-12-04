@@ -94,3 +94,13 @@ recipes are judged only by their own ingredients, so a text mention no longer
 removes them (an unsafe ingredient still does). Tests in
 `ai_generated_recipes_test.dart` (the four negation cases failed first; the
 "scrambled eggs" note still shows).
+
+### Ideas favour the AI's own recipes (owner request, 2026-12-04)
+
+The chat only ever suggested catalog meals because the prompt said "Prefer
+the candidate list". It now asks for a mix led by the AI's own recipes (two)
+plus at most one catalog recipe, and the AI cards come first. Tests: the
+prompt case in `logic_test.ts` (failed first; 46 pass under Node) and "AI-
+written recipe cards come before catalog cards" in
+`ai_generated_recipes_test.dart` (failed first). Manual check after the owner
+redeploys `ai-chat`: ask "suggest a dinner" and see AI recipes first.
