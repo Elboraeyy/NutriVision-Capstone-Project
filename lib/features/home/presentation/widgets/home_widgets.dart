@@ -6,13 +6,13 @@ const double _kHomeHeaderHeight = 178;
 const double _kNutritionCardTop = 106;
 const double _kNutritionCardHeight = 244;
 
-/// Height of the compact nutrition card shown after scrolling down.
-const double _kCompactNutritionCardHeight = 76;
+/// Height of the compact nutrition card pinned after scrolling down.
+const double _kCompactNutritionCardHeight = 70;
 
-/// Scroll offsets that collapse and expand the nutrition card; the gap
-/// keeps it from flickering near the threshold.
-const double _kCollapseAfter = 48;
-const double _kExpandBefore = 16;
+/// Scroll offsets that pin and unpin the compact card, once the full card
+/// has scrolled under the pinned header; the gap keeps it from flickering.
+const double _kPinAfter = 240;
+const double _kUnpinBefore = 180;
 const double _kHomeSidePadding = 20;
 const double _kHomeCardRadius = 30;
 
@@ -21,9 +21,10 @@ final NumberFormat _homeNumberFormat = NumberFormat.decimalPattern();
 String _formatNumber(int value) => _homeNumberFormat.format(value);
 
 /// The Home dashboard: green header, the scrollable content, the floating
-/// navigation, and the nutrition card overlaid on top. Scrolling down shrinks
-/// the card to a compact bar that stays in place; back at the top it is full
-/// again (owner request, 2026-12-03).
+/// navigation, and the nutrition card overlaid on top. Like Progress (owner
+/// request, 2026-12-04), the header and the full card move up with the page;
+/// once they have gone, a green header and the compact card slide in and stay
+/// at the top. Tapping the compact card returns to the top.
 class _HomeLayout extends StatefulWidget {
   const _HomeLayout({
     required this.dashboard,
@@ -45,7 +46,7 @@ class _HomeLayout extends StatefulWidget {
 
 class _HomeLayoutState extends State<_HomeLayout> {
   final _scroll = ScrollController();
-  bool _collapsed = false;
+  bool _pinned = false;
 
   @override
   void initState() {
@@ -63,10 +64,10 @@ class _HomeLayoutState extends State<_HomeLayout> {
 
   void _onScroll() {
     final offset = _scroll.offset;
-    final collapsed = _collapsed
-        ? offset > _kExpandBefore
-        : offset > _kCollapseAfter;
-    if (collapsed != _collapsed) setState(() => _collapsed = collapsed);
+    final pinned = _pinned
+        ? offset > AppResponsive.value(context, _kUnpinBefore)
+        : offset > AppResponsive.value(context, _kPinAfter);
+    if (pinned != _pinned) setState(() => _pinned = pinned);
   }
 
   void _scrollToTop() {
@@ -82,16 +83,32 @@ class _HomeLayoutState extends State<_HomeLayout> {
     }
   }
 
+  /// Moves [child] up by how far the page has scrolled, so it scrolls with
+  /// the page while staying in the overlay.
+  Widget _scrollingWithPage(Widget child) => AnimatedBuilder(
+    animation: _scroll,
+    child: child,
+    builder: (context, child) {
+      final offset = _scroll.hasClients
+          ? _scroll.offset.clamp(0.0, double.infinity)
+          : 0.0;
+      return Transform.translate(offset: Offset(0, -offset), child: child);
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
     return AppOverlayScaffold(
       // The header has a fixed height behind the floating card, so its text
       // scales less than the scrollable content.
-      header: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.15,
-        child: _HomeHeader(
-          dashboard: widget.dashboard,
-          userName: widget.userName,
+      header: _scrollingWithPage(
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.15,
+          child: _HomeHeader(
+            dashboard: widget.dashboard,
+            userName: widget.userName,
+          ),
         ),
       ),
       body: _HomeBody(
@@ -102,18 +119,43 @@ class _HomeLayoutState extends State<_HomeLayout> {
         selectedTab: widget.selectedTab,
         onTabSelected: widget.onTabSelected,
       ),
-      foreground: Positioned(
-        top: AppOverlayScaffold.contentTop(context, _kNutritionCardTop),
-        left: AppResponsive.value(context, _kHomeSidePadding),
-        right: AppResponsive.value(context, _kHomeSidePadding),
-        child: _CollapsingNutritionCard(
-          summary: widget.dashboard.nutrition,
-          collapsed: _collapsed,
-          onExpand: _scrollToTop,
-          // Its totals come from the Diary, so it opens it.
-          onOpenDiary: () => context.goNamed('food-diary'),
+      foregrounds: [
+        if (!_pinned)
+          Positioned(
+            top: AppOverlayScaffold.contentTop(context, _kNutritionCardTop),
+            left: AppResponsive.value(context, _kHomeSidePadding),
+            right: AppResponsive.value(context, _kHomeSidePadding),
+            child: _scrollingWithPage(
+              _FloatingNutritionCard(
+                summary: widget.dashboard.nutrition,
+                // Its totals come from the Diary, so it opens it.
+                onOpenDiary: () => context.goNamed('food-diary'),
+              ),
+            ),
+          ),
+        // The status bar stays green while the header scrolls away.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: topInset,
+          child: const ColoredBox(color: AppColors.green),
         ),
-      ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: AppPinnedSummaryHeader(
+            title: 'Today',
+            visible: _pinned,
+            summaryHeight: _kCompactNutritionCardHeight,
+            summary: _CompactNutritionCard(
+              summary: widget.dashboard.nutrition,
+              onTap: _scrollToTop,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -437,86 +479,49 @@ class _HomeContent extends StatelessWidget {
   }
 }
 
-/// The nutrition card that animates between its full layout and the compact
-/// bar. Each layout is drawn at its own height and clipped, so neither
-/// overflows while the height changes.
-class _CollapsingNutritionCard extends StatelessWidget {
-  const _CollapsingNutritionCard({
+/// The full nutrition card floating over the header. Tapping it opens the
+/// Diary.
+class _FloatingNutritionCard extends StatelessWidget {
+  const _FloatingNutritionCard({
     required this.summary,
-    required this.collapsed,
-    required this.onExpand,
     required this.onOpenDiary,
   });
 
   final NutritionSummary summary;
-  final bool collapsed;
-  final VoidCallback onExpand;
   final VoidCallback onOpenDiary;
 
   @override
   Widget build(BuildContext context) {
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 260);
-    final fullHeight = AppResponsive.value(context, _kNutritionCardHeight);
-    final compactHeight = AppResponsive.value(
-      context,
-      _kCompactNutritionCardHeight,
-    );
-    final radius = BorderRadius.circular(
-      AppResponsive.value(context, _kHomeCardRadius),
-    );
-    return AnimatedContainer(
-      duration: duration,
-      curve: Curves.easeOutCubic,
-      height: collapsed ? compactHeight : fullHeight,
+    return Container(
+      height: AppResponsive.value(context, _kNutritionCardHeight),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.surfaceGreen,
-        borderRadius: radius,
+        borderRadius: BorderRadius.circular(
+          AppResponsive.value(context, _kHomeCardRadius),
+        ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.darkGreen.withValues(alpha: collapsed ? .12 : .06),
+            color: AppColors.darkGreen.withValues(alpha: .06),
             blurRadius: 18,
             offset: const Offset(0, 5),
           ),
         ],
       ),
-      child: AnimatedSwitcher(
-        duration: duration,
-        layoutBuilder: (current, previous) => Stack(
-          alignment: Alignment.topCenter,
-          children: [...previous, ?current],
+      child: Semantics(
+        button: true,
+        hint: 'Opens the Diary',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onOpenDiary,
+          child: _NutritionCard(summary: summary),
         ),
-        child: collapsed
-            ? OverflowBox(
-                key: const ValueKey('compact'),
-                alignment: Alignment.topCenter,
-                minHeight: compactHeight,
-                maxHeight: compactHeight,
-                child: _CompactNutritionCard(summary: summary, onTap: onExpand),
-              )
-            : OverflowBox(
-                key: const ValueKey('full'),
-                alignment: Alignment.topCenter,
-                minHeight: fullHeight,
-                maxHeight: fullHeight,
-                child: Semantics(
-                  button: true,
-                  hint: 'Opens the Diary',
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onOpenDiary,
-                    child: _NutritionCard(summary: summary),
-                  ),
-                ),
-              ),
       ),
     );
   }
 }
 
-/// One-line nutrition summary shown after scrolling down: a small calorie
+/// One-line nutrition summary pinned after scrolling down: a small calorie
 /// ring, consumed and remaining calories, and the three macros. Tapping it
 /// returns to the top, where the full card shows again.
 class _CompactNutritionCard extends StatelessWidget {

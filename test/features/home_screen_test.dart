@@ -238,9 +238,11 @@ void main() {
     });
   });
 
-  // Owner request, 2026-12-03: scrolling down shrinks the nutrition card to
-  // a compact bar that stays at the top; back at the top it is full again.
-  group('collapsing nutrition card', () {
+  // Owner request, 2026-12-04: Home scrolls like Progress. The header and
+  // the full nutrition card move up with the page; once they have gone, a
+  // green header and the compact card slide in and stay at the top, with
+  // the page hidden behind them.
+  group('pinned nutrition summary', () {
     final fullCard = find.text('From logged food');
     Finder compactCard() =>
         find.bySemanticsLabel(RegExp(r'^Today’s nutrition: '));
@@ -261,20 +263,41 @@ void main() {
         .position
         .pixels;
 
-    testWidgets('scrolling down shrinks the card, up restores it', (
+    testWidgets('a short scroll moves the full card up with the page', (
       tester,
     ) async {
       await _launchHome(tester);
+      final before = tester.getRect(fullCard).top;
+
+      await scrollBy(tester, -120);
+
+      expect(compactCard(), findsNothing);
       expect(fullCard, findsOneWidget);
+      final moved = before - tester.getRect(fullCard).top;
+      expect(moved, closeTo(offset(tester), 1));
+      expect(moved, greaterThan(50));
+    });
+
+    testWidgets('scrolling past the card pins the header and compact card', (
+      tester,
+    ) async {
+      await _launchHome(tester);
       expect(compactCard(), findsNothing);
 
-      await scrollBy(tester, -300);
+      await scrollBy(tester, -400);
       expect(fullCard, findsNothing);
       expect(compactCard(), findsOneWidget);
       expect(find.text('0 kcal'), findsOneWidget);
       expect(find.textContaining(RegExp(r'^[\d,]+ remaining$')), findsOne);
+      final backdrop = find.byKey(const ValueKey('pinned-backdrop'));
+      expect(backdrop, findsOneWidget);
+      expect(tester.getRect(backdrop).top, 0);
+      expect(
+        tester.getRect(backdrop).bottom,
+        greaterThan(tester.getRect(compactCard()).bottom),
+      );
 
-      await scrollBy(tester, 600);
+      await scrollBy(tester, 800);
       expect(offset(tester), closeTo(0, .5));
       expect(fullCard, findsOneWidget);
       expect(compactCard(), findsNothing);
@@ -284,7 +307,7 @@ void main() {
       tester,
     ) async {
       await _launchHome(tester);
-      await scrollBy(tester, -300);
+      await scrollBy(tester, -400);
 
       await tester.tap(compactCard());
       await tester.pump();
@@ -306,7 +329,7 @@ void main() {
             width: size.width,
             height: size.height,
           );
-          await scrollBy(tester, -300);
+          await scrollBy(tester, -400);
 
           expect(compactCard(), findsOneWidget);
           expect(tester.takeException(), isNull);

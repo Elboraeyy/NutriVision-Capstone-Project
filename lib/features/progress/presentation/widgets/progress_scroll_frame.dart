@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_progress_colors.dart';
 import '../../../../core/theme/app_responsive.dart';
 import '../../../../core/widgets/app_overlay_scaffold.dart';
+import '../../../../core/widgets/app_pinned_summary_header.dart';
 import '../../domain/entities/nutrient_comparison.dart';
 
 /// Progress and Nutrition insights frame (owner request, 2026-12-03): the
@@ -80,9 +81,6 @@ class _ProgressScrollFrameState extends State<ProgressScrollFrame> {
 
   @override
   Widget build(BuildContext context) {
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 240);
     final show = _pinned && widget.comparisons.isNotEmpty;
     // The page's controller is the primary one, so tapping the current tab
     // still returns to the top.
@@ -100,99 +98,17 @@ class _ProgressScrollFrameState extends State<ProgressScrollFrame> {
             top: 0,
             left: 0,
             right: 0,
-            child: AnimatedSwitcher(
-              duration: duration,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: SizeTransition(
-                  sizeFactor: animation,
-                  axisAlignment: -1,
-                  child: child,
-                ),
+            child: AppPinnedSummaryHeader(
+              title: widget.title,
+              visible: show,
+              summary: _CompactSummary(
+                comparisons: widget.comparisons,
+                onTap: _toTop,
               ),
-              child: show
-                  ? _PinnedHeader(
-                      key: const ValueKey('pinned'),
-                      title: widget.title,
-                      comparisons: widget.comparisons,
-                      onTap: _toTop,
-                    )
-                  : const SizedBox.shrink(key: ValueKey('hidden')),
             ),
           ),
           widget.navigation,
         ],
-      ),
-    );
-  }
-}
-
-/// The fixed green header with [title] and the compact summary card.
-class _PinnedHeader extends StatelessWidget {
-  const _PinnedHeader({
-    super.key,
-    required this.title,
-    required this.comparisons,
-    required this.onTap,
-  });
-
-  final String title;
-  final List<NutrientComparison> comparisons;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    double v(double base) => AppResponsive.value(context, base);
-    final top = MediaQuery.paddingOf(context).top;
-    final radius = Radius.circular(v(32));
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.15,
-      child: SizedBox(
-        height: top + v(124),
-        child: Stack(
-          children: [
-            // Cream behind the header and card, so the page scrolling under
-            // them is hidden and only the compact card shows (owner report,
-            // 2026-12-04).
-            Container(
-              key: const ValueKey('pinned-backdrop'),
-              height: top + v(124),
-              color: AppColors.cream,
-            ),
-            Container(
-              height: top + v(84),
-              padding: EdgeInsets.fromLTRB(v(20), top + v(14), v(20), 0),
-              alignment: Alignment.topLeft,
-              decoration: BoxDecoration(
-                color: AppColors.green,
-                borderRadius: BorderRadius.only(
-                  bottomLeft: radius,
-                  bottomRight: radius,
-                ),
-              ),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: AppResponsive.font(context, 20),
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: v(20),
-              right: v(20),
-              top: top + v(52),
-              height: v(66),
-              child: _CompactSummary(comparisons: comparisons, onTap: onTap),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -229,100 +145,83 @@ class _CompactSummary extends StatelessWidget {
       button: true,
       label: label,
       excludeSemantics: true,
-      child: Material(
-        color: AppColors.surfaceGreen,
-        borderRadius: BorderRadius.circular(v(24)),
-        elevation: 0,
-        shadowColor: Colors.transparent,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(v(24)),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.darkGreen.withValues(alpha: .1),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            padding: EdgeInsets.symmetric(horizontal: v(14), vertical: v(8)),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: SizedBox(
-                width: MediaQuery.sizeOf(context).width - v(2 * (20 + 14)),
-                child: Row(
-                  children: [
-                    if (calories != null)
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${_number.format(calories.consumed)} kcal',
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: AppProgressColors.textOf(
-                                  calories.consumed,
-                                  calories.target,
-                                ),
-                                fontSize: AppResponsive.font(context, 17),
-                                fontWeight: FontWeight.w800,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: v(14), vertical: v(8)),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: MediaQuery.sizeOf(context).width - v(2 * (20 + 14)),
+              child: Row(
+                children: [
+                  if (calories != null)
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${_number.format(calories.consumed)} kcal',
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: AppProgressColors.textOf(
+                                calories.consumed,
+                                calories.target,
                               ),
+                              fontSize: AppResponsive.font(context, 17),
+                              fontWeight: FontWeight.w800,
                             ),
-                            Text(
-                              'of ${_number.format(calories.target)} kcal',
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: AppColors.mutedGreen,
-                                fontSize: AppResponsive.font(context, 11),
-                              ),
+                          ),
+                          Text(
+                            'of ${_number.format(calories.target)} kcal',
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: AppColors.mutedGreen,
+                              fontSize: AppResponsive.font(context, 11),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    for (final macro in macros) ...[
-                      SizedBox(width: v(8)),
-                      SizedBox(
-                        width: v(52),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${macro.label[0]} ${macro.consumed}${macro.unit}',
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: AppColors.darkGreen,
-                                fontSize: AppResponsive.font(context, 11),
-                                fontWeight: FontWeight.w700,
+                    ),
+                  for (final macro in macros) ...[
+                    SizedBox(width: v(8)),
+                    SizedBox(
+                      width: v(52),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${macro.label[0]} ${macro.consumed}${macro.unit}',
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: AppColors.darkGreen,
+                              fontSize: AppResponsive.font(context, 11),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          SizedBox(height: v(4)),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(v(4)),
+                            child: LinearProgressIndicator(
+                              value: macro.progress,
+                              minHeight: 3,
+                              backgroundColor: AppColors.green.withValues(
+                                alpha: .13,
+                              ),
+                              color: AppProgressColors.of(
+                                macro.consumed,
+                                macro.target,
                               ),
                             ),
-                            SizedBox(height: v(4)),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(v(4)),
-                              child: LinearProgressIndicator(
-                                value: macro.progress,
-                                minHeight: 3,
-                                backgroundColor: AppColors.green.withValues(
-                                  alpha: .13,
-                                ),
-                                color: AppProgressColors.of(
-                                  macro.consumed,
-                                  macro.target,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           ),
