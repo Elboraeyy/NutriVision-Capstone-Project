@@ -783,6 +783,7 @@ class PlannedMealCard extends StatelessWidget {
                       '$slot, ${meal.title}, estimated ${meal.calories} '
                       'kilocalories. $macros.'
                       '${allergens == null ? '' : ' $allergens.'}'
+                      '${meal.isAiGenerated ? ' Recipe written by AI, values are estimates.' : ''}'
                       '${meal.isLogged ? ' Logged.' : ''}'
                       '${onTap != null && tapLabel != null ? ' $tapLabel.' : ''}',
                   excludeSemantics: true,
@@ -813,6 +814,10 @@ class PlannedMealCard extends StatelessWidget {
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
+                                if (meal.isAiGenerated) ...[
+                                  SizedBox(height: v(6)),
+                                  const _AiRecipeChip(),
+                                ],
                                 SizedBox(height: v(4)),
                                 Text(
                                   'Est. ${meal.calories} kcal',
@@ -1076,4 +1081,37 @@ Future<int?> showCopyPlanDaySheet(BuildContext context) {
       );
     },
   );
+}
+
+/// Marks a planned meal whose recipe the AI wrote (owner request,
+/// 2026-12-04); its values are estimates.
+class _AiRecipeChip extends StatelessWidget {
+  const _AiRecipeChip();
+
+  @override
+  Widget build(BuildContext context) {
+    double v(double base) => AppResponsive.value(context, base);
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: v(8), vertical: v(3)),
+      decoration: BoxDecoration(
+        color: AppColors.green,
+        borderRadius: BorderRadius.circular(v(20)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.auto_awesome_rounded, size: v(13), color: AppColors.lime),
+          SizedBox(width: v(4)),
+          Text(
+            'AI recipe',
+            style: TextStyle(
+              color: AppColors.lime,
+              fontSize: AppResponsive.font(context, 11),
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

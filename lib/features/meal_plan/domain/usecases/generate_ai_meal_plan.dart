@@ -14,6 +14,7 @@ class GenerateAiMealPlan {
     required int durationDays,
     required List<String> availableFoods,
     required String mealPattern,
+    bool includeAiRecipes = false,
   }) {
     return repository.generateAiPlan(
       goal: goal,
@@ -21,6 +22,7 @@ class GenerateAiMealPlan {
       durationDays: durationDays < 1 ? 1 : durationDays,
       availableFoods: availableFoods,
       mealPattern: mealPattern,
+      includeAiRecipes: includeAiRecipes,
     );
   }
 }

@@ -41,6 +41,7 @@ class _PlanRepository extends InMemoryMealPlanRepository {
     required int durationDays,
     required List<String> availableFoods,
     required String mealPattern,
+    bool includeAiRecipes = false,
   }) {
     lastMealPattern = mealPattern;
     lastFoods = availableFoods;
@@ -53,6 +54,7 @@ class _PlanRepository extends InMemoryMealPlanRepository {
       durationDays: durationDays,
       availableFoods: availableFoods,
       mealPattern: mealPattern,
+      includeAiRecipes: includeAiRecipes,
     );
   }
 

@@ -166,6 +166,33 @@ typed name → exact catalog name? → use the catalog
   still change. Custom allergies and excluded ingredients are never sent.
   The screens use `FoodCheckCubit` (nutrition feature).
 
+## 2e. Recipes for generated meal plans (2026-12-04)
+
+A fourth mode, `plan`, writes recipes to mix into a generated meal plan,
+because the catalog is small (owner request, 2026-12-04). It is used only when
+the user allows sharing their context with the AI (the same "AI context"
+setting as the chat); otherwise, or when the AI does not answer within 50 s,
+the plan is made from the catalog alone.
+
+```text
+Generate plan → InMemoryMealPlanRepository.generateAiPlan(includeAiRecipes)
+  → PlanRecipesRemoteDataSource (meal_plan/data/datasources)
+  → Edge Function (mode "plan": slots with calorie/protein aims, diet,
+    allergies, liked foods, catalog titles to avoid; JSON schema reply)
+  → checked recipes (same rules as chat recipes, one per slot, at most 8)
+  → app checks them again, drops any with the user's allergens
+  → alternate slots get an AI recipe of that meal type within 35% of the
+    catalog meal's calories, so the day still meets its targets
+```
+
+About half of the plan's meals are requested. AI meals are labelled "AI
+recipe" on the plan cards; their ingredients and steps are kept with the plan
+(`PlannedMeal.aiRecipe`, stored in the plan document; the Firestore rules do
+not restrict meal fields), open in the recipe screen as a preview (no saving),
+and are logged without a catalog link. The function must be redeployed by the
+owner for this mode to work. Tests: `test/features/ai_mixed_meal_plan_test.dart`
+and the plan cases in `backend/supabase/functions/ai-chat/logic_test.ts`.
+
 ## 3. Checks on the answer
 
 - On the proxy (`logic.ts`): unknown request fields are dropped; message,

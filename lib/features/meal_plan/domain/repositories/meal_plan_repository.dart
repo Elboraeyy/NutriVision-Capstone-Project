@@ -9,13 +9,16 @@ abstract class MealPlanRepository {
 
   /// Builds an unsaved draft with one [DailyMealPlan] per day, starting at
   /// [startDate] and covering [durationDays] consecutive dates. Every meal id
-  /// in the draft is unique across all of its days.
+  /// in the draft is unique across all of its days. With
+  /// [includeAiRecipes] (the user allows sharing their context with the AI),
+  /// recipes the AI writes are mixed with catalog ones.
   Future<List<DailyMealPlan>> generateAiPlan({
     required String goal,
     required DateTime startDate,
     required int durationDays,
     required List<String> availableFoods,
     required String mealPattern,
+    bool includeAiRecipes = false,
   });
   Future<PlannedMeal> cycleAlternativeMeal(String mealId);
 

@@ -100,3 +100,18 @@ no overflow with a 7-day draft) and `test/features/meal_plan_test.dart`.
   plan is being approved. Semantics end with "Open meal details."
 - Test: day 2 of a 3-day draft; every meal opens the right screen (both
   kinds covered) and back keeps `draftDays` and `selectedDraftDayIndex`.
+
+## AI recipes mixed into plans (owner request, 2026-12-04)
+
+With the AI context setting on, Generate plan asks the `ai-chat` function
+(mode "plan") for recipes and swaps alternate catalog meals for AI ones of the
+same meal type with similar calories. Cases (`ai_mixed_meal_plan_test.dart`):
+a plan mixes both kinds and says "Catalog + AI"; only slots, diet, allergies,
+liked foods and catalog titles are sent; an AI recipe with the user's
+allergen is never planned; without permission or offline the plan is the
+catalog's; an AI meal keeps its ingredients and steps through storage, opens
+as an AI recipe and is logged without a catalog link; incomplete or
+implausible recipes are rejected on the device; the card shows "AI recipe".
+Backend cases run with Node against `logic.ts` (46 pass; Deno not
+installed). Manual check after the owner redeploys `ai-chat`: turn on AI
+context, generate a 3-day plan, and see AI meals with full recipes.

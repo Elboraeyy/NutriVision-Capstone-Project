@@ -1,12 +1,15 @@
 // Supabase Edge Function `ai-chat`: the protected entry point between the
 // NutriVision app and Gemini. The Gemini key lives only here, as a secret.
 //
-// Two modes, chosen by `mode` in the JSON body:
+// Modes, chosen by `mode` in the JSON body:
 //   (default)  chat: a question, recent messages, optional nutrition context
 //   "scan"     meal photo: one reduced photo, answered with the meal's name
 //              and foods with estimated nutrition
 //   "food"     typed food: only the name the user typed, answered with a
 //              corrected English name and typical nutrition per 100 g
+//   "plan"     meal plan: the slots to fill (meal type, calories, protein),
+//              diet, allergies, liked foods and titles to avoid, answered
+//              with one complete recipe per slot
 //
 // Secrets (set by the owner, never committed):
 //   GEMINI_API_KEY      key from Google AI Studio
@@ -21,10 +24,13 @@ import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
 import {
   buildFoodBody,
   buildGeminiBody,
+  buildPlanBody,
   buildScanBody,
   parseFoodReply,
   parseFoodRequest,
   parseGeminiReply,
+  parsePlanReply,
+  parsePlanRequest,
   parseRequest,
   parseScanReply,
   parseScanRequest,
@@ -39,6 +45,7 @@ const FIREBASE_JWKS = createRemoteJWKSet(
 const CHAT_TIMEOUT_MS = 20_000;
 const SCAN_TIMEOUT_MS = 30_000;
 const FOOD_TIMEOUT_MS = 12_000;
+const PLAN_TIMEOUT_MS = 40_000;
 
 function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), {
@@ -193,6 +200,23 @@ async function handleFood(raw: unknown, apiKey: string, model: string): Promise<
   return json(200, { food });
 }
 
+async function handlePlan(raw: unknown, apiKey: string, model: string): Promise<Response> {
+  const request = parsePlanRequest(raw);
+  if (typeof request === "string") return json(400, { error: request });
+
+  const result = await callGemini(apiKey, model, buildPlanBody(request, model), PLAN_TIMEOUT_MS);
+  if ("failure" in result) return result.failure;
+
+  const reasons: string[] = [];
+  const recipes = parsePlanReply(result.data, request, reasons);
+  if (recipes === null) {
+    logBadReply(result.data, reasons);
+    return json(502, { error: "bad_reply" });
+  }
+  if (reasons.length > 0) console.warn("plan_recipes_dropped", reasons.join(","));
+  return json(200, { recipes });
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
 
@@ -212,5 +236,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const mode = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>).mode : undefined;
   if (mode === "scan") return await handleScan(raw, apiKey, model);
   if (mode === "food") return await handleFood(raw, apiKey, model);
+  if (mode === "plan") return await handlePlan(raw, apiKey, model);
   return await handleChat(raw, apiKey, model);
 });

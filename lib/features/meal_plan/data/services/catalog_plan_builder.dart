@@ -37,6 +37,12 @@ abstract final class CatalogPlanBuilder {
 
   static String timeFor(String slot) => _time[slot] ?? '12:00 PM';
 
+  /// Share of the day's targets [slot] carries in a day of [slots].
+  static double shareOf(String slot, List<String> slots) {
+    final total = slots.fold<double>(0, (sum, s) => sum + (_share[s] ?? .1));
+    return total <= 0 ? 0 : (_share[slot] ?? .1) / total;
+  }
+
   /// Slots of a day for a meal pattern ("3 meals + 1 snack", "3 meals", or
   /// "2 meals + 2 snacks").
   static List<String> slotsFor(String mealPattern) {

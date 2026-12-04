@@ -19,6 +19,7 @@ import 'features/auth/data/datasources/firebase_auth_remote_data_source.dart';
 import 'features/auth/data/datasources/user_profile_remote_data_source.dart';
 import 'features/auth/data/repositories/firebase_auth_repository.dart';
 import 'features/meal_plan/data/datasources/meal_plans_remote_data_source.dart';
+import 'features/meal_plan/data/datasources/plan_recipes_remote_data_source.dart';
 import 'features/meals/data/datasources/meal_logs_remote_data_source.dart';
 import 'features/nutrition/data/datasources/favorite_foods_remote_data_source.dart';
 import 'features/onboarding/data/datasources/onboarding_remote_data_source.dart';
@@ -111,6 +112,12 @@ Future<void> main() async {
         () => authRepository.currentScopeId,
       ),
       mealPlansRemoteDataSource: FirestoreMealPlansRemoteDataSource(firestore),
+      // Recipes Gemini writes to mix into generated plans, through the same
+      // Edge Function (mode "plan"); nothing is stored there.
+      planRecipesRemoteDataSource: SupabasePlanRecipesRemoteDataSource(
+        Supabase.instance.client.functions,
+        authRepository.getIdToken,
+      ),
       accountDataRemoteDataSource: FirestoreAccountDataRemoteDataSource(
         firestore,
       ),
