@@ -4,8 +4,12 @@ Thumbs.db
 *.swp
 *.swo
 .history/
-.vscode/
-.idea/
+.vscode/*
+!.vscode/launch.json
+.idea/*
+!.idea/runConfigurations/
+.idea/runConfigurations/*
+!.idea/runConfigurations/main_dart.xml
 *.iml
 *.ipr
 *.iws
