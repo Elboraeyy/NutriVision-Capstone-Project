@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 env:
-  FLUTTER_VERSION: '3.41.9'
+  FLUTTER_VERSION: '3.50.2'
 
 jobs:
   build-apk:
@@ -47,7 +47,16 @@ jobs:
         run: flutter test
 
       - name: Build Android Release APK
-        run: flutter build apk --release
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::warning::SUPABASE_URL or SUPABASE_ANON_KEY secret is not set; the built APK will require both secrets to launch."
+          fi
+          flutter build apk --release \
+            --dart-define="SUPABASE_URL=${SUPABASE_URL}" \
+            --dart-define="SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
 
       - name: Prepare APK artifact
         run: |
@@ -84,7 +93,16 @@ jobs:
         run: flutter pub get
 
       - name: Build iOS app without signing
-        run: flutter build ios --release --no-codesign
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::warning::SUPABASE_URL or SUPABASE_ANON_KEY secret is not set; the built IPA will require both secrets to launch."
+          fi
+          flutter build ios --release --no-codesign \
+            --dart-define="SUPABASE_URL=${SUPABASE_URL}" \
+            --dart-define="SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
 
       - name: Package unsigned IPA
         shell: bash
