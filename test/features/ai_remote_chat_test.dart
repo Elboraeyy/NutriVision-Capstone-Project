@@ -277,7 +277,7 @@ void main() {
       expect(request.context!.localTime, matches(RegExp(r'^\d{2}:\d{2}$')));
       expect(
         request.context!.mealSlot,
-        isIn(['Breakfast', 'Lunch', 'Dinner', 'Late night']),
+        isIn(['Breakfast', 'Lunch', 'Dinner', 'Snack']),
       );
     },
   );
